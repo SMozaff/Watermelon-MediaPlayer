@@ -23,8 +23,8 @@ reviewed from a clean release build before distribution.
 | Lottie Compose | Animation rendering | Apache-2.0 | Include `LICENSES/Apache-2.0.txt` |
 | JNA 5.19.1 (`net.java.dev.jna:jna`, Android AAR) | Loads the generated UniFFI Kotlin binding's native library | LGPL-2.1-or-later **or** Apache-2.0; JNA upstream permits either from version 4.0 onward | This project elects the Apache-2.0 option for JNA. Include the Apache license text and retain JNA's notices. Confirm the resolved AAR contains the same licensing choice before release. |
 | java-lame 3.98.4 (`com.github.nwaldispuehl:java-lame:v3.98.4`) | Pure-Java MP3 encoder in `media-tools` | LGPL-3.0 | **Release compliance gate.** Include `LICENSES/LGPL-3.0-only.txt`; provide the required prominent notices and source/relinking rights for the exact distributed library and combined application as applicable under LGPL-3.0. Obtain a documented legal/compliance review before distributing an APK. |
-| JUnit 4.13.2 | JVM unit tests | EPL-1.0 | Test/build dependency; not expected in the production APK. Retain the upstream license if test tooling is redistributed. |
-| Rust `regex`, `serde`, `serde_json` crates | Native subtitle/synchronization core | MIT OR Apache-2.0 (upstream dual-license model) | Include the applicable MIT and Apache texts and retain crate notices. The MIT text is not yet bundled here; add it from the exact resolved crate sources after Cargo.lock is committed. |
+| JUnit 4.13.2 | JVM unit tests | EPL-1.0 | Test/build dependency; not expected in the production APK. See [LICENSES/EPL-1.0.txt](LICENSES/EPL-1.0.txt) if test tooling is redistributed. |
+| Rust `regex`, `serde`, `serde_json` crates | Native subtitle/synchronization core | MIT OR Apache-2.0 (upstream dual-license model) | Include the applicable MIT and Apache texts and retain crate notices. Include [LICENSES/MIT.txt](LICENSES/MIT.txt) and preserve crate-specific copyright notices. |
 | Mozilla UniFFI (`uniffi = "0.29"`; native artifact provenance records 0.29.5) | Generates Rust/Kotlin FFI bindings | MPL-2.0 | Include `LICENSES/MPL-2.0.txt`; preserve MPL notices and make covered source available as required when distributing executable forms. Exact resolved version remains to be locked. |
 | Gradle wrapper / Android Gradle Plugin | Build tooling | Apache-2.0 | Build-time component; include license in source/release compliance bundle where applicable. |
 
@@ -89,6 +89,6 @@ licensing treatment in the release SBOM.
 
 - [Apache License 2.0](LICENSES/Apache-2.0.txt)
 - [GNU Lesser General Public License 3.0 only](LICENSES/LGPL-3.0-only.txt)
-- [Mozilla Public License 2.0](LICENSES/MPL-2.0.txt)
+- [Mozilla Public License 2.0](LICENSES/MPL-2.0.txt)\n- [MIT License](LICENSES/MIT.txt)\n- [Eclipse Public License 1.0](LICENSES/EPL-1.0.txt)
 
 These copies are provided for notice/compliance convenience and remain unmodified.
