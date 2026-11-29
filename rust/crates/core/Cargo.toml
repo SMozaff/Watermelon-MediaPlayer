@@ -2,7 +2,7 @@
 name = "watermelon-core"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 description = "Rust port of the Watermelon MediaPlayer subtitle/sync core"
 
 [dependencies]

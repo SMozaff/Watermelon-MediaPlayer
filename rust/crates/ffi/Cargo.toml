@@ -2,7 +2,7 @@
 name = "watermelon-ffi"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 description = "UniFFI spike boundary for the Watermelon Rust core"
 
 [lib]
