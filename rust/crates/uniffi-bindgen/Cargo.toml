@@ -2,7 +2,7 @@
 name = "uniffi-bindgen"
 version.workspace = true
 edition.workspace = true
-license-file = "../../../LICENSE"
+license-file.workspace = true
 publish = false
 
 [[bin]]
