@@ -26,7 +26,7 @@ reviewed from a clean release build before distribution.
 | JUnit 4.13.2 | JVM unit tests | EPL-1.0 | Test/build dependency; not expected in the production APK. See [LICENSES/EPL-1.0.txt](LICENSES/EPL-1.0.txt) if test tooling is redistributed. |
 | Rust `regex`, `serde`, `serde_json` crates | Native subtitle/synchronization core | MIT OR Apache-2.0 (upstream dual-license model) | Include the applicable MIT and Apache texts and retain crate notices. Include [LICENSES/MIT.txt](LICENSES/MIT.txt) and preserve crate-specific copyright notices. |
 | Mozilla UniFFI (`uniffi = "0.29"`; native artifact provenance records 0.29.5) | Generates Rust/Kotlin FFI bindings | MPL-2.0 | Include `LICENSES/MPL-2.0.txt`; preserve MPL notices and make covered source available as required when distributing executable forms. Exact resolved version remains to be locked. |
-| Gradle wrapper / Android Gradle Plugin | Build tooling | Apache-2.0 | Build-time component; include license in source/release compliance bundle where applicable. |
+| Gradle wrapper scripts (`gradlew`, `gradlew.bat`) / Android Gradle Plugin / Kotlin Gradle plugins | Build tooling | Apache-2.0 | The wrapper scripts carry Apache-2.0 SPDX headers. Preserve those headers and include `LICENSES/Apache-2.0.txt`. Build-time components; include license in the source/release compliance bundle where applicable. |
 
 The table groups AndroidX and Kotlin families rather than enumerating every
 transitive artifact. The Gradle graph includes additional transitive modules; this
