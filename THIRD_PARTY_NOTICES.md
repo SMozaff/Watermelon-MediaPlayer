@@ -89,6 +89,8 @@ licensing treatment in the release SBOM.
 
 - [Apache License 2.0](LICENSES/Apache-2.0.txt)
 - [GNU Lesser General Public License 3.0 only](LICENSES/LGPL-3.0-only.txt)
-- [Mozilla Public License 2.0](LICENSES/MPL-2.0.txt)\n- [MIT License](LICENSES/MIT.txt)\n- [Eclipse Public License 1.0](LICENSES/EPL-1.0.txt)
+- [Mozilla Public License 2.0](LICENSES/MPL-2.0.txt)
+- [MIT License](LICENSES/MIT.txt)
+- [Eclipse Public License 1.0](LICENSES/EPL-1.0.txt)
 
 These copies are provided for notice/compliance convenience and remain unmodified.
