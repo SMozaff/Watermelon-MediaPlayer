@@ -34,8 +34,7 @@ merge; unresolved third-party or contributor ownership must be cleared separatel
 ## Changes proposed in this branch
 
 1. Add a repository-level proprietary rights notice.
-2. Change Rust package metadata from the false Apache-2.0 declaration to the
-   custom SPDX expression `LicenseRef-Proprietary`.
+2. Change Rust package metadata from the false Apache-2.0 declaration to `license-file = "../../../LICENSE"` for each crate, which is Cargo's documented mechanism for non-standard license terms.
 3. Add third-party license texts and a source-level third-party dependency
    inventory, with the LGPL-3.0 encoder identified as a release gate.
 4. Add an asset provenance register and explicit owner confirmation checklist.
