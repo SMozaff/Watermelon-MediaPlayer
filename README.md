@@ -171,7 +171,7 @@ Features and APIs should therefore be considered subject to change until their c
 
 ## License
 
-**Commercial / proprietary.** Watermelon is not intended to be released as a free open-source application. The final distribution license, end-user terms, premium entitlement model, and any source-availability policy will be established as part of the commercial release process.
+**Project-owned code and assets are proprietary.** See [LICENSE](LICENSE) for the repository-level rights notice. No general license is granted for project-owned material. This does not change the separate license terms for third-party components; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the [LICENSES](LICENSES/) directory. The LGPL-3.0 `java-lame` dependency has separate source/relinking and notice obligations that must be cleared before distributing the application. The proprietary notice is not an end-user license agreement or a substitute for final commercial distribution terms.
 
 ## Links
 
