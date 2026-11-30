@@ -11,8 +11,8 @@ name: build-judge
 on:
   push:
     branches: [main]
+  # Run the complete CI suite for every PR, preserving android.yml's prior coverage.
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
