@@ -81,21 +81,23 @@ class MediaJobService : Service() {
         }
 
         /**
-         * Activity intent that lands on the application's Jobs destination (WM-403).
+         * Explicit Activity intent that lands on the application's Jobs destination (WM-403).
          *
-         * Deliberately implicit (action + setPackage) instead of naming MainActivity directly:
-         * media-tools is a library module and must not depend on the app module. The app
-         * declares the matching intent-filter in its manifest. CLEAR_TOP + SINGLE_TOP make a
-         * delivered notification reach the already-running instance through onNewIntent
-         * instead of stacking a second copy of the Activity.
+         * media-tools is a library module and must not depend on the app module, so the
+         * destination class is named here rather than referenced as MainActivity.class.
+         * setClassName makes the PendingIntent's destination explicit; the action remains the
+         * routing contract consumed by MainActivity. CLEAR_TOP + SINGLE_TOP make a delivered
+         * notification reach the already-running instance through onNewIntent instead of
+         * stacking a second copy of the Activity.
          *
          * [focusJobId] is set only for a finished job's result notification, so the user lands
          * on that exact outcome rather than on a generic or empty surface; the ongoing
          * progress notification passes null and opens Jobs itself.
          */
         fun openJobsIntent(context: Context, focusJobId: String?): Intent {
-            return Intent(JobsDeepLink.ACTION_OPEN_JOBS).apply {
-                setPackage(context.packageName)
+            return Intent().apply {
+                setClassName(context, "com.watermelon.app.MainActivity")
+                action = JobsDeepLink.ACTION_OPEN_JOBS
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 focusJobId?.let { putExtra(JobsDeepLink.EXTRA_FOCUS_JOB_ID, it) }
             }
