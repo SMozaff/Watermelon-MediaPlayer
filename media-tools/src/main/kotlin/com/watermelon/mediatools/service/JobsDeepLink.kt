@@ -12,7 +12,7 @@ package com.watermelon.mediatools.service
  */
 object JobsDeepLink {
 
-    /** Implicit action resolved by MainActivity's manifest intent-filter. */
+    /** Action carried by the explicit notification intent and consumed by MainActivity. */
     const val ACTION_OPEN_JOBS = "com.watermelon.mediatools.action.OPEN_JOBS"
 
     /** Extra carrying the job id the notification belonged to; absent means "just open Jobs". */
