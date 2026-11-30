@@ -61,9 +61,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- WM-403: MediaJobService's progress/result notifications deep-link to Jobs.
-                 The action is owned by media-tools (JobsDeepLink.ACTION_OPEN_JOBS); the
-                 notification intent additionally pins setPackage to this app. -->
+            <!-- WM-403: Retain the Jobs action as an action-based entry point for compatibility.
+                 MediaJobService notification PendingIntents now target MainActivity explicitly;
+                 the action and focus-job extra are still consumed by its routing code. -->
             <intent-filter>
                 <action android:name="com.watermelon.mediatools.action.OPEN_JOBS" />
                 <category android:name="android.intent.category.DEFAULT" />
