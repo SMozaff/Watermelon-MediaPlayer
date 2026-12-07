@@ -103,63 +103,74 @@ class Phase2Extractor(
                     val idxDateModified =
                         cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
 
-                    while (cursor.moveToNext()) {
-                        val id = cursor.getLong(idxId)
-                        val uriString = ContentUris.withAppendedId(volumeUri, id).toString()
-                        val displayName = cursor.getString(idxName) ?: ""
-                        val size = cursor.getLong(idxSize)
-                        val bucket = cursor.getString(idxBucket) ?: ""
-                        val duration = cursor.getLong(idxDuration)
-                        val width = cursor.getInt(idxWidth)
-                        val height = cursor.getInt(idxHeight)
-                        val mime = cursor.getString(idxMime) ?: ""
-                        val dateAdded = cursor.getLong(idxDateAdded) * 1000L
-                        val dateModified = cursor.getLong(idxDateModified) * 1000L
+                    // One transaction per batch: without it each of the two statements per
+                    // row auto-commits (~1800 transactions, each with its own fsync and
+                    // potentially a WAL checkpoint) and an interrupted scan can leave the
+                    // insert/update pair half-applied. A batch is small enough that holding
+                    // the write lock for it is fine.
+                    db.beginTransaction()
+                    try {
+                        while (cursor.moveToNext()) {
+                            val id = cursor.getLong(idxId)
+                            val uriString = ContentUris.withAppendedId(volumeUri, id).toString()
+                            val displayName = cursor.getString(idxName) ?: ""
+                            val size = cursor.getLong(idxSize)
+                            val bucket = cursor.getString(idxBucket) ?: ""
+                            val duration = cursor.getLong(idxDuration)
+                            val width = cursor.getInt(idxWidth)
+                            val height = cursor.getInt(idxHeight)
+                            val mime = cursor.getString(idxMime) ?: ""
+                            val dateAdded = cursor.getLong(idxDateAdded) * 1000L
+                            val dateModified = cursor.getLong(idxDateModified) * 1000L
 
-                        // 1. INSERT OR IGNORE — sets firstSeenAt only for new rows.
-                        db.execSQL(
-                            """
-                            INSERT OR IGNORE INTO MediaItems
-                               (mediaId,fileSize,displayName,parentFolder,
-                                durationMs,width,height,mimeType,firstSeenAt,dateAdded,dateModified)
-                               VALUES (?,?,?,?,?,?,?,?,?,?,?)
-                            """.trimIndent(),
-                            arrayOf<Any?>(
-                                uriString,
-                                size,
-                                displayName,
-                                bucket,
-                                duration,
-                                width,
-                                height,
-                                mime,
-                                now,
-                                dateAdded,
-                                dateModified
+                            // 1. INSERT OR IGNORE — sets firstSeenAt only for new rows.
+                            db.execSQL(
+                                """
+                                INSERT OR IGNORE INTO MediaItems
+                                   (mediaId,fileSize,displayName,parentFolder,
+                                    durationMs,width,height,mimeType,firstSeenAt,dateAdded,dateModified)
+                                   VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                                """.trimIndent(),
+                                arrayOf<Any?>(
+                                    uriString,
+                                    size,
+                                    displayName,
+                                    bucket,
+                                    duration,
+                                    width,
+                                    height,
+                                    mime,
+                                    now,
+                                    dateAdded,
+                                    dateModified
+                                )
                             )
-                        )
 
-                        // 2. UPDATE — refreshes metadata; never touches firstSeenAt or lastPlayedAt.
-                        db.execSQL(
-                            """
-                            UPDATE MediaItems SET
-                               fileSize=?,displayName=?,parentFolder=?,
-                               durationMs=?,width=?,height=?,mimeType=?,dateAdded=?,dateModified=?
-                               WHERE mediaId=?
-                            """.trimIndent(),
-                            arrayOf<Any?>(
-                                size,
-                                displayName,
-                                bucket,
-                                duration,
-                                width,
-                                height,
-                                mime,
-                                dateAdded,
-                                dateModified,
-                                uriString
+                            // 2. UPDATE — refreshes metadata; never touches firstSeenAt or lastPlayedAt.
+                            db.execSQL(
+                                """
+                                UPDATE MediaItems SET
+                                   fileSize=?,displayName=?,parentFolder=?,
+                                   durationMs=?,width=?,height=?,mimeType=?,dateAdded=?,dateModified=?
+                                   WHERE mediaId=?
+                                """.trimIndent(),
+                                arrayOf<Any?>(
+                                    size,
+                                    displayName,
+                                    bucket,
+                                    duration,
+                                    width,
+                                    height,
+                                    mime,
+                                    dateAdded,
+                                    dateModified,
+                                    uriString
+                                )
                             )
-                        )
+                        }
+                        db.setTransactionSuccessful()
+                    } finally {
+                        db.endTransaction()
                     }
                 }
             }

@@ -12,9 +12,11 @@ import com.watermelon.common.repository.PlaylistRepository
 import com.watermelon.storage.db.WatermelonDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import com.watermelon.common.util.FileLogger
 import java.util.UUID
@@ -49,6 +51,20 @@ class PlaylistRepositoryImpl(
 
     private val TAG = "PlaylistRepositoryImpl"
 
+    /**
+     * Bumped after every write to Playlists/PlaylistItems/Favourites/CustomOrder.
+     *
+     * Those tables are read one-shot inside [observeAll] and [observeVideos], and neither
+     * flow re-runs when they change -- previously a created/renamed/deleted playlist or a
+     * membership change stayed invisible until some unrelated media emission happened to
+     * re-execute the read. Combining this signal into both flows makes mutations immediate.
+     */
+    private val changeSignal = MutableStateFlow(0L)
+
+    private fun notifyChanged() {
+        changeSignal.update { it + 1 }
+    }
+
     /** All media, minus anything living in a folder the user has hidden. */
     private fun visibleMedia(all: List<MediaItem>): List<MediaItem> =
         all.filter { folderVisibilityStore.isFolderVisible(it.parentFolder) }
@@ -56,8 +72,9 @@ class PlaylistRepositoryImpl(
     override fun observeAll(): Flow<List<Playlist>> = combine(
         mediaRepository.observeAllMedia(),
         observeUserPlaylistRows(),
-        folderVisibilityStore.visibilityVersion
-    ) { allMediaUnfiltered, userPlaylistRows, _ ->
+        folderVisibilityStore.visibilityVersion,
+        changeSignal
+    ) { allMediaUnfiltered, userPlaylistRows, _, _ ->
         val allMedia = visibleMedia(allMediaUnfiltered)
         val now = System.currentTimeMillis()
         val recentItems = allMedia.filter {
@@ -111,8 +128,9 @@ class PlaylistRepositoryImpl(
 
     override fun observeVideos(playlistId: String): Flow<List<MediaItem>> = combine(
         mediaRepository.observeAllMedia(),
-        folderVisibilityStore.visibilityVersion
-    ) { allUnfiltered, _ ->
+        folderVisibilityStore.visibilityVersion,
+        changeSignal
+    ) { allUnfiltered, _, _ ->
         val all = visibleMedia(allUnfiltered)
         com.watermelon.common.util.FileLogger.i("Playlist",
             "observeVideos($playlistId) — total media in library: ${allUnfiltered.size}, " +
@@ -201,11 +219,13 @@ class PlaylistRepositoryImpl(
             },
             SQLiteDatabase.CONFLICT_IGNORE
         )
+        notifyChanged()
         Unit
     }
 
     override suspend fun removeFromFavourites(uri: String) = withContext(Dispatchers.IO) {
         db.writableDatabase.delete("Favourites", "uri = ?", arrayOf(uri))
+        notifyChanged()
         Unit
     }
 
@@ -226,13 +246,26 @@ class PlaylistRepositoryImpl(
                 put("createdAt", System.currentTimeMillis())
             }
         )
+        notifyChanged()
         id
     }
 
     override suspend fun deletePlaylist(playlistId: String) = withContext(Dispatchers.IO) {
-        db.writableDatabase.delete("Playlists", "id = ? AND type = ?",
-            arrayOf(playlistId, PlaylistType.USER.name))
-        db.writableDatabase.delete("PlaylistItems", "playlistId = ?", arrayOf(playlistId))
+        val write = db.writableDatabase
+        // One transaction: a crash or SQLITE_BUSY between the statements previously left
+        // orphaned PlaylistItems behind. CustomOrder is keyed by container id, so its rows
+        // for this playlist must go too -- nothing else ever purges them.
+        write.beginTransaction()
+        try {
+            write.delete("Playlists", "id = ? AND type = ?",
+                arrayOf(playlistId, PlaylistType.USER.name))
+            write.delete("PlaylistItems", "playlistId = ?", arrayOf(playlistId))
+            write.delete("CustomOrder", "containerId = ?", arrayOf(playlistId))
+            write.setTransactionSuccessful()
+        } finally {
+            write.endTransaction()
+        }
+        notifyChanged()
         Unit
     }
 
@@ -243,6 +276,7 @@ class PlaylistRepositoryImpl(
             "id = ? AND type = ?",
             arrayOf(playlistId, PlaylistType.USER.name)
         )
+        notifyChanged()
         Unit
     }
 
@@ -256,13 +290,27 @@ class PlaylistRepositoryImpl(
             },
             SQLiteDatabase.CONFLICT_IGNORE
         )
+        notifyChanged()
         Unit
     }
 
     override suspend fun removeFromPlaylist(playlistId: String, uri: String) = withContext(Dispatchers.IO) {
-        db.writableDatabase.delete(
-            "PlaylistItems", "playlistId = ? AND uri = ?", arrayOf(playlistId, uri)
-        )
+        val write = db.writableDatabase
+        // Also drop the item's saved position: re-adding the same uri later must not
+        // resurrect where it used to sit in the playlist.
+        write.beginTransaction()
+        try {
+            write.delete(
+                "PlaylistItems", "playlistId = ? AND uri = ?", arrayOf(playlistId, uri)
+            )
+            write.delete(
+                "CustomOrder", "containerId = ? AND uri = ?", arrayOf(playlistId, uri)
+            )
+            write.setTransactionSuccessful()
+        } finally {
+            write.endTransaction()
+        }
+        notifyChanged()
         Unit
     }
 
@@ -287,6 +335,7 @@ class PlaylistRepositoryImpl(
             } finally {
                 write.endTransaction()
             }
+            notifyChanged()
             Unit
         }
 
@@ -298,7 +347,15 @@ class PlaylistRepositoryImpl(
         val uris: Set<String>
     )
 
-    private fun observeUserPlaylistRows(): Flow<List<UserPlaylistRow>> = flow {
+    /**
+     * Re-reads the raw playlist rows every time [changeSignal] fires. It used to be a
+     * one-shot `flow { emit(rows) }`: combine keeps the last value of a completed flow, so
+     * a later create/rename/delete would never be re-read no matter what else emitted.
+     */
+    private fun observeUserPlaylistRows(): Flow<List<UserPlaylistRow>> =
+        changeSignal.map { readUserPlaylistRows() }.flowOn(Dispatchers.IO)
+
+    private fun readUserPlaylistRows(): List<UserPlaylistRow> {
         val rows = mutableListOf<UserPlaylistRow>()
         try {
             db.readableDatabase.rawQuery(
@@ -318,8 +375,8 @@ class PlaylistRepositoryImpl(
         } catch (e: Exception) {
             FileLogger.e(TAG, "observeUserPlaylistRows() — failed to read user playlists", e)
         }
-        emit(rows)
-    }.flowOn(Dispatchers.IO)
+        return rows
+    }
 
     /**
      * Maps (uri, fileSize) -> updatedAt for every saved in-progress position, most recent

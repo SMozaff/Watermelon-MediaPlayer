@@ -57,6 +57,11 @@ class WatermelonDatabase(context: Context) : SQLiteOpenHelper(
                 9 -> MigrationV9ToV10.migrate(db)
                 10 -> MigrationV10ToV11.migrate(db)
                 11 -> MigrationV11ToV12.migrate(db)
+                // SQLiteOpenHelper stamps the new version even if this loop does nothing,
+                // so an unregistered step would silently mark the DB migrated while its
+                // schema stayed old. Fail loudly instead: DATABASE_VERSION must always
+                // equal the last registered step + 1.
+                else -> error("no migration registered for database version $version")
             }
         }
         com.watermelon.common.util.FileLogger.i("DB", "migrations complete, now at v$toVersion")
