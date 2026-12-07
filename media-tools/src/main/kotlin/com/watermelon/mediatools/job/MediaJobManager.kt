@@ -155,9 +155,31 @@ class MediaJobManager(
         return id
     }
 
+    /**
+     * Hands the finished job to [finishJob] on [Dispatchers.IO].
+     *
+     * Called from the Transformer listener (which Media3 invokes on the application looper --
+     * the main thread here) and from the coroutine-job path. Everything finishJob does touches
+     * disk: MediaMetadataRetriever reads, a full byte copy of the output into MediaStore, and
+     * the history JSON write. Doing that on the main thread was an ANR on every trim/compress
+     * of a large video.
+     */
     private fun completeJob(id: String) {
+        scope.launch(Dispatchers.IO) { finishJob(id) }
+    }
+
+    /**
+     * The disk-touching half of [completeJob]. Re-reads the job by id rather than trusting a
+     * snapshot: the user may have cancelled or dismissed it while this was queued, and a
+     * terminal job must never be repainted.
+     */
+    private fun finishJob(id: String) {
         val job = _jobs.value.find { it.id == id } ?: run {
             FileLogger.e(TAG, "completeJob for unknown job id=$id")
+            return
+        }
+        if (isTerminal(job.state)) {
+            FileLogger.w(TAG, "completeJob for already-terminal job id=$id state=${job.state} -- ignoring")
             return
         }
 
@@ -183,7 +205,7 @@ class MediaJobManager(
             val maxExpectedDurationMs = requestedDurationMs + 5_000L
             if (actualDurationMs == null || actualDurationMs > maxExpectedDurationMs) {
                 failCleanup(id)
-                setState(
+                setStateIfNotTerminal(
                     id,
                     MediaJobState.Failed(
                         "Trim export did not produce the selected range. Nothing was saved; " +
@@ -204,12 +226,41 @@ class MediaJobManager(
         val publishedUri = outputFileStore.publish(job.type, job.outputPath, displayName)
         if (publishedUri != null) {
             val awaitingDecision = job.type == MediaJobType.TRIM || job.type == MediaJobType.COMPRESS
-            setState(id, MediaJobState.Completed(publishedUri.toString(), awaitingDecision, actualTrimRangeMs, outputSizeBytes))
-            FileLogger.i(TAG, "job completed id=$id uri=$publishedUri awaitingDecision=$awaitingDecision actualTrimRangeMs=$actualTrimRangeMs")
+            // Re-checked after the (slow) publish: a cancel that arrived while the file was
+            // being copied must not be overwritten with Completed.
+            val applied = setStateIfNotTerminal(
+                id,
+                MediaJobState.Completed(publishedUri.toString(), awaitingDecision, actualTrimRangeMs, outputSizeBytes)
+            )
+            if (applied) {
+                FileLogger.i(TAG, "job completed id=$id uri=$publishedUri awaitingDecision=$awaitingDecision actualTrimRangeMs=$actualTrimRangeMs")
+            }
         } else {
-            setState(id, MediaJobState.Failed("Job finished but publishing the output file failed"))
+            // publish() deliberately leaves the staging file behind on failure, so the
+            // failure path is the one that removes it (same as every other failed job).
+            failCleanup(id)
+            setStateIfNotTerminal(id, MediaJobState.Failed("Job finished but publishing the output file failed"))
             FileLogger.e(TAG, "publish failed after job completed id=$id")
         }
+    }
+
+    private fun isTerminal(state: MediaJobState): Boolean =
+        state is MediaJobState.Completed || state is MediaJobState.Failed || state is MediaJobState.Cancelled
+
+    /**
+     * [setState], but refuses to overwrite a job that already reached a terminal state.
+     * Work that moved off the main thread (see [finishJob]) can finish after the user
+     * cancelled the job, and the user's cancellation must win over a late "completed".
+     * Returns true when [state] was actually applied.
+     */
+    private fun setStateIfNotTerminal(id: String, state: MediaJobState): Boolean {
+        val current = _jobs.value.firstOrNull { it.id == id }?.state
+        if (current != null && isTerminal(current)) {
+            FileLogger.w(TAG, "job id=$id already terminal ($current) -- not overwriting with $state")
+            return false
+        }
+        setState(id, state)
+        return true
     }
 
     /**

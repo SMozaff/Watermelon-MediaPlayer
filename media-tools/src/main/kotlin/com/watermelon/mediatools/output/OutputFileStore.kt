@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import com.watermelon.common.util.FileLogger
 import com.watermelon.mediatools.job.MediaJobType
 import java.io.File
+import java.util.UUID
 
 private const val TAG = "OutputFileStore"
 
@@ -46,11 +47,40 @@ class OutputFileStore(
     private val trimmedRelativePath: () -> String = { "Movies/Watermelon/trimmed" },
 ) : MediaJobOutputStore {
 
-    /** App-private staging path for [type]'s output before it's published to MediaStore. */
+    /**
+     * App-private staging path for [type]'s output before it's published to MediaStore.
+     *
+     * Every call gets its own directory: the file name alone is NOT unique (two library
+     * videos can both be "video.mp4", and the user can start the same operation twice), and
+     * staging paths are also the handles used by [deleteStaging] -- sharing one would let
+     * concurrent jobs overwrite each other's output and let a failing job delete a
+     * still-running job's file. [type] is not part of the path because the per-call UUID
+     * already guarantees uniqueness.
+     */
     override fun stagingPathFor(type: MediaJobType, displayName: String): String {
-        val dir = File(context.filesDir, "media-tools-staging").apply { mkdirs() }
-        return File(dir, displayName).absolutePath
+        val root = File(context.filesDir, "media-tools-staging").apply { mkdirs() }
+        val jobDir = File(root, UUID.randomUUID().toString()).apply { mkdirs() }
+        val file = File(jobDir, safeStagingFileName(displayName))
+        // Defensive containment check: displayName is a MediaStore value today, but the
+        // invariant "staging output never escapes the app-private staging root" should fail
+        // loudly here rather than silently write somewhere else if that ever changes.
+        check(file.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
+            "staging path escaped the staging root: ${file.canonicalPath}"
+        }
+        return file.absolutePath
     }
+
+    /**
+     * Reduces a display name to a single safe path segment. Separators and traversal
+     * segments are stripped/replaced rather than trusted, so `File(jobDir, name)` can never
+     * point outside [stagingPathFor]'s per-job directory.
+     */
+    private fun safeStagingFileName(displayName: String): String =
+        displayName
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .replace("..", "_")
+            .ifBlank { "output" }
 
     /**
      * Copies the finished staging file into MediaStore and returns its content Uri.
@@ -86,18 +116,39 @@ class OutputFileStore(
         val hasApi29 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val resolvedName = if (hasApi29) displayName else resolveNameCollision(displayName)
 
+        // The relative path is typed by the user in Settings, so it is untrusted input:
+        // MediaStore throws (it does not return null) for an absolute path, a traversal
+        // segment or an empty value. Refuse to publish instead of letting that exception
+        // escape into the caller's completion callback.
+        val safeRelativePath = if (hasApi29) sanitizeRelativePath(relativePath) else null
+        if (hasApi29 && safeRelativePath == null) {
+            FileLogger.e(
+                TAG,
+                "invalid MediaStore relative path '$relativePath' -- refusing to publish $resolvedName"
+            )
+            return null
+        }
+
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, resolvedName)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-            if (hasApi29) {
-                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            if (safeRelativePath != null) {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, safeRelativePath)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
         }
 
         val resolver = context.contentResolver
-        val itemUri = resolver.insert(collection, values) ?: run {
-            FileLogger.e(TAG, "MediaStore insert returned null for $resolvedName")
+        // insert() itself can throw (invalid values, SecurityException, provider state), so it
+        // belongs inside the guarded region too -- previously only the byte copy was guarded,
+        // and an insert failure propagated out and killed the process.
+        val itemUri = try {
+            resolver.insert(collection, values)
+        } catch (e: Exception) {
+            FileLogger.e(TAG, "MediaStore insert failed for $resolvedName", e)
+            null
+        } ?: run {
+            FileLogger.e(TAG, "MediaStore insert returned no uri for $resolvedName")
             return null
         }
 
@@ -111,20 +162,49 @@ class OutputFileStore(
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(itemUri, values, null, null)
             }
-            stagingFile.delete()
+            if (!stagingFile.delete()) {
+                FileLogger.w(TAG, "staging file could not be deleted after publish: $stagingPath")
+            }
             FileLogger.i(TAG, "published $resolvedName -> $itemUri (relativePath=$relativePath)")
             itemUri
         }.getOrElse { e ->
             FileLogger.e(TAG, "publish failed for $resolvedName, rolling back insert", e)
-            resolver.delete(itemUri, null, null)
+            runCatching { resolver.delete(itemUri, null, null) }
+                .onFailure { rollbackError ->
+                    FileLogger.e(TAG, "rollback delete failed for $itemUri", rollbackError)
+                }
+            // The staging file is intentionally left in place here: the caller's failure path
+            // owns it and removes it through deleteStaging(). Destroying the only copy of the
+            // output inside publish() would make a transient MediaStore error unrecoverable.
             null
         }
     }
 
     /** Deletes an orphaned staging file after a failed or cancelled job. */
     override fun deleteStaging(stagingPath: String) {
-        val deleted = File(stagingPath).delete()
+        val file = File(stagingPath)
+        val deleted = file.delete()
+        // Each staging file lives in its own per-job directory (see stagingPathFor); drop the
+        // directory once it is empty so the staging area doesn't accumulate empty dirs.
+        file.parentFile?.let { dir -> if (dir.list()?.isEmpty() == true) dir.delete() }
         FileLogger.i(TAG, "deleteStaging path=$stagingPath deleted=$deleted")
+    }
+
+    /**
+     * Normalises a user-supplied MediaStore RELATIVE_PATH to the "Dir/Sub/" shape MediaStore
+     * expects, or returns null when it cannot be used. Rejects empty values, NUL characters,
+     * and "."/".." segments; strips leading/trailing separators and collapses duplicates.
+     * Returning null (rather than throwing) keeps an invalid Settings value a failed job
+     * instead of a process crash.
+     */
+    private fun sanitizeRelativePath(raw: String): String? {
+        val segments = raw.trim()
+            .split('/', '\\')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (segments.isEmpty()) return null
+        if (segments.any { it == "." || it == ".." || it.any { c -> c == '\u0000' } }) return null
+        return segments.joinToString("/") + "/"
     }
 
     /**
