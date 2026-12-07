@@ -6,7 +6,15 @@
     screenshots, or prefs across a restore.
 -->
 <full-backup-content>
+    <!-- Excluding the main database file does NOT exclude SQLite's sidecars
+         (-wal/-shm/-journal): they are separate files that can hold committed pages,
+         so each is listed explicitly. -->
     <exclude domain="database" path="watermelon.db" />
+    <exclude domain="database" path="watermelon.db-wal" />
+    <exclude domain="database" path="watermelon.db-shm" />
+    <exclude domain="database" path="watermelon.db-journal" />
+    <!-- Durable media-job history: contains input/output content:// URIs tied to this device. -->
+    <exclude domain="file" path="media-job-history.json" />
     <exclude domain="file" path="screenshots/" />
     <exclude domain="sharedpref" path="watermelon_prefs.xml" />
 </full-backup-content>

@@ -1,8 +1,9 @@
 package com.watermelon.common.util
 
 /**
- * Standard-level file logger. Writes to Documents/watermelon.log so issues can be
- * diagnosed on-device without a PC.
+ * Standard-level file logger. The app installs a sink that writes to its own app-private
+ * external files directory (`Android/data/<package>/files/watermelon.log`), so issues can
+ * be diagnosed on-device without a PC and without exposing media paths to other apps.
  *
  * Standard level = lifecycle events, navigation, repository calls, query result COUNTS
  * (not full data), user actions, state changes, and errors. No per-value or per-loop spam.

@@ -13,6 +13,7 @@ import com.watermelon.common.repository.OnlineSubtitleSearchResult
 import com.watermelon.common.repository.SubtitleRepository
 import com.watermelon.common.subtitle.SrtParserPort
 import com.watermelon.common.subtitle.SubtitleHasherPort
+import com.watermelon.common.util.FileLogger
 import com.watermelon.subtitle.cache.SubtitleCacheStore
 import com.watermelon.subtitle.provider.AuthenticationRequiredException
 import com.watermelon.subtitle.provider.PermissionDeniedException
@@ -24,6 +25,7 @@ import com.watermelon.subtitle.provider.SubtitleProviderQuery
 import com.watermelon.subtitle.provider.registry.SubtitleProviderRegistry
 import com.watermelon.subtitle.source.LocalSidecarSourceImpl
 import com.watermelon.subtitle.source.SidecarSource
+import com.watermelon.subtitle.text.SubtitleTextDecoder
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.android.Android
@@ -157,8 +159,9 @@ class SubtitleRepositoryImpl internal constructor(
         }
 
         // Validate BEFORE committing to cache: a download with no valid cues must
-        // never be finalized, or the next reopen would keep surfacing it.
-        val content = String(bytes, Charsets.UTF_8)
+        // never be finalized, or the next reopen would keep surfacing it. Decoding goes
+        // through the shared decoder so a legacy Windows-1256 file isn't rejected as empty.
+        val content = SubtitleTextDecoder.decode(bytes)
         val parsed = parser.parse(content, track.language)
         require(parsed.cues.isNotEmpty()) {
             "Downloaded SRT contains no valid cues"
@@ -217,7 +220,14 @@ class SubtitleRepositoryImpl internal constructor(
         }
 
     private fun parseCachedFile(file: File): ParsedSubtitle? {
-        val content = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return@parseCachedFile null
+        // Cache entries are written by this app under the same limit, but the directory is
+        // ordinary app storage -- a corrupt or foreign oversized file must not be read whole.
+        if (file.length() > MAX_SUBTITLE_SIZE_BYTES) {
+            FileLogger.e("Subtitle", "cached subtitle too large (${file.length()} bytes): ${file.name}")
+            return null
+        }
+        val content = runCatching { SubtitleTextDecoder.decode(file.readBytes()) }.getOrNull()
+            ?: return null
         // Hierarchical layout is <mediaSha>/<language>/<provider>/<remoteId>.srt,
         // so the language is the grandparent directory name. Fall back to the old
         // flat-layout heuristic for any legacy file still on disk.

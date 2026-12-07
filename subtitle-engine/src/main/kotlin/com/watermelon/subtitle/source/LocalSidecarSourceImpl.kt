@@ -1,16 +1,16 @@
 package com.watermelon.subtitle.source
 
 import android.content.Context
+import android.os.Build
 import android.os.Environment
 import com.watermelon.common.model.ParsedSubtitle
-import com.watermelon.common.model.SubtitleFormat
 import com.watermelon.common.model.VideoQuery
 import com.watermelon.common.subtitle.SrtParserPort
 import com.watermelon.common.util.FileLogger
+import com.watermelon.subtitle.text.SubtitleTextDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.charset.Charset
 
 /**
  * Scans the folder beside a video for matching sidecar subtitle files. Used internally by
@@ -85,8 +85,15 @@ class LocalSidecarSourceImpl(
         }
 
     private fun parseFile(file: File, language: String?): ParsedSubtitle? {
+        // A sidecar is arbitrary user-supplied data sitting next to the video; reading an
+        // unbounded file into memory just to parse it is avoidable, and a video-sized
+        // mislabelled .srt would otherwise OOM.
+        if (file.length() > MAX_SIDECAR_BYTES) {
+            FileLogger.e("Subtitle", "sidecar too large (${file.length()} bytes), skipping: ${file.name}")
+            return null
+        }
         val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
-        val content = decode(bytes)
+        val content = SubtitleTextDecoder.decode(bytes)
         return when (file.extension.lowercase()) {
             "srt" -> runCatching { parser.parse(content, language) }.getOrNull()
             else  -> { FileLogger.i("Subtitle", "sidecar: ${file.extension} not yet supported"); null }
@@ -109,6 +116,10 @@ class LocalSidecarSourceImpl(
         for (root in roots) {
             File(root, parentFolder).let { if (it.isDirectory) return it }
         }
+        // Recursive scan of the shared storage tree as a last resort. Scoped storage
+        // (targetSdk 29+ on API 29+, always on API 30+) makes that tree unreadable, so the
+        // scan can only ever return null there -- skip the pointless full walk.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return null
         return findDirNamed(Environment.getExternalStorageDirectory(), parentFolder, 4)
     }
 
@@ -127,16 +138,9 @@ class LocalSidecarSourceImpl(
         return null
     }
 
-    private fun decode(bytes: ByteArray): String {
-        if (bytes.size >= 3 &&
-            bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte())
-            return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
-        val utf8 = String(bytes, Charsets.UTF_8)
-        if (!utf8.contains('\uFFFD')) return utf8
-        return runCatching { String(bytes, Charset.forName("windows-1256")) }.getOrDefault(utf8)
-    }
-
     companion object {
+        /** Same bound as the downloaded-subtitle limit (MAX_SUBTITLE_SIZE_BYTES). */
+        private const val MAX_SIDECAR_BYTES = 5L * 1024 * 1024
         private val SUBTITLE_EXTS = setOf("srt", "ass", "ssa", "vtt")
         private val LANG_ALIASES = mapOf(
             "fa" to "fa", "far" to "fa", "farsi" to "fa", "persian" to "fa", "per" to "fa",

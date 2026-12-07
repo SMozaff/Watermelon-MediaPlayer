@@ -20,9 +20,9 @@ import com.watermelon.mediatools.job.TerminalTransitionTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 
 private const val TAG = "MediaJobService"
 private const val CHANNEL_ID = "media_tools_jobs"
@@ -280,7 +280,9 @@ class MediaJobService : Service() {
 
     override fun onDestroy() {
         observerJob?.cancel()
-        serviceScope.launch { /* no-op, keeps SupervisorJob API shape consistent if extended later */ }
+        // The service is going away, so its scope must go with it: leaving it alive kept the
+        // SupervisorJob (and anything launched on it) reachable for the life of the process.
+        serviceScope.cancel()
         super.onDestroy()
     }
 
