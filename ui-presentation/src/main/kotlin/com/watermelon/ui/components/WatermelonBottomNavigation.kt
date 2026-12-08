@@ -2,6 +2,7 @@ package com.watermelon.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -82,67 +83,74 @@ fun WatermelonBottomNavigation(
     )
 
     WatermelonGlassSurface(
-        // Edge-to-edge is enforced for targetSdk 35+, so the system gesture inset has to be
-        // added *outside* the bar's fixed height. Previously the 72dp height contained the
-        // inset too (NavigationBar pads itself), which squeezed 48dp of gesture area out of
-        // the labels on Android 15+ and clipped them under the navigation pill.
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .height(72.dp),
+        // Edge-to-edge is enforced for targetSdk 35+, so the bar's 72dp content height and the
+        // system gesture inset are separate: the inset is padding *inside* the surface, not part
+        // of the 72dp. Previously NavigationBar folded the inset into its own height, squeezing
+        // ~48dp of gesture area out of the labels on Android 15+.
+        // The padding stays inside the surface (rather than on this modifier) so the glass
+        // background still covers the gesture strip instead of stopping above the pill.
+        modifier = modifier.fillMaxWidth(),
         elevated = true,
         shape = com.watermelon.ui.theme.WatermelonShapes.sheet
     ) {
-        NavigationBar(
-            modifier = Modifier.fillMaxWidth(),
-            // The inset is already applied by the parent above — applying it a second time
-            // inside NavigationBar would double the gesture padding and re-squeeze the row.
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
         ) {
-            items.forEach { item ->
-                val selected = navController.currentBackStackEntry?.destination?.hierarchy?.any {
-                    it.route == item.route
-                } == true
+            NavigationBar(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp),
+                // The inset is already applied by the Column above — applying it a second time
+                // inside NavigationBar would double the gesture padding and re-squeeze the row.
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
+                items.forEach { item ->
+                    val selected = navController.currentBackStackEntry?.destination?.hierarchy?.any {
+                        it.route == item.route
+                    } == true
 
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = {
-                        navController.navigate(item.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = {
+                            navController.navigate(item.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = {
-                        WatermelonGlyph(
-                            icon = if (selected) item.selectedIcon else item.icon,
-                            contentDescription = stringResource(item.labelRes),
-                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        },
+                        icon = {
+                            WatermelonGlyph(
+                                icon = if (selected) item.selectedIcon else item.icon,
+                                contentDescription = stringResource(item.labelRes),
+                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = stringResource(item.labelRes),
+                                // labelMedium (12sp), not labelSmall (10sp): Material guidance for
+                                // navigation labels — 10sp falls below the minimum legibility floor.
+                                style = WatermelonTypography.typography.labelMedium,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            indicatorColor = WatermelonGlass.surfaceFor(WatermelonGlass.Role.Selected)
                         )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(item.labelRes),
-                            // labelMedium (12sp), not labelSmall (10sp): Material guidance for
-                            // navigation labels — 10sp falls below the minimum legibility floor.
-                            style = WatermelonTypography.typography.labelMedium,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        indicatorColor = WatermelonGlass.surfaceFor(WatermelonGlass.Role.Selected)
                     )
-                )
+                }
             }
         }
     }
