@@ -145,8 +145,7 @@ fun TrimScreen(
         surface(Modifier.fillMaxWidth().padding(bottom = WatermelonSpacing.md))
 
         Text(
-            "Trim is instant -- no re-encoding. Cut points snap to the nearest keyframe, " +
-                "so the exact start/end may shift slightly.",
+            text = stringResource(R.string.trim_explainer_body),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

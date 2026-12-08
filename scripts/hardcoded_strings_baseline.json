@@ -33,7 +33,7 @@
     "ui-presentation/src/main/kotlin/com/watermelon/ui/screens/PlayerDialogs.kt": 5,
     "ui-presentation/src/main/kotlin/com/watermelon/ui/screens/PlaylistsScreen.kt": 19,
     "ui-presentation/src/main/kotlin/com/watermelon/ui/screens/TransientIndicatorsLayer.kt": 3,
-    "ui-presentation/src/main/kotlin/com/watermelon/ui/screens/TrimScreen.kt": 13,
+    "ui-presentation/src/main/kotlin/com/watermelon/ui/screens/TrimScreen.kt": 1,
     "ui-presentation/src/main/kotlin/com/watermelon/ui/screens/VideoListScreen.kt": 22,
     "ui-presentation/src/main/kotlin/com/watermelon/ui/tv/TvFolderBrowserScreen.kt": 12,
     "ui-presentation/src/main/kotlin/com/watermelon/ui/tv/TvFolderVisibilityScreen.kt": 4,
@@ -44,5 +44,5 @@
     "ui-presentation/src/main/kotlin/com/watermelon/ui/tv/TvUi.kt": 1,
     "ui-presentation/src/main/kotlin/com/watermelon/ui/tv/TvVideoListScreen.kt": 3
   },
-  "total": 343
+  "total": 331
 }

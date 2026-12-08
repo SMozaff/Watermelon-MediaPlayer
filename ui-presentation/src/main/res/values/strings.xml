@@ -262,6 +262,7 @@
     <string name="trim_discard_body">Your selected trim range has not been saved. You can continue editing or discard it and return.</string>
     <string name="trim_continue_title">Trim will continue</string>
     <string name="trim_continue_body">This trim is still running in the background. You can reopen Trim from File actions to inspect its progress.</string>
+    <string name="trim_explainer_body">Trim is instant — no re-encoding. Cut points snap to the nearest keyframe, so the exact start/end may shift slightly.</string>
 
     <!-- Media jobs -->
     <string name="jobs_view">View jobs</string>
