@@ -45,24 +45,13 @@ class WatermelonDatabase(context: Context) : SQLiteOpenHelper(
         com.watermelon.common.util.FileLogger.i("DB", "runMigrations $fromVersion -> $toVersion")
         for (version in fromVersion until toVersion) {
             com.watermelon.common.util.FileLogger.i("DB", "applying migration step for version $version")
-            when (version) {
-                1 -> MigrationV1ToV2.migrate(db)
-                2 -> MigrationV2ToV3.migrate(db)
-                3 -> MigrationV3ToV4.migrate(db)
-                4 -> MigrationV4ToV5.migrate(db)
-                5 -> MigrationV5ToV6.migrate(db)
-                6 -> MigrationV6ToV7.migrate(db)
-                7 -> MigrationV7ToV8.migrate(db)
-                8 -> MigrationV8ToV9.migrate(db)
-                9 -> MigrationV9ToV10.migrate(db)
-                10 -> MigrationV10ToV11.migrate(db)
-                11 -> MigrationV11ToV12.migrate(db)
-                // SQLiteOpenHelper stamps the new version even if this loop does nothing,
-                // so an unregistered step would silently mark the DB migrated while its
-                // schema stayed old. Fail loudly instead: DATABASE_VERSION must always
-                // equal the last registered step + 1.
-                else -> error("no migration registered for database version $version")
-            }
+            // SQLiteOpenHelper stamps the new version even if this loop does nothing, so an
+            // unregistered step would silently mark the DB migrated while its schema stayed
+            // old. Fail loudly instead. [DATABASE_VERSION] is derived from the same ladder,
+            // so this can only trigger if a caller passes a bogus target version.
+            val step = MIGRATION_STEPS.getOrNull(version - 1)
+                ?: error("no migration registered for database version $version")
+            step(db)
         }
         com.watermelon.common.util.FileLogger.i("DB", "migrations complete, now at v$toVersion")
     }
@@ -114,6 +103,32 @@ class WatermelonDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "watermelon.db"
-        const val DATABASE_VERSION = 12
+
+        /**
+         * The ordered migration ladder. Index 0 is v1→v2, index 1 is v2→v3, and so on.
+         *
+         * This is the single source of truth for both execution order and the database
+         * version: [DATABASE_VERSION] is derived from the list's size. Previously the
+         * version was a second hand-maintained constant (`12`) plus an independent `when`
+         * ladder, so adding a step without bumping the constant (or bumping the constant
+         * without registering a step) silently shipped a database with the wrong schema.
+         * The migration instrumented tests assert the ladder covers every shipped version.
+         */
+        internal val MIGRATION_STEPS: List<(SQLiteDatabase) -> Unit> = listOf(
+            MigrationV1ToV2::migrate,
+            MigrationV2ToV3::migrate,
+            MigrationV3ToV4::migrate,
+            MigrationV4ToV5::migrate,
+            MigrationV5ToV6::migrate,
+            MigrationV6ToV7::migrate,
+            MigrationV7ToV8::migrate,
+            MigrationV8ToV9::migrate,
+            MigrationV9ToV10::migrate,
+            MigrationV10ToV11::migrate,
+            MigrationV11ToV12::migrate,
+        )
+
+        /** One past the last registered step: every shipped version has an upgrade path. */
+        val DATABASE_VERSION: Int = MIGRATION_STEPS.size + 1
     }
 }

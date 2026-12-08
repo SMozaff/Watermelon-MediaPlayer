@@ -146,7 +146,7 @@ fun LabeledIconButton(
                 verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs / 2)
             ) {
                 Icon(
-                    // Authored-colour assets keep their own palette per Docs/ICON_SYSTEM.md,
+                    // Authored-colour assets keep their own palette per docs/ICON_SYSTEM.md,
                     // so this deliberately ignores resolvedTint where the vector variant does not.
                     painter            = painterResource(icon.icon),
                     contentDescription = label,

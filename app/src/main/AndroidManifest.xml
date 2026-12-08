@@ -64,19 +64,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- WM-403: Retain the Jobs action as an action-based entry point for compatibility.
-                 MediaJobService notification PendingIntents now target MainActivity explicitly;
-                 the action and focus-job extra are still consumed by its routing code. -->
-            <intent-filter>
-                <action android:name="com.watermelon.mediatools.action.OPEN_JOBS" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
+            <!-- The Jobs deep link is delivered as an *explicit* intent: MediaJobService's
+                 openJobsIntent() sets the component, the WM-403 action and the focus-job
+                 extra. There is deliberately no OPEN_JOBS intent-filter here — matching it
+                 implicitly would let any installed app deep-link an exported launcher
+                 activity straight into the Jobs surface. MainActivity still routes explicit
+                 intents that carry the action (see consumeJobsIntent). -->
         </activity>
-
-        <!-- PiP broadcast receiver for mini controls -->
-        <receiver
-            android:name=".PiPReceiver"
-            android:exported="false" />
 
         <!-- Foreground playback service -->
         <service

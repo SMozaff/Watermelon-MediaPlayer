@@ -35,49 +35,14 @@ internal class PermissionGate(
     var permanentlyDenied by mutableStateOf(false)
         private set
 
-    /**
-     * Runtime permissions the library needs on this OS version.
-     *
-     * - API 34+: asking for READ_MEDIA_VISUAL_USER_SELECTED together with READ_MEDIA_VIDEO
-     *   is what opts into Android 14's "Select photos and videos" partial access; without
-     *   it the system denies the whole request when the user picks items.
-     * - API 33: READ_MEDIA_VIDEO.
-     * - API 29-32: READ_EXTERNAL_STORAGE.
-     * - API 24-28: the legacy model also needs WRITE_EXTERNAL_STORAGE for the MediaStore
-     *   inserts and screenshot writes the app performs (manifest caps it at API 28).
-     */
-    val requiredPermissions: Array<String> = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
-            Manifest.permission.READ_MEDIA_VIDEO,
-            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-        )
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-            arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
-        Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> arrayOf(
-            Manifest.permission.READ_EXTERNAL_STORAGE,
-            Manifest.permission.WRITE_EXTERNAL_STORAGE,
-        )
-        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
+    /** Runtime permissions the library needs on this OS version (see [requiredMediaPermissions]). */
+    val requiredPermissions: Array<String> = requiredMediaPermissions(Build.VERSION.SDK_INT)
 
     private fun isGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED
 
-    /**
-     * True when the library can be shown. On Android 14+ partial access counts: the user
-     * picked specific videos, so READ_MEDIA_VIDEO comes back denied while
-     * READ_MEDIA_VISUAL_USER_SELECTED is granted. Treating that as a denial would lock the
-     * user out of the very selection they just made. Full access satisfies the plain
-     * `all` check.
-     */
-    private fun hasRequiredAccess(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-            isGranted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-        ) {
-            return true
-        }
-        return requiredPermissions.all { isGranted(it) }
-    }
+    private fun hasRequiredAccess(): Boolean =
+        hasUsableMediaAccess(Build.VERSION.SDK_INT) { isGranted(it) }
 
     private val notificationPrefs = activity.getSharedPreferences(
         "watermelon_prefs", Context.MODE_PRIVATE

@@ -38,7 +38,11 @@ jobs:
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           test -n "$SDKMANAGER" || { echo "Android sdkmanager was not found."; exit 1; }
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
+          # Must match compileSdk (37) in app/build.gradle.kts; android-35 could build
+          # against the wrong platform and hid the mismatch until a real release run.
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          # Exported for later steps (apksigner) instead of assuming ANDROID_HOME is set.
+          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
       # DISABLED: GitHub Actions cache service is down ("Our services aren't available right now")
       # - name: Cache Gradle
       #   uses: gradle/actions/setup-gradle@6cfc8b8e8bb586cc164bef1c478c1eea3a4d6a19 # v3
@@ -63,6 +67,21 @@ jobs:
             echo "Gradle build failed after 3 attempts."
             exit 1
           fi
+      # A candidate whose own unit tests fail is not a candidate. CI tests the debug
+      # variants; the release variant is what ships, so it is gated here before the
+      # artifact is checksummed. Lint is a separate, longer CI job and is not repeated
+      # per tag.
+      - name: Run unit tests for the release variant
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --dependency-verification=strict --stacktrace \
+            :app:testReleaseUnitTest \
+            :library-storage:testReleaseUnitTest \
+            :playback-engine:testReleaseUnitTest \
+            :media-tools:testReleaseUnitTest \
+            :subtitle-engine:testReleaseUnitTest \
+            :ui-presentation:testReleaseUnitTest \
+            :common-interfaces:test
       - name: Record candidate checksum
         run: |
           mkdir -p release-artifacts
@@ -109,7 +128,11 @@ jobs:
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           test -n "$SDKMANAGER" || { echo "Android sdkmanager was not found."; exit 1; }
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
+          # Must match compileSdk (37) in app/build.gradle.kts; android-35 could build
+          # against the wrong platform and hid the mismatch until a real release run.
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          # Exported for later steps (apksigner) instead of assuming ANDROID_HOME is set.
+          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
       # DISABLED: GitHub Actions cache service is down ("Our services aren't available right now")
       # - name: Cache Gradle
       #   uses: gradle/actions/setup-gradle@6cfc8b8e8bb586cc164bef1c478c1eea3a4d6a19 # v3
@@ -159,7 +182,7 @@ jobs:
           mkdir -p release-artifacts
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
           test -n "$APK" || { echo "No release APK was produced."; exit 1; }
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" \
+          "$SDK_ROOT/build-tools/$(ls "$SDK_ROOT/build-tools" | sort -V | tail -n 1)/apksigner" \
             verify --verbose --print-certs "$APK" | tee release-artifacts/certificate.txt
           sha256sum "$APK" | tee release-artifacts/SHA256SUMS.txt
       - name: Upload signed candidate and release evidence

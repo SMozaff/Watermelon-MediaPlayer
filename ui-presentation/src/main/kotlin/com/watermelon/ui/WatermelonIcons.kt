@@ -7,7 +7,7 @@ import com.watermelon.ui.R
  * App-owned icons. Every entry resolves to a purpose-built 24dp VectorDrawable, so playback,
  * library and action surfaces share the Watermelon red / rind green visual language instead of
  * falling back to unrelated system glyphs. The vectors are maintained in three-icon redesign
- * batches; see Docs/ICON_REDESIGN_BRIEF.md for the shared geometry and colour contract.
+ * batches; see docs/ICON_REDESIGN_BRIEF.md for the shared geometry and colour contract.
  */
 object WatermelonIcons {
     @DrawableRes val Play = R.drawable.ic_play

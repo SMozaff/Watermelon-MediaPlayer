@@ -104,6 +104,11 @@ dependencies {
     // accept an `ext` key (verified by CI run 45082203703); the plain jar lacks libjnidispatch.
     implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
 
+    // JVM coverage for the pure permission logic (requiredMediaPermissions /
+    // hasUsableMediaAccess in MediaPermissions.kt); the Android-dependent gate itself is
+    // covered by instrumented tests.
+    testImplementation(libs.junit)
+
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }

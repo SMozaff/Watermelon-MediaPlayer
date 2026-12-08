@@ -8,6 +8,7 @@ import com.watermelon.mediatools.job.MediaJobHistory
 import com.watermelon.mediatools.job.MediaJobManager
 import com.watermelon.mediatools.output.OutputFileStore
 import com.watermelon.mediatools.service.MediaJobService
+import com.watermelon.storage.db.WatermelonDatabase
 import com.watermelon.storage.prefs.FolderVisibilityStoreImpl
 import java.io.File
 
@@ -32,6 +33,19 @@ class WatermelonApplication : Application() {
 
     lateinit var mediaJobManager: MediaJobManager
         private set
+
+    /**
+     * The process's single [WatermelonDatabase].
+     *
+     * This used to be constructed by `AppDependencies`, which is Activity-scoped: every
+     * Activity recreation (rotation, theme change, process restore) opened another
+     * SQLiteOpenHelper over the same file, each with its own connection and page cache, and
+     * an Activity destroyed mid-write could close a connection another component was still
+     * using. SQLiteOpenHelper is designed to be a process singleton; owning it here also
+     * lets the service-side repositories share it later. Lazy so a cold start that never
+     * touches the library doesn't open the database at all.
+     */
+    val database: WatermelonDatabase by lazy { WatermelonDatabase(applicationContext) }
 
     override fun onCreate() {
         super.onCreate()

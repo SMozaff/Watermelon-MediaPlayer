@@ -4,11 +4,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.watermelon.storage.db.migrations.MigrationV1ToV2
-import com.watermelon.storage.db.migrations.MigrationV2ToV3
-import com.watermelon.storage.db.migrations.MigrationV3ToV4
-import com.watermelon.storage.db.migrations.MigrationV4ToV5
-import com.watermelon.storage.db.migrations.MigrationV5ToV6
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,13 +31,12 @@ class MigrationTest {
                 "INSERT INTO PlaybackPositions VALUES ('content://v/9', 512, 9000, 1700000000000);"
             )
 
-            val steps = listOf(
-                MigrationV1ToV2::migrate,
-                MigrationV2ToV3::migrate,
-                MigrationV3ToV4::migrate,
-                MigrationV4ToV5::migrate,
-                MigrationV5ToV6::migrate
-            )
+            // The production ladder's first five steps (V1→V6) are this class's original
+            // frozen contract; ExtendedMigrationLadderTest covers every later version.
+            // Reading the real list (instead of a local copy) means this test can never
+            // pass against a ladder that has silently been reordered or truncated.
+            val steps = WatermelonDatabase.MIGRATION_STEPS.take(5)
+            assertEquals("the V1→V6 prefix must contain five steps", 5, steps.size)
             // Apply each step twice to prove idempotency.
             for (step in steps) { step(db); step(db) }
 

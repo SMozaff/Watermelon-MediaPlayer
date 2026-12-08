@@ -99,30 +99,35 @@ class WatermelonPlaybackService : MediaSessionService() {
                 retriever.release()
             } ?: return null
 
-            val filename = "watermelon_${System.currentTimeMillis()}.png"
-            val saved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, filename)
-                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Watermelon/Screenshots")
+            // Recycle on every exit path. The early `return null`s below (failed insert,
+            // null output stream) previously skipped the single recycle() call after this
+            // block, leaking the decoded frame's native buffer until the next GC.
+            try {
+                val filename = "watermelon_${System.currentTimeMillis()}.png"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Watermelon/Screenshots")
+                    }
+                    val imageUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: return null
+                    contentResolver.openOutputStream(imageUri)?.use { out ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    } ?: return null
+                    imageUri.toString()
+                } else {
+                    val dir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                        "Watermelon/Screenshots"
+                    ).apply { mkdirs() }
+                    val file = File(dir, filename)
+                    FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
+                    file.absolutePath
                 }
-                val imageUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                    ?: return null
-                contentResolver.openOutputStream(imageUri)?.use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                } ?: return null
-                imageUri.toString()
-            } else {
-                val dir = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                    "Watermelon/Screenshots"
-                ).apply { mkdirs() }
-                val file = File(dir, filename)
-                FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
-                file.absolutePath
+            } finally {
+                bitmap.recycle()
             }
-            bitmap.recycle()
-            saved
         }.onFailure {
             FileLogger.e("Service", "screenshot capture failed", it)
         }.getOrNull()

@@ -10,9 +10,9 @@ import kotlinx.coroutines.CoroutineScope
  * matching the style that already existed as a wall of `by lazy` fields.
  *
  * Everything here is owned by exactly one MainActivity instance and lives no
- * longer than it; the Application-scoped media-tools singletons
- * (MediaJobManager/OutputFileStore) are read from WatermelonApplication rather
- * than constructed, exactly as before.
+ * longer than it; process-scoped singletons (the database, and media-tools'
+ * MediaJobManager/OutputFileStore) are read from WatermelonApplication rather
+ * than constructed per Activity.
  *
  * @param context any context; only applicationContext is retained.
  * @param app the Application instance (for the media-tools singletons and BuildConfig).
@@ -27,7 +27,9 @@ internal class AppDependencies(
     private val appContext = context.applicationContext
     private val application = app
 
-    val database by lazy { com.watermelon.storage.db.WatermelonDatabase(appContext) }
+    // Process-scoped, not Activity-scoped: see WatermelonApplication.database for why a
+    // second SQLiteOpenHelper per Activity recreation was wrong.
+    val database by lazy { application.database }
     val settingsStore by lazy { com.watermelon.storage.prefs.FolderVisibilityStoreImpl(appContext) }
 
     // media-tools: reuse the singleton MediaJobManager/OutputFileStore owned by

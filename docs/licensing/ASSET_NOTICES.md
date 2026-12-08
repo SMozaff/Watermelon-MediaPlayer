@@ -3,8 +3,8 @@
 ## Scope and method
 
 This inventory is based on the repository file tree and the existing
-[asset manifest](../../Docs/ASSET_MANIFEST.md) and
-[asset token reference](../../Docs/ASSET_TOKENS.md). It identifies asset classes
+[asset manifest](../ASSET_MANIFEST.md) and
+[asset token reference](../ASSET_TOKENS.md). It identifies asset classes
 present in the repository; it does not establish legal authorship merely from
 file names or repository location.
 
@@ -14,7 +14,7 @@ file names or repository location.
 |---|---|---|---|
 | Vector UI icons and launcher artwork | `ui-presentation/src/main/res/drawable/*.xml`, `app/src/main/res/drawable/*.xml`, `media-tools/src/main/res/drawable/*.xml` | The asset manifest documents the icon vocabulary, roles, colors, and cleanup decisions. | No third-party source attribution is recorded in the manifest. Treat as project-authored only after the project owner confirms the source/design files and any contractor or generated-artwork terms. |
 | Launcher raster variants | `app/src/main/res/drawable/*.png`, `app/src/main/res/mipmap-*/` | Multiple Android density variants and launcher layers are present. | Source/provenance of raster files is not documented in the repository. Confirm that they derive from project-owned artwork or record the upstream license/creator. |
-| Product/UI screenshot | `Docs/WatermelonPlayer UI.png` | Present as a documentation image. | Screenshot may contain third-party UI/platform elements; no attribution or permission record is present. Confirm ownership and whether it is safe to redistribute. |
+| Product/UI screenshot | `docs/WatermelonPlayer UI.png` | Present as a documentation image. | Screenshot may contain third-party UI/platform elements; no attribution or permission record is present. Confirm ownership and whether it is safe to redistribute. |
 | Fonts, audio, video, and stock media | No matching font, audio, or video files were identified in the repository file-tree inventory. | File-name/type inventory only. | No separate media/font notice identified; this is not a content-level scan of archives or binary payloads. |
 | Native Rust libraries | `app/src/main/jniLibs/{arm64-v8a,armeabi-v7a,x86_64}/libwatermelon_ffi.so` | [Native artifact provenance](../migration/native-artifacts.md) records the producing workflow and hashes. | These are build outputs of the Rust workspace, not independent proof of third-party-free contents. Their linked Rust dependency licenses are covered by the dependency/SBOM review. |
 

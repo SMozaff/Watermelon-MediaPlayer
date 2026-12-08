@@ -60,7 +60,7 @@ class OutputFileStore(
     override fun stagingPathFor(type: MediaJobType, displayName: String): String {
         val root = File(context.filesDir, "media-tools-staging").apply { mkdirs() }
         val jobDir = File(root, UUID.randomUUID().toString()).apply { mkdirs() }
-        val file = File(jobDir, safeStagingFileName(displayName))
+        val file = File(jobDir, OutputPathPolicy.stagingFileName(displayName))
         // Defensive containment check: displayName is a MediaStore value today, but the
         // invariant "staging output never escapes the app-private staging root" should fail
         // loudly here rather than silently write somewhere else if that ever changes.
@@ -69,18 +69,6 @@ class OutputFileStore(
         }
         return file.absolutePath
     }
-
-    /**
-     * Reduces a display name to a single safe path segment. Separators and traversal
-     * segments are stripped/replaced rather than trusted, so `File(jobDir, name)` can never
-     * point outside [stagingPathFor]'s per-job directory.
-     */
-    private fun safeStagingFileName(displayName: String): String =
-        displayName
-            .substringAfterLast('/')
-            .substringAfterLast('\\')
-            .replace("..", "_")
-            .ifBlank { "output" }
 
     /**
      * Copies the finished staging file into MediaStore and returns its content Uri.
@@ -120,7 +108,7 @@ class OutputFileStore(
         // MediaStore throws (it does not return null) for an absolute path, a traversal
         // segment or an empty value. Refuse to publish instead of letting that exception
         // escape into the caller's completion callback.
-        val safeRelativePath = if (hasApi29) sanitizeRelativePath(relativePath) else null
+        val safeRelativePath = if (hasApi29) OutputPathPolicy.sanitizeRelativePath(relativePath) else null
         if (hasApi29 && safeRelativePath == null) {
             FileLogger.e(
                 TAG,
@@ -188,23 +176,6 @@ class OutputFileStore(
         // directory once it is empty so the staging area doesn't accumulate empty dirs.
         file.parentFile?.let { dir -> if (dir.list()?.isEmpty() == true) dir.delete() }
         FileLogger.i(TAG, "deleteStaging path=$stagingPath deleted=$deleted")
-    }
-
-    /**
-     * Normalises a user-supplied MediaStore RELATIVE_PATH to the "Dir/Sub/" shape MediaStore
-     * expects, or returns null when it cannot be used. Rejects empty values, NUL characters,
-     * and "."/".." segments; strips leading/trailing separators and collapses duplicates.
-     * Returning null (rather than throwing) keeps an invalid Settings value a failed job
-     * instead of a process crash.
-     */
-    private fun sanitizeRelativePath(raw: String): String? {
-        val segments = raw.trim()
-            .split('/', '\\')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        if (segments.isEmpty()) return null
-        if (segments.any { it == "." || it == ".." || it.any { c -> c == '\u0000' } }) return null
-        return segments.joinToString("/") + "/"
     }
 
     /**

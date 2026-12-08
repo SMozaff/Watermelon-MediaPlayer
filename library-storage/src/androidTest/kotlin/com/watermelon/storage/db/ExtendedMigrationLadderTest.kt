@@ -4,17 +4,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.watermelon.storage.db.migrations.MigrationV10ToV11
-import com.watermelon.storage.db.migrations.MigrationV11ToV12
-import com.watermelon.storage.db.migrations.MigrationV1ToV2
-import com.watermelon.storage.db.migrations.MigrationV2ToV3
-import com.watermelon.storage.db.migrations.MigrationV3ToV4
-import com.watermelon.storage.db.migrations.MigrationV4ToV5
-import com.watermelon.storage.db.migrations.MigrationV5ToV6
-import com.watermelon.storage.db.migrations.MigrationV6ToV7
-import com.watermelon.storage.db.migrations.MigrationV7ToV8
-import com.watermelon.storage.db.migrations.MigrationV8ToV9
 import com.watermelon.storage.db.migrations.MigrationV9ToV10
+import com.watermelon.storage.db.migrations.MigrationV11ToV12
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,12 +29,29 @@ class ExtendedMigrationLadderTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    private val fullLadder = listOf(
-        MigrationV1ToV2::migrate, MigrationV2ToV3::migrate, MigrationV3ToV4::migrate,
-        MigrationV4ToV5::migrate, MigrationV5ToV6::migrate, MigrationV6ToV7::migrate,
-        MigrationV7ToV8::migrate, MigrationV8ToV9::migrate, MigrationV9ToV10::migrate,
-        MigrationV10ToV11::migrate, MigrationV11ToV12::migrate,
-    )
+    /**
+     * The database's own ladder, not a copy: a test that keeps its own list can stay green
+     * while production registers a different set of steps.
+     */
+    private val fullLadder = WatermelonDatabase.MIGRATION_STEPS
+
+    @Test
+    fun databaseVersionMatchesRegisteredLadder() {
+        assertEquals(
+            "DATABASE_VERSION must equal the number of registered steps + 1, or an " +
+                "upgrade either skips a schema step or fails in runMigrations",
+            WatermelonDatabase.MIGRATION_STEPS.size + 1,
+            WatermelonDatabase.DATABASE_VERSION,
+        )
+        // Bumping the ladder without extending this test's schema assertions would let the
+        // new step ship unverified; make that an explicit, intentional edit here.
+        assertEquals(
+            "the migration ladder changed: add the new step's schema assertions to " +
+                "assertFinalSchema(), then update this expected count",
+            11,
+            WatermelonDatabase.MIGRATION_STEPS.size,
+        )
+    }
 
     private fun openFixture(name: String): SQLiteDatabase {
         val dbFile = File(context.cacheDir, name).apply { delete() }

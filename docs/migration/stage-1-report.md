@@ -132,7 +132,7 @@ No other production defect was changed or inferred during this stage.
 
 ## Open questions for the owner
 
-1. The text reference audit found no stale-root references, but the binary `Docs/Subtitle_System_Blueprint.docx` and `Docs/WatermelonPlayer UI.png` were not text-extracted. Should those assets be inspected before treating the stale-root reference scan as fully exhaustive?
+1. The text reference audit found no stale-root references, but the binary `docs/Subtitle_System_Blueprint.docx` and `docs/WatermelonPlayer UI.png` were not text-extracted. Should those assets be inspected before treating the stale-root reference scan as fully exhaustive?
 2. Raw benchmark measurements remain pending a deliberate opt-in run from a Gradle-capable checkout. CI compiled the harness but left it default-off. The numbers must be reviewed on a consistent machine before using them as a Gate G0 decision.
 3. Should the suspected Bidi mismatch be corrected in a separate behavior-change task, or should the current behavior remain as-is for the migration parity baseline?
 4. The existing `verify_interfaces.py` does not scan the subtitle-sync contracts directory. Should its scope be expanded in a later, separately authorized task? It was not modified in Stage 1.
