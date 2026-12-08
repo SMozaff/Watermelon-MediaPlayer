@@ -50,7 +50,11 @@ jobs:
         run: |
           chmod +x gradlew
           success=0
-          for i in 1 2 3; do
+          # Maven Central rate-limits shared runner IPs with HTTP 429 for minutes at a time,
+          # and Gradle disables the repository for the rest of the build once that happens.
+          # Five attempts with exponential backoff (30s..240s) ride out the window instead of
+          # burning all three 30s-spaced retries inside the same rate-limit episode.
+          for i in 1 2 3 4 5; do
             if ./gradlew --no-daemon --dependency-verification=strict --stacktrace :app:assembleRelease \
               -Dorg.gradle.internal.http.connectionTimeout=180000 \
               -Dorg.gradle.internal.http.socketTimeout=180000 \
@@ -58,13 +62,13 @@ jobs:
               success=1
               break
             fi
-            echo "Retry $i/3 failed"
-            if [ "$i" -lt 3 ]; then
-              sleep 30
+            echo "Retry $i/5 failed"
+            if [ "$i" -lt 5 ]; then
+              sleep $((30 * 2 ** (i - 1)))
             fi
           done
           if [ "$success" -ne 1 ]; then
-            echo "Gradle build failed after 3 attempts."
+            echo "Gradle build failed after 5 attempts."
             exit 1
           fi
       # A candidate whose own unit tests fail is not a candidate. CI tests the debug
@@ -156,7 +160,8 @@ jobs:
           test -n "$RELEASE_KEY_PASSWORD" || { echo "Missing protected key password."; exit 1; }
           chmod +x gradlew
           success=0
-          for i in 1 2 3; do
+          # Same 429-aware retry policy as the unsigned candidate build above.
+          for i in 1 2 3 4 5; do
             if ./gradlew --no-daemon --dependency-verification=strict --stacktrace :app:assembleRelease \
               -PRELEASE_STORE_FILE="$RELEASE_STORE_FILE" \
               -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
@@ -168,13 +173,13 @@ jobs:
               success=1
               break
             fi
-            echo "Retry $i/3 failed"
-            if [ "$i" -lt 3 ]; then
-              sleep 30
+            echo "Retry $i/5 failed"
+            if [ "$i" -lt 5 ]; then
+              sleep $((30 * 2 ** (i - 1)))
             fi
           done
           if [ "$success" -ne 1 ]; then
-            echo "Gradle build failed after 3 attempts."
+            echo "Gradle build failed after 5 attempts."
             exit 1
           fi
       - name: Verify signature and record evidence
