@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
                 // finished item for a result notification, on Jobs itself for the ongoing
                 // progress notification. Deferred until the NavHost has a graph (and media
                 // access is granted), then cleared so rotation cannot re-navigate.
-                val pendingJobsDestination by jobsDestination.collectAsState()
+                val pendingJobsDestination by jobsDestination.collectAsStateWithLifecycle()
                 LaunchedEffect(pendingJobsDestination, permissionGate.granted) {
                     val destination = pendingJobsDestination ?: return@LaunchedEffect
                     if (!permissionGate.granted) return@LaunchedEffect

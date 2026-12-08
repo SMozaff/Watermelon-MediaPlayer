@@ -122,9 +122,18 @@ fun FolderBrowserScreen(
     val isScrolling by remember {
         derivedStateOf { listState.isScrollInProgress || gridState.isScrollInProgress }
     }
+    // Deliberately `remember`, not `rememberSaveable`: when this destination is recreated
+    // (returning from a subfolder or a configuration change) the flag must start false, so
+    // the effect below can restore the saved scroll position instead of forcing it to 0.
+    // Only a real browse-option change after the first composition scrolls back to the top.
+    var hasAppliedBrowseOptions by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(currentSort, ascending, currentLayout, currentItemSize) {
-        runCatching { listState.scrollToItem(0) }
-        runCatching { gridState.scrollToItem(0) }
+        if (hasAppliedBrowseOptions) {
+            runCatching { listState.scrollToItem(0) }
+            runCatching { gridState.scrollToItem(0) }
+        } else {
+            hasAppliedBrowseOptions = true
+        }
     }
 
     val isGrid = currentLayout == FolderLayout.GRID

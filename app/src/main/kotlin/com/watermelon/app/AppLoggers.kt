@@ -22,21 +22,54 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 private val crashLoggerInstalled = AtomicBoolean(false)
 
+/** Guards the one-time install; re-installing used to truncate the log on every rotation. */
+private val fileLoggerInstalled = AtomicBoolean(false)
+
 /** Upper bound on the on-device log; once reached, further lines are dropped. */
 private const val MAX_LOG_BYTES = 2L * 1024 * 1024
 
+/** Drop new lines rather than grow the queue forever if the disk cannot keep up. */
+private const val MAX_PENDING_LOG_LINES = 1024
+
+/**
+ * One daemon thread for all file logging. Appending a line means opening, writing and closing
+ * a file, and FileLogger is called from the main thread (navigation, repository calls, list
+ * emissions). Doing that inline made every log line a synchronous disk I/O on whatever thread
+ * happened to log; queueing it here keeps logging off the UI thread entirely.
+ */
+private val logThreadFactory = object : java.util.concurrent.ThreadFactory {
+    override fun newThread(runnable: Runnable): Thread =
+        Thread(runnable, "watermelon-log").apply { isDaemon = true }
+}
+
+private val logExecutor = java.util.concurrent.ThreadPoolExecutor(
+    1,
+    1,
+    0L,
+    java.util.concurrent.TimeUnit.MILLISECONDS,
+    java.util.concurrent.ArrayBlockingQueue<Runnable>(MAX_PENDING_LOG_LINES),
+    logThreadFactory,
+    java.util.concurrent.ThreadPoolExecutor.DiscardPolicy()
+)
+
+/** Only ever touched on [logExecutor]'s thread. */
+private var logBytesWritten = 0L
+
 internal fun ComponentActivity.installFileLogger() {
+    if (!fileLoggerInstalled.compareAndSet(false, true)) return
     val logFile = File(getExternalFilesDir(null) ?: filesDir, "watermelon.log")
     runCatching { if (logFile.exists()) logFile.delete() }
     // Count what is already there in case the delete above failed, so the cap still holds.
-    var writtenBytes = if (logFile.exists()) logFile.length() else 0L
+    logBytesWritten = if (logFile.exists()) logFile.length() else 0L
     val lock = Any()
     FileLogger.install { line ->
-        synchronized(lock) {
-            if (writtenBytes >= MAX_LOG_BYTES) return@install
-            runCatching {
-                FileWriter(logFile, true).use { it.append(line).append('\n') }
-                writtenBytes += line.length + 1L
+        logExecutor.execute {
+            if (logBytesWritten >= MAX_LOG_BYTES) return@execute
+            synchronized(lock) {
+                runCatching {
+                    FileWriter(logFile, true).use { it.append(line).append('\n') }
+                    logBytesWritten += line.length + 1L
+                }
             }
         }
     }

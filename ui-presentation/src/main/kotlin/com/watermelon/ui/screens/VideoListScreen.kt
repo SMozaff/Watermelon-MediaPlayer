@@ -165,14 +165,21 @@ fun VideoListScreen(
     var currentItemSize by rememberSaveable(stateSaver = ItemSizeSaver) {
         mutableStateOf(VideoItemSize.SMALL)
     }
-    var currentLayout by rememberSaveable(defaultGrid, stateSaver = LayoutSaver) {
-        // Honour the "grid by default" setting. This used to hardcode TETRIS, which made
-        // gridDefault a no-op on every device: the screen either opened in Tetris (feature
-        // enabled) or was forced to GRID (feature disabled), never LIST.
-        mutableStateOf(if (defaultGrid) VideoLayout.GRID else VideoLayout.LIST)
+    var currentLayout by rememberSaveable(defaultGrid, tetrisViewEnabled, stateSaver = LayoutSaver) {
+        // "Grid layout by default" used to be a dead setting: the initial layout was
+        // hardcoded to TETRIS, so the screen opened in Tetris (feature on) or was forced to
+        // GRID (feature off) and could never honour the toggle or open as LIST.
+        // Now: explicit grid preference wins; otherwise keep Tetris when enabled, else list.
+        mutableStateOf(
+            when {
+                defaultGrid -> VideoLayout.GRID
+                tetrisViewEnabled -> VideoLayout.TETRIS
+                else -> VideoLayout.LIST
+            }
+        )
     }
     val isGrid = currentLayout == VideoLayout.GRID
-    LaunchedEffect(tetrisViewEnabled, defaultGrid) {
+    LaunchedEffect(tetrisViewEnabled) {
         if (!tetrisViewEnabled && currentLayout == VideoLayout.TETRIS) {
             currentLayout = if (defaultGrid) VideoLayout.GRID else VideoLayout.LIST
         }
@@ -223,13 +230,27 @@ fun VideoListScreen(
         if (currentSort == VideoSort.CUSTOM) {
             videos
         } else {
-            val cmp: Comparator<MediaItem> = when (currentSort) {
-                VideoSort.NAME -> compareBy { it.displayName.lowercase() }
-                VideoSort.DATE -> compareByDescending {
-                    if (it.dateAdded > 0L) it.dateAdded else it.firstSeenAt
+            // compareBy re-runs its selector for every comparison, so the previous
+            // `compareBy { it.displayName.lowercase() }` allocated a lowercased copy of every
+            // name O(n log n) times per sort (and again on each sort toggle). Precompute one
+            // key per item and look it up instead.
+            val names = if (currentSort == VideoSort.NAME) {
+                videos.associate { it.uri to it.displayName.lowercase() }
+            } else null
+            val extensions = if (currentSort == VideoSort.FILE_TYPE) {
+                videos.associate { it.uri to it.fileExtension.lowercase() }
+            } else null
+            val dates = if (currentSort == VideoSort.DATE) {
+                videos.associate {
+                    it.uri to if (it.dateAdded > 0L) it.dateAdded else it.firstSeenAt
                 }
+            } else null
+
+            val cmp: Comparator<MediaItem> = when (currentSort) {
+                VideoSort.NAME -> compareBy { names?.get(it.uri).orEmpty() }
+                VideoSort.DATE -> compareByDescending { dates?.get(it.uri) ?: 0L }
                 VideoSort.DURATION -> compareByDescending { it.durationMs }
-                VideoSort.FILE_TYPE -> compareBy { it.fileExtension.lowercase() }
+                VideoSort.FILE_TYPE -> compareBy { extensions?.get(it.uri).orEmpty() }
                 VideoSort.SIZE -> compareByDescending { it.fileSize }
                 VideoSort.QUALITY -> compareByDescending { it.pixelCount }
                 VideoSort.CUSTOM -> compareBy { 0 }
@@ -248,7 +269,10 @@ fun VideoListScreen(
     // returning from the player. The Lazy*State is saveable, so its position should be
     // restored by Navigation Compose. Only an actual browse-option change should move
     // the user back to the beginning.
-    var hasAppliedBrowseOptions by rememberSaveable { mutableStateOf(false) }
+    // `remember`, not `rememberSaveable`: the flag must reset when the destination is
+    // recreated (returning from the player, rotation), otherwise the effect below scrolls the
+    // restored list back to the top — the exact thing this guard exists to prevent.
+    var hasAppliedBrowseOptions by remember { mutableStateOf(false) }
     LaunchedEffect(currentSort, ascending, currentLayout, currentItemSize) {
         if (hasAppliedBrowseOptions) {
             runCatching { listState.scrollToItem(0) }
