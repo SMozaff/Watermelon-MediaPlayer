@@ -1,8 +1,10 @@
 package com.watermelon.ui.components
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -80,14 +82,22 @@ fun WatermelonBottomNavigation(
     )
 
     WatermelonGlassSurface(
+        // Edge-to-edge is enforced for targetSdk 35+, so the system gesture inset has to be
+        // added *outside* the bar's fixed height. Previously the 72dp height contained the
+        // inset too (NavigationBar pads itself), which squeezed 48dp of gesture area out of
+        // the labels on Android 15+ and clipped them under the navigation pill.
         modifier = modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
             .height(72.dp),
         elevated = true,
         shape = com.watermelon.ui.theme.WatermelonShapes.sheet
     ) {
         NavigationBar(
             modifier = Modifier.fillMaxWidth(),
+            // The inset is already applied by the parent above — applying it a second time
+            // inside NavigationBar would double the gesture padding and re-squeeze the row.
+            windowInsets = WindowInsets(0, 0, 0, 0),
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface
         ) {

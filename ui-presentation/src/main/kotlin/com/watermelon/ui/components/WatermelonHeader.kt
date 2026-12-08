@@ -42,9 +42,11 @@ fun WatermelonHeader(
     onJobsClick: () -> Unit = {}
 ) {
     WatermelonGlassSurface(
+        // heightIn, not height: at large font scales a titleMedium header is taller than
+        // 64dp, and the old fixed height clipped it (the title could also wrap to two lines).
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp),
+            .heightIn(min = 64.dp),
         elevated = true,
         shape = WatermelonShapes.sheet
     ) {
@@ -83,7 +85,11 @@ fun WatermelonHeader(
                     text = title,
                     style = WatermelonTypography.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    // Long folder names used to wrap and be clipped by the fixed header
+                    // height; ellipsize instead so the trailing actions stay on one row.
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
