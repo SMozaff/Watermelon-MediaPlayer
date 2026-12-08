@@ -1,7 +1,9 @@
 package com.watermelon.playback.controller
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +19,17 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SleepTimerManagerTest {
 
+    /**
+     * Advances virtual time by [deltaMs] and then runs anything due exactly at the new
+     * instant. Since coroutines 1.7, `advanceTimeBy` deliberately stops *before* the
+     * target, so the per-second tick scheduled exactly on the boundary would otherwise
+     * stay unrun and shift every subsequent assertion by one tick.
+     */
+    private fun TestScope.advanceThrough(deltaMs: Long) {
+        advanceTimeBy(deltaMs)
+        runCurrent()
+    }
+
     @Test
     fun `start counts down once per second and fires onExpire`() = runTest {
         var expirations = 0
@@ -26,11 +39,11 @@ class SleepTimerManagerTest {
         assertTrue(timer.isRunning.value)
         assertEquals(60_000L, timer.remainingMs.value)
 
-        advanceTimeBy(30_000)
+        advanceThrough(30_000)
         assertEquals(30_000L, timer.remainingMs.value)
         assertEquals(0, expirations)
 
-        advanceTimeBy(30_001)
+        advanceThrough(30_001)
         assertEquals(1, expirations)
         assertFalse(timer.isRunning.value)
         assertEquals(0L, timer.remainingMs.value)
@@ -42,13 +55,13 @@ class SleepTimerManagerTest {
         val timer = SleepTimerManager(backgroundScope) { expirations++ }
 
         timer.start(1)
-        advanceTimeBy(10_000)
+        advanceThrough(10_000)
         timer.cancel()
 
         assertFalse(timer.isRunning.value)
         assertEquals(0L, timer.remainingMs.value)
 
-        advanceTimeBy(120_000)
+        advanceThrough(120_000)
         assertEquals(0, expirations)
     }
 
@@ -58,17 +71,17 @@ class SleepTimerManagerTest {
         val timer = SleepTimerManager(backgroundScope) { expirations++ }
 
         timer.start(1)
-        advanceTimeBy(50_000)
+        advanceThrough(50_000)
         timer.start(2)
 
         assertEquals(120_000L, timer.remainingMs.value)
 
         // The first timer would have expired at 60s; it must not fire.
-        advanceTimeBy(11_000)
+        advanceThrough(11_000)
         assertEquals(0, expirations)
         assertEquals(109_000L, timer.remainingMs.value)
 
-        advanceTimeBy(110_000)
+        advanceThrough(110_000)
         assertEquals(1, expirations)
     }
 
