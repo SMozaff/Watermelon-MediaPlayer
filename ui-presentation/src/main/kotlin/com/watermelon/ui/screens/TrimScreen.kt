@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.watermelon.ui.theme.WatermelonGlass
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.flow.first
 import com.watermelon.ui.R
 import com.watermelon.common.model.PlaybackState
 import com.watermelon.common.model.UserIntent
@@ -92,7 +93,6 @@ fun TrimScreen(
     val keyframeTimestampsMs by trimViewModel.keyframeTimestampsMs.collectAsStateWithLifecycle()
     val filmstripFrames by trimViewModel.filmstripFrames.collectAsStateWithLifecycle()
 
-    val position by playerViewModel.currentPositionMs.collectAsStateWithLifecycle()
     val playbackState by playerViewModel.playbackState.collectAsStateWithLifecycle()
     val jobs by mediaJobsViewModel.jobs.collectAsStateWithLifecycle()
     val activeJob: MediaJob? = jobs.find { it.id == activeJobId }
@@ -117,10 +117,13 @@ fun TrimScreen(
 
     // Auto-pause at endMs while previewing the selected range -- same seek/play/pause
     // mechanism PhonePlayerScreen already uses, just driven from this screen's own state.
-    LaunchedEffect(position, endMs, playbackState) {
-        if (playbackState == PlaybackState.PLAYING && position >= endMs) {
-            playerViewModel.onIntent(UserIntent.Pause)
-        }
+    // The position tick is consumed inside the effect rather than collected as composition
+    // state: reading it in the composable body recomposed this entire screen (filmstrip,
+    // scrubber, buttons) on every playback tick.
+    LaunchedEffect(endMs, playbackState) {
+        if (playbackState != PlaybackState.PLAYING) return@LaunchedEffect
+        playerViewModel.currentPositionMs.first { it >= endMs }
+        playerViewModel.onIntent(UserIntent.Pause)
     }
 
     Column(
