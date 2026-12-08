@@ -111,15 +111,31 @@ class VideoListViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState.Loading)
 
+    private val _isRefreshing = MutableStateFlow(false)
+
+    /**
+     * True while [refresh] is actually indexing. The screen drives its pull-to-refresh
+     * indicator from this instead of guessing with a fixed delay, so the spinner disappears
+     * exactly when the scan completes (whether that takes 200 ms or 20 s) and a second pull
+     * cannot start a concurrent scan.
+     */
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     fun refresh() {
+        // Coalesce re-entrant pulls (and the toolbar button) while a scan is already running.
+        if (!_isRefreshing.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
-            runCatching { mediaRepository.refreshIndex() }
-                .onFailure { error ->
-                    com.watermelon.common.util.FileLogger.e(
-                        "VideoList",
-                        "library refresh failed: ${error.message ?: error::class.java.simpleName}"
-                    )
-                }
+            try {
+                runCatching { mediaRepository.refreshIndex() }
+                    .onFailure { error ->
+                        com.watermelon.common.util.FileLogger.e(
+                            "VideoList",
+                            "library refresh failed: ${error.message ?: error::class.java.simpleName}"
+                        )
+                    }
+            } finally {
+                _isRefreshing.value = false
+            }
         }
     }
 

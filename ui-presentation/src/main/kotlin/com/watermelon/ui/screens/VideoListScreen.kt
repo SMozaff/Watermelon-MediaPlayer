@@ -166,15 +166,20 @@ fun VideoListScreen(
         mutableStateOf(VideoItemSize.SMALL)
     }
     var currentLayout by rememberSaveable(defaultGrid, stateSaver = LayoutSaver) {
-        mutableStateOf(VideoLayout.TETRIS)
+        // Honour the "grid by default" setting. This used to hardcode TETRIS, which made
+        // gridDefault a no-op on every device: the screen either opened in Tetris (feature
+        // enabled) or was forced to GRID (feature disabled), never LIST.
+        mutableStateOf(if (defaultGrid) VideoLayout.GRID else VideoLayout.LIST)
     }
     val isGrid = currentLayout == VideoLayout.GRID
-    LaunchedEffect(tetrisViewEnabled) {
-        if (!tetrisViewEnabled && currentLayout == VideoLayout.TETRIS) currentLayout = VideoLayout.GRID
+    LaunchedEffect(tetrisViewEnabled, defaultGrid) {
+        if (!tetrisViewEnabled && currentLayout == VideoLayout.TETRIS) {
+            currentLayout = if (defaultGrid) VideoLayout.GRID else VideoLayout.LIST
+        }
     }
     var sortMenuOpen by remember { mutableStateOf(false) }
     var viewOptionsOpen by remember { mutableStateOf(false) }
-    var isRefreshing by remember { mutableStateOf(false) }
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
     // (contextMenuItem/showContextMenu removed -- the context menu now lives inside
@@ -200,13 +205,8 @@ fun VideoListScreen(
             ).show()
         }
     }
-    LaunchedEffect(isRefreshing) {
-        if (isRefreshing) {
-            onRefresh()
-            kotlinx.coroutines.delay(2000)
-            isRefreshing = false
-        }
-    }
+    // Pull-to-refresh is now driven by the ViewModel's real indexing state
+    // (VideoListViewModel.isRefreshing), so there is no local timer to fake completion.
 
     LaunchedEffect(deleteError) {
         deleteErrorMessage?.let { message ->
@@ -423,7 +423,7 @@ fun VideoListScreen(
                 return@Column
             }
 
-            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { isRefreshing = true }) {
+            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh) {
                 when (currentLayout) {
                     VideoLayout.LIST -> LazyColumn(
                         state = listState,

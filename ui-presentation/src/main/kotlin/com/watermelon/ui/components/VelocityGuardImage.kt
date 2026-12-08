@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,7 +57,10 @@ fun VelocityGuardImage(
     isScrollingFast: Boolean = false
 ) {
     val context = LocalContext.current
-    var requestedEdgePx by remember(uri) { mutableIntStateOf(256) }
+    // 0 = "not measured yet". Decoding starts only once the card's real pixel size is known;
+    // previously it defaulted to 256 px, decoded a throwaway thumbnail, then immediately
+    // re-decoded at the measured size — two full MediaMetadataRetriever passes per card.
+    var requestedEdgePx by remember(uri) { mutableIntStateOf(0) }
 
     @Suppress("ProduceStateDoesNotAssignValue")
     val result by produceState<ThumbnailResult>(
@@ -68,9 +70,11 @@ fun VelocityGuardImage(
         requestedEdgePx
     ) {
         value = ThumbnailResult.Loading
-        value = loadThumbnail(context, uri, durationMs, requestedEdgePx)
-            ?.let { ThumbnailResult.Loaded(it) }
-            ?: ThumbnailResult.Failed
+        if (requestedEdgePx > 0) {
+            value = loadThumbnail(context, uri, durationMs, requestedEdgePx)
+                ?.let { ThumbnailResult.Loaded(it) }
+                ?: ThumbnailResult.Failed
+        }
     }
 
     Box(
@@ -93,11 +97,12 @@ fun VelocityGuardImage(
                 contentScale       = ContentScale.Fit,
                 modifier           = Modifier.fillMaxSize()
             )
-            ThumbnailResult.Loading -> CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            ThumbnailResult.Loading -> {
+                // Intentionally static. A CircularProgressIndicator per visible thumbnail
+                // runs one infinite animation each — on a grid that is dozens of concurrent
+                // animations during every fling, all for a placeholder the user sees for a
+                // few frames. The black matte already reads as "not decoded yet".
+            }
             ThumbnailResult.Failed -> WatermelonGlyph(
                 icon = com.watermelon.ui.WatermelonIcons.VideoUnavailable,
                 contentDescription = stringResource(R.string.cd_thumbnail_unavailable),

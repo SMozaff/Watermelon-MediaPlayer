@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.watermelon.common.model.MediaItem
@@ -65,7 +66,13 @@ fun TetrisVideoLayout(
     }
     WatermelonGlassPanel(modifier = modifier, elevated = false) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val rows = buildTetrisRows(items, maxWidth.value, rowHeightDp)
+        val rows = remember(items, maxWidth.value, rowHeightDp) {
+            // Building the justified rows is O(n) over the whole library. This used to run on
+            // every recomposition — including every scroll start/stop (isScrollingFast) and
+            // every selection toggle — on the main thread for a list that can hold thousands
+            // of videos. The row layout only changes when the data, width or item size does.
+            buildTetrisRows(items, maxWidth.value, rowHeightDp)
+        }
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
