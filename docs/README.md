@@ -5,6 +5,7 @@ Current source snapshot: 7451ba2a88018953ba9924ef53ca9dab0f50c999, 2026-12-10. S
 - [Architecture](ARCHITECTURE.md): module boundaries, native integration and persistence.
 - [Product and UI](PRODUCT.md): implemented features and acceptance gaps.
 - [Audit](AUDIT.md): prioritized defects and remediation.
+- [Diagnostics](DIAGNOSTICS.md): local monitoring, report export, privacy and validation.
 - [Release](release/README.md): gates and current evidence.
 - [Migration decisions](migration/decision-log.md), [cutover evidence](migration/final-verification.md), [native provenance](migration/native-artifacts.md): historical authoritative records, not active plans.
 - [Licensing](licensing/REVIEW_RECORD.md), [asset notices](licensing/ASSET_NOTICES.md), [security runbook](security-release-runbook.md): retain for compliance review.

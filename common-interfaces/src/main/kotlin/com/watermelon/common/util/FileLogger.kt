@@ -14,6 +14,14 @@ package com.watermelon.common.util
 object FileLogger {
 
     @Volatile private var sink: ((String) -> Unit)? = null
+    @Volatile private var diagnosticObserver: ((String, String, String, Throwable?) -> Unit)? = null
+    fun installDiagnosticObserver(observer: (String, String, String, Throwable?) -> Unit) {
+        diagnosticObserver = observer
+    }
+    /** Developer-controlled event code, numeric value only. */
+    fun diagnostic(tag: String, code: String, value: Long? = null) {
+        write("INFO", tag, "@diag:$code" + (value?.let { " $it" } ?: ""))
+    }
 
     /** Called once from MainActivity with a function that appends a line to the log file. */
     fun install(writer: (String) -> Unit) { sink = writer }
@@ -24,13 +32,14 @@ object FileLogger {
             .format(java.util.Date(now))
     }
 
-    private fun write(level: String, tag: String, msg: String) {
+    private fun write(level: String, tag: String, msg: String, error: Throwable? = null) {
+        diagnosticObserver?.let { runCatching { it(level, tag, msg, error) } }
         sink?.invoke("${ts()} [$level] $tag: $msg")
     }
 
     fun i(tag: String, msg: String) = write("INFO", tag, msg)
     fun w(tag: String, msg: String) = write("WARN", tag, msg)
     fun e(tag: String, msg: String, t: Throwable? = null) {
-        write("ERROR", tag, msg + (t?.let { " | ${it.javaClass.simpleName}: ${it.message}" } ?: ""))
+        write("ERROR", tag, msg + (t?.let { " | ${it.javaClass.simpleName}: ${it.message}" } ?: ""), t)
     }
 }

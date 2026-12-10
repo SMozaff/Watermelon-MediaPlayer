@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">التشخيص</string>
+    <string name="diagnostics_intro">مراقبة الأعطال والأداء محلياً. لا يتم إرسال أي بيانات تلقائياً. التصدير باختيارك فقط.</string>
+    <string name="diagnostics_back">رجوع</string>
+    <string name="diagnostics_enabled">تمكين المراقبة المحلية وتسجيل الأعطال</string>
+    <string name="diagnostics_detailed">تسجيل تفاصيل رسائل الاستثناءات في الأعطال اللاحقة (قد تحتوي على معلومات شخصية)</string>
+    <string name="diagnostics_health">حالة الأداء</string>
+    <string name="diagnostics_waiting">بانتظار عينة في المقدمة.</string>
+    <string name="diagnostics_heap">ذاكرة جافا: %1$d / %2$d ميبي بايت</string>
+    <string name="diagnostics_native">الذاكرة الأصلية: %1$d؛ ذاكرة العملية: %2$d ميبي بايت</string>
+    <string name="diagnostics_cpu">المعالج: %1$d%% من نواة واحدة</string>
+    <string name="diagnostics_storage">مساحة التخزين الداخلية الحرة: %1$d ميبي بايت</string>
+    <string name="diagnostics_delay">تأخر الخيط الرئيسي: %1$d مللي ثانية</string>
+    <string name="diagnostics_memory_low">يشير النظام إلى انخفاض الذاكرة</string>
+    <string name="diagnostics_memory_normal">لا توجد إشارة إلى انخفاض ذاكرة النظام</string>
+    <string name="diagnostics_counts">الأعطال: %1$d · الجلسات: %2$d · المخزن: %3$d كيبي بايت</string>
+    <string name="diagnostics_exits">حالات خروج عملية أندرويد السابقة</string>
+    <string name="diagnostics_no_exits">لا توجد سجلات خروج حديثة.</string>
+    <string name="diagnostics_last_crash">آخر عطل مُدار</string>
+    <string name="diagnostics_no_crash">لم يتم حفظ أي عطل مُدار.</string>
+    <string name="diagnostics_sensitive">تضمين رسائل الاستثناء الحساسة وآثار النظام المتاحة في التصدير</string>
+    <string name="diagnostics_export">تصدير ملف ZIP للتشخيص</string>
+    <string name="diagnostics_clear">مسح سجل التشخيص</string>
+    <string name="diagnostics_clear_confirm">حذف التقارير المحلية وإخفاء سجلات الخروج السابقة؟ يحتفظ أندرويد بسجله الخاص.</string>
+    <string name="diagnostics_export_ok">تم حفظ التصدير.</string>
+    <string name="diagnostics_export_failed">فشل التصدير أو لا يوجد مزود مستندات متاح.</string>
+    <string name="diagnostics_events">الأحداث المنظمة الأخيرة</string>
+</resources>

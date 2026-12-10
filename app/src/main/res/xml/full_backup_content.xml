@@ -17,4 +17,5 @@
     <exclude domain="file" path="media-job-history.json" />
     <exclude domain="file" path="screenshots/" />
     <exclude domain="sharedpref" path="watermelon_prefs.xml" />
+    <exclude domain="sharedpref" path="diagnostics_prefs.xml" />
 </full-backup-content>
