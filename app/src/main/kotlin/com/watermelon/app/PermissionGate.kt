@@ -44,9 +44,11 @@ internal class PermissionGate(
     private fun hasRequiredAccess(): Boolean =
         hasUsableMediaAccess(Build.VERSION.SDK_INT) { isGranted(it) }
 
-    private val notificationPrefs = activity.getSharedPreferences(
-        "watermelon_prefs", Context.MODE_PRIVATE
-    )
+    // Activity constructors run before Android attaches the base Context. Keep launcher
+    // registration eager, but defer preferences until the permission flow runs in onCreate.
+    private val notificationPrefs by lazy {
+        activity.getSharedPreferences("watermelon_prefs", Context.MODE_PRIVATE)
+    }
     private val notificationLauncher = activity.registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { /* Non-blocking: denial only hides job notifications, never locks the library. */ }
