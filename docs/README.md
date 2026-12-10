@@ -1,0 +1,13 @@
+# Documentation index
+
+Current source snapshot: 7451ba2a88018953ba9924ef53ca9dab0f50c999, 2026-12-10. Source and exact-commit CI evidence supersede historical status reports.
+
+- [Architecture](ARCHITECTURE.md): module boundaries, native integration and persistence.
+- [Product and UI](PRODUCT.md): implemented features and acceptance gaps.
+- [Audit](AUDIT.md): prioritized defects and remediation.
+- [Release](release/README.md): gates and current evidence.
+- [Migration decisions](migration/decision-log.md), [cutover evidence](migration/final-verification.md), [native provenance](migration/native-artifacts.md): historical authoritative records, not active plans.
+- [Licensing](licensing/REVIEW_RECORD.md), [asset notices](licensing/ASSET_NOTICES.md), [security runbook](security-release-runbook.md): retain for compliance review.
+- [Historical documents](archive/): superseded sprint, design and blueprint materials. Do not execute old instructions as current work. Historical migration evidence remains in its original paths to retain cross-links.
+
+Update current documents when behavior changes; do not rewrite historical test evidence or owner decisions. No claim of release approval without exact candidate evidence.
