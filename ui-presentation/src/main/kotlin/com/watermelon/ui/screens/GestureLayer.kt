@@ -49,8 +49,8 @@ fun GestureLayer(
         Modifier
             .fillMaxSize()
             .testTag(PLAYER_GESTURE_SURFACE_TAG)
-            .pointerInput(durationMs, ui.gesturesEnabled, state.isPlayerSheetOpen) {
-                if (!ui.gesturesEnabled || state.isPlayerSheetOpen) return@pointerInput
+            .pointerInput(durationMs, ui.gesturesEnabled, state.hasModalOpen) {
+                if (!ui.gesturesEnabled || state.hasModalOpen) return@pointerInput
                 awaitEachGesture {
                     val firstDown = awaitFirstDown()
                     val holdOriginX = firstDown.position.x

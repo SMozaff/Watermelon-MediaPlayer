@@ -38,7 +38,7 @@ class PlayerUiStatePreservationTest {
 
     private class FakePlaybackController : PlaybackController {
         val position = MutableStateFlow(0L)
-        private val state = MutableStateFlow(PlaybackState.IDLE)
+        val state = MutableStateFlow(PlaybackState.IDLE)
         private val repeat = MutableStateFlow(RepeatMode.NONE)
         private val shuffled = MutableStateFlow(false)
         private val sleepRemaining = MutableStateFlow(0L)
@@ -143,4 +143,20 @@ class PlayerUiStatePreservationTest {
 
         composeRule.onNodeWithText("Quick tools").assertIsDisplayed()
     }
+    @Test
+    fun quickToolsRemainsOpenDuringPlaybackPastAutoHideDeadline() {
+        val controller = FakePlaybackController()
+        launchPlayer(controller)
+        openControls()
+        composeRule.onNodeWithContentDescription("Player actions").performClick()
+        composeRule.onNodeWithText("Quick tools").performClick()
+        composeRule.waitForIdle()
+        controller.state.value = PlaybackState.PLAYING
+        composeRule.waitForIdle()
+        // The real five-second coroutine timeout must not remove the modal.
+        Thread.sleep(6_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Quick tools").assertIsDisplayed()
+    }
+
 }

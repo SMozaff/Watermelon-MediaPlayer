@@ -48,8 +48,8 @@ class PlayerUiState {
     fun unlock() { isLocked = false; controlsVisible = true }
 
     /** Auto-hide should run only when playing, controls shown, no sheet open, not locked. */
-    fun autoHideEligible(isPlaying: Boolean): Boolean =
-        isPlaying && controlsVisible && !sheetOpen && !isLocked
+    fun autoHideEligible(isPlaying: Boolean, modalOpen: Boolean = false): Boolean =
+        isPlaying && controlsVisible && !sheetOpen && !modalOpen && !isLocked
 
     /**
      * The gesture surface is active only when nothing is capturing touch above it.

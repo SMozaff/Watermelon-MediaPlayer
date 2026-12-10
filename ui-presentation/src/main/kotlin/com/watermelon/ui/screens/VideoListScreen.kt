@@ -32,6 +32,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.RadioButton
 import com.watermelon.ui.components.ItemSizeSlider
+import com.watermelon.ui.components.pinchItemSize
 import com.watermelon.ui.components.TetrisVideoLayout
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -159,9 +160,9 @@ fun VideoListScreen(
     // Recently Added is a computed chronological feed. Users may select another sort later,
     // but its first render must preserve the repository's newest-first order.
     var currentSort by rememberSaveable(stateSaver = SortSaver) {
-        mutableStateOf(if (viewModel.isRecentlyAddedPlaylist) VideoSort.DATE else VideoSort.NAME)
+        mutableStateOf(if (viewModel.isRecentlyAddedPlaylist || viewModel.isAllVideos) VideoSort.DATE else VideoSort.NAME)
     }
-    var ascending by rememberSaveable { mutableStateOf(true) }
+    var ascending by rememberSaveable { mutableStateOf(!(viewModel.isRecentlyAddedPlaylist || viewModel.isAllVideos)) }
     var currentItemSize by rememberSaveable(stateSaver = ItemSizeSaver) {
         mutableStateOf(VideoItemSize.SMALL)
     }
@@ -248,11 +249,11 @@ fun VideoListScreen(
 
             val cmp: Comparator<MediaItem> = when (currentSort) {
                 VideoSort.NAME -> compareBy { names?.get(it.uri).orEmpty() }
-                VideoSort.DATE -> compareByDescending { dates?.get(it.uri) ?: 0L }
-                VideoSort.DURATION -> compareByDescending { it.durationMs }
+                VideoSort.DATE -> compareBy { dates?.get(it.uri) ?: 0L }
+                VideoSort.DURATION -> compareBy { it.durationMs }
                 VideoSort.FILE_TYPE -> compareBy { extensions?.get(it.uri).orEmpty() }
-                VideoSort.SIZE -> compareByDescending { it.fileSize }
-                VideoSort.QUALITY -> compareByDescending { it.pixelCount }
+                VideoSort.SIZE -> compareBy { it.fileSize }
+                VideoSort.QUALITY -> compareBy { it.pixelCount }
                 VideoSort.CUSTOM -> compareBy { 0 }
             }
             videos.sortedWith(if (ascending) cmp else Comparator { a, b -> cmp.compare(b, a) })
@@ -273,7 +274,7 @@ fun VideoListScreen(
     // recreated (returning from the player, rotation), otherwise the effect below scrolls the
     // restored list back to the top — the exact thing this guard exists to prevent.
     var hasAppliedBrowseOptions by remember { mutableStateOf(false) }
-    LaunchedEffect(currentSort, ascending, currentLayout, currentItemSize) {
+    LaunchedEffect(currentSort, ascending, currentLayout) {
         if (hasAppliedBrowseOptions) {
             runCatching { listState.scrollToItem(0) }
             runCatching { gridState.scrollToItem(0) }
@@ -447,7 +448,8 @@ fun VideoListScreen(
                 return@Column
             }
 
-            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh) {
+            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh,
+                modifier = Modifier.pinchItemSize(currentItemSize.ordinal) { currentItemSize = VideoItemSize.entries[it] }) {
                 when (currentLayout) {
                     VideoLayout.LIST -> LazyColumn(
                         state = listState,
@@ -655,9 +657,11 @@ fun VideoListScreen(
                     val sender = viewModel.buildDeleteRequest(context.contentResolver)
                     showDeleteDialog = false
                     if (sender != null) {
-                        deleteLauncher.launch(
-                            androidx.activity.result.IntentSenderRequest.Builder(sender).build()
-                        )
+                        runCatching {
+                            deleteLauncher.launch(
+                                androidx.activity.result.IntentSenderRequest.Builder(sender).build()
+                            )
+                        }.onFailure { viewModel.onDeleteLaunchFailed() }
                     }
                 }) {
                     Text(stringResource(R.string.action_delete), color = WatermelonColors.Error)
