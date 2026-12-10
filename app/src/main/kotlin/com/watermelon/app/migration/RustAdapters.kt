@@ -41,13 +41,27 @@ import uniffi.watermelon_ffi.uniffiEnsureInitialized
 internal object RustAdapters {
     val json = Json { ignoreUnknownKeys = true }
 
-    fun ensureLoaded() = uniffiEnsureInitialized()
+    private val reportedLoaded = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun ensureLoaded() {
+        try {
+            uniffiEnsureInitialized()
+            if (reportedLoaded.compareAndSet(false, true)) {
+                com.watermelon.common.util.FileLogger.diagnostic("Rust", "native_ready")
+            }
+        } catch (error: Throwable) {
+            com.watermelon.common.util.FileLogger.e("Rust", "native initialization failed", error)
+            throw error
+        }
+    }
 
     /** FFI error envelopes use this shape; parity responses never carry `error`. */
     fun rejectError(raw: String) {
         if (raw.startsWith("{")) {
             val envelope = runCatching { json.decodeFromString<WireError>(raw) }.getOrNull()
-            if (envelope?.error != null) error("Rust core: ${envelope.error}")
+            if (envelope?.error != null) {
+                com.watermelon.common.util.FileLogger.diagnostic("Rust", "ffi_error_envelope")
+                error("Rust core: ${envelope.error}")
+            }
         }
     }
 }

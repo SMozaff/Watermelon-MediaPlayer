@@ -80,6 +80,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --dependency-verification=strict --stacktrace \
             :app:testReleaseUnitTest \
+            :diagnostics:testReleaseUnitTest \
             :library-storage:testReleaseUnitTest \
             :playback-engine:testReleaseUnitTest \
             :media-tools:testReleaseUnitTest \

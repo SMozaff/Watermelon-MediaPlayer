@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">عیب‌یابی</string>
+    <string name="diagnostics_intro">پایش محلی خرابی و عملکرد. هیچ داده‌ای خودکار ارسال نمی‌شود. خروجی فقط با انتخاب شما.</string>
+    <string name="diagnostics_back">بازگشت</string>
+    <string name="diagnostics_enabled">فعال‌سازی پایش محلی و ثبت خرابی</string>
+    <string name="diagnostics_detailed">ثبت جزئیات پیام خطا در خرابی‌های بعدی (ممکن است شامل اطلاعات شخصی باشد)</string>
+    <string name="diagnostics_health">وضعیت عملکرد</string>
+    <string name="diagnostics_waiting">در انتظار نمونه‌برداری در پیش‌زمینه.</string>
+    <string name="diagnostics_heap">حافظه جاوا: %1$d / %2$d مگابایت</string>
+    <string name="diagnostics_native">حافظه بومی: %1$d؛ حافظه فرایند: %2$d مگابایت</string>
+    <string name="diagnostics_cpu">پردازنده: %1$d%% از یک هسته</string>
+    <string name="diagnostics_storage">فضای داخلی آزاد: %1$d مگابایت</string>
+    <string name="diagnostics_delay">تأخیر رشته اصلی: %1$d میلی‌ثانیه</string>
+    <string name="diagnostics_memory_low">سیستم کمبود حافظه را گزارش می‌کند</string>
+    <string name="diagnostics_memory_normal">نشانه‌ای از کمبود حافظه سیستم نیست</string>
+    <string name="diagnostics_counts">خرابی: %1$d · نشست: %2$d · ذخیره: %3$d کیلوبایت</string>
+    <string name="diagnostics_exits">خروج‌های قبلی فرایند اندروید</string>
+    <string name="diagnostics_no_exits">سابقه خروج اخیر موجود نیست.</string>
+    <string name="diagnostics_last_crash">آخرین خرابی مدیریت‌شده</string>
+    <string name="diagnostics_no_crash">خرابی مدیریت‌شده ذخیره نشده است.</string>
+    <string name="diagnostics_sensitive">درج پیام‌های حساس خطا و ردپای موجود سیستم در خروجی</string>
+    <string name="diagnostics_export">خروجی ZIP عیب‌یابی</string>
+    <string name="diagnostics_clear">پاک کردن سابقه عیب‌یابی</string>
+    <string name="diagnostics_clear_confirm">گزارش‌های محلی حذف و خروج‌های قبلی سیستم پنهان شوند؟ اندروید سابقه خود را نگه می‌دارد.</string>
+    <string name="diagnostics_export_ok">خروجی ذخیره شد.</string>
+    <string name="diagnostics_export_failed">خروجی ناموفق بود یا ارائه‌دهنده سند در دسترس نیست.</string>
+    <string name="diagnostics_events">رویدادهای ساختاریافته اخیر</string>
+</resources>

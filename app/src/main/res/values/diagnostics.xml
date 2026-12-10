@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_intro">Local crash and runtime monitoring. Nothing is sent automatically. Export only when you choose.</string>
+    <string name="diagnostics_back">Back</string>
+    <string name="diagnostics_enabled">Enable local monitoring and crash capture</string>
+    <string name="diagnostics_detailed">Record detailed exception messages in future crashes (may contain personal information)</string>
+    <string name="diagnostics_health">Runtime health</string>
+    <string name="diagnostics_waiting">Waiting for a foreground sample.</string>
+    <string name="diagnostics_heap">Java heap: %1$d / %2$d MiB</string>
+    <string name="diagnostics_native">Native heap: %1$d MiB; process PSS: %2$d MiB</string>
+    <string name="diagnostics_cpu">CPU: %1$d%% of one core</string>
+    <string name="diagnostics_storage">Free internal storage: %1$d MiB</string>
+    <string name="diagnostics_delay">Main-thread heartbeat delay: %1$d ms</string>
+    <string name="diagnostics_memory_low">System reports low memory</string>
+    <string name="diagnostics_memory_normal">No system low-memory indication</string>
+    <string name="diagnostics_counts">Crashes: %1$d · Sessions: %2$d · Stored: %3$d KiB</string>
+    <string name="diagnostics_exits">Previous Android process exits</string>
+    <string name="diagnostics_no_exits">No recent OS exit records.</string>
+    <string name="diagnostics_last_crash">Latest managed crash</string>
+    <string name="diagnostics_no_crash">No managed crash saved.</string>
+    <string name="diagnostics_sensitive">Include sensitive raw exception messages and available OS traces in export</string>
+    <string name="diagnostics_export">Export diagnostic ZIP</string>
+    <string name="diagnostics_clear">Clear diagnostic history</string>
+    <string name="diagnostics_clear_confirm">Delete locally stored reports and hide earlier OS exit records? Android retains its own history.</string>
+    <string name="diagnostics_export_ok">Export saved.</string>
+    <string name="diagnostics_export_failed">Export failed or no document provider is available.</string>
+    <string name="diagnostics_events">Recent structured events</string>
+</resources>

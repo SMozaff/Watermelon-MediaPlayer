@@ -58,6 +58,7 @@ internal class PermissionGate(
         // ("Select photos and videos") grant reports READ_MEDIA_VIDEO=false but is usable
         // access -- see hasRequiredAccess.
         granted = hasRequiredAccess()
+        com.watermelon.common.util.FileLogger.diagnostic("Permissions", "media_granted", if (granted) 1L else 0L)
         if (granted) {
             permanentlyDenied = false
             onGranted()
@@ -97,6 +98,7 @@ internal class PermissionGate(
     /** Startup check: refresh the library when access already exists, otherwise ask. */
     fun checkOrRequest() {
         granted = hasRequiredAccess()
+        com.watermelon.common.util.FileLogger.diagnostic("Permissions", "media_granted", if (granted) 1L else 0L)
         if (granted) {
             onGranted()
             requestNotificationPermissionIfNeeded()

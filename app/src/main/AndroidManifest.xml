@@ -72,6 +72,8 @@
                  intents that carry the action (see consumeJobsIntent). -->
         </activity>
 
+        <activity android:name=".DiagnosticsActivity" android:exported="false" />
+
         <!-- Foreground playback service -->
         <service
             android:name="com.watermelon.playback.service.WatermelonPlaybackService"

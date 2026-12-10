@@ -140,6 +140,11 @@ class MainActivity : ComponentActivity() {
 
                 // Track current destination for bottom navigation
                 val currentDestination = navController.currentBackStackEntryAsState().value?.destination
+                LaunchedEffect(currentDestination?.route) {
+                    // Route pattern only; never record a concrete media URI.
+                    val route = currentDestination?.route?.substringBefore('/') ?: "none"
+                    FileLogger.diagnostic("Navigation", "route_$route")
+                }
 
                 // WM-403: a notification tap lands on the Jobs destination — on the specific
                 // finished item for a result notification, on Jobs itself for the ongoing
@@ -194,7 +199,8 @@ class MainActivity : ComponentActivity() {
                             PermissionPrompt(
                                 permanentlyDenied = permissionGate.permanentlyDenied,
                                 onRequest = { permissionGate.launch() },
-                                onOpenSettings = { openPermissionSettings() }
+                                onOpenSettings = { openPermissionSettings() },
+                                onDiagnostics = { openDiagnostics() }
                             )
                         }
                     }
@@ -248,6 +254,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStart() {
+        FileLogger.diagnostic("App", "on_start_enter")
         super.onStart()
         // Re-check on every start: the user may have granted access from system settings
         // after a permanent denial, a path that fires no launcher callback.
@@ -266,9 +273,11 @@ class MainActivity : ComponentActivity() {
             FileLogger.i("App", "onStart — controller already live, reusing")
         }
         registerPipReceiver(pipReceiver)
+        FileLogger.diagnostic("App", "on_start_complete")
     }
 
     override fun onStop() {
+        FileLogger.diagnostic("App", "on_stop_enter")
         super.onStop()
         unregisterReceiver(pipReceiver)
         prefs.edit()
@@ -280,12 +289,15 @@ class MainActivity : ComponentActivity() {
             mediaController = null
             playbackController = null
         }
+        FileLogger.diagnostic("App", "on_stop_complete")
     }
 
     override fun onDestroy() {
+        FileLogger.diagnostic("App", "on_destroy_enter")
         deps.vhsReverseSound.stop()
         playbackConnection.release()
         super.onDestroy()
+        FileLogger.diagnostic("App", "on_destroy_complete")
     }
 
     override fun onUserLeaveHint() {
@@ -325,8 +337,10 @@ class MainActivity : ComponentActivity() {
 
     /** First library index of the session; failures are logged, never surfaced as a crash. */
     internal fun triggerInitialIndex() {
+        FileLogger.diagnostic("Indexer", "initial_index_requested")
         lifecycleScope.launch {
             runCatching { deps.mediaRepository.refreshIndex() }
+                .onSuccess { FileLogger.diagnostic("Indexer", "initial_index_complete") }
                 .onFailure { error ->
                     FileLogger.e(
                         "App",

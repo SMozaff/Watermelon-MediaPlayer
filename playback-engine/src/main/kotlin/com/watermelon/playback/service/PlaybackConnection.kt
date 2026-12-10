@@ -51,6 +51,7 @@ class PlaybackConnection(private val context: Context) {
         future?.let { MediaController.releaseFuture(it) }
         future = null
         controller = null
+        FileLogger.diagnostic("Connection", "release_complete")
     }
 
     /** True once connected. */

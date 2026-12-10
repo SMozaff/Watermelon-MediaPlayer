@@ -24,6 +24,7 @@
         <exclude domain="file" path="media-job-history.json" />
         <exclude domain="file" path="screenshots/" />
         <exclude domain="sharedpref" path="watermelon_prefs.xml" />
+        <exclude domain="sharedpref" path="diagnostics_prefs.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="watermelon.db" />
@@ -33,5 +34,6 @@
         <exclude domain="file" path="media-job-history.json" />
         <exclude domain="file" path="screenshots/" />
         <exclude domain="sharedpref" path="watermelon_prefs.xml" />
+        <exclude domain="sharedpref" path="diagnostics_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

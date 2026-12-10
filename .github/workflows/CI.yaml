@@ -91,6 +91,7 @@ jobs:
             :media-tools:testDebugUnitTest \
             :ui-presentation:testDebugUnitTest \
             :app:testDebugUnitTest \
+            :diagnostics:testDebugUnitTest \
             --stacktrace
 
       - name: Run Android lint

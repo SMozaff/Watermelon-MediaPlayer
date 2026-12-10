@@ -51,6 +51,33 @@ class WatermelonPlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                FileLogger.diagnostic("Playback", "player_state", playbackState.toLong())
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                FileLogger.diagnostic("Playback", "is_playing", if (isPlaying) 1L else 0L)
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                FileLogger.diagnostic("Playback", "player_error_code", error.errorCode.toLong())
+                FileLogger.e("Playback", "player error", error)
+            }
+        })
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onDroppedVideoFrames(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                droppedFrames: Int, elapsedMs: Long
+            ) {
+                FileLogger.diagnostic("Playback", "dropped_video_frames", droppedFrames.toLong())
+            }
+            override fun onAudioUnderrun(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long
+            ) {
+                FileLogger.diagnostic("Playback", "audio_underrun_ms", elapsedSinceLastFeedMs)
+            }
+        })
+
         // Tapping the notification opens the app and routes to the player screen.
         // The launch intent carries a flag the Activity reads to navigate to player.
         val sessionActivityPendingIntent = packageManager

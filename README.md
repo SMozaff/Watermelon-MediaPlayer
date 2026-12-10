@@ -22,6 +22,7 @@ The app packages committed ARM64, ARMv7 and x86_64 native binaries. Follow the n
 - [Architecture](docs/ARCHITECTURE.md)
 - [Product and UI](docs/PRODUCT.md)
 - [Audit and backlog](docs/AUDIT.md)
+- [Built-in diagnostics](docs/DIAGNOSTICS.md)
 - [Release and validation](docs/release/README.md)
 - [Documentation index and historical evidence](docs/README.md)
 

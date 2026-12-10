@@ -67,6 +67,7 @@ internal class SubtitleSyncEngine(
     ) {
         val sessionAtStart = session
         status = SyncStatus.ANALYZING
+        com.watermelon.common.util.FileLogger.diagnostic("SubtitleSync", "analysis_start")
         scope.launch {
             val fingerprint = fingerprintProvider.fingerprint(subtitle)
             val result = runCatching {
@@ -82,7 +83,10 @@ internal class SubtitleSyncEngine(
                         playbackSessionId = sessionAtStart,
                     )
                 )
-            }.getOrElse { com.watermelon.common.subtitle.sync.SubtitleSyncResult.Failed(it.message ?: "error") }
+            }.getOrElse {
+                com.watermelon.common.util.FileLogger.e("SubtitleSync", "analysis failure", it)
+                com.watermelon.common.subtitle.sync.SubtitleSyncResult.Failed(it.message ?: "error")
+            }
 
             // Stale: the user has since opened a different video. Discard silently.
             if (session != sessionAtStart) return@launch
@@ -109,6 +113,7 @@ internal class SubtitleSyncEngine(
                 is com.watermelon.common.subtitle.sync.SubtitleSyncResult.Failed ->
                     status = SyncStatus.FAILED
             }
+            com.watermelon.common.util.FileLogger.diagnostic("SubtitleSync", "result_${status.name}")
         }
     }
 

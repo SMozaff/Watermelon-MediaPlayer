@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.dp
 internal fun PermissionPrompt(
     permanentlyDenied: Boolean,
     onRequest: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onDiagnostics: () -> Unit = {}
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
@@ -53,6 +54,9 @@ internal fun PermissionPrompt(
                         else R.string.permission_grant
                     )
                 )
+            }
+            androidx.compose.material3.TextButton(onClick = onDiagnostics) {
+                Text(stringResource(R.string.diagnostics_title))
             }
         }
     }

@@ -738,6 +738,7 @@ internal fun AppNavGraph(
                     state = settingsState,
                     onStateChange = onSettingsStateChange,
                     onFolderVisibilityClick = { navController.navigate(Routes.FOLDER_VISIBILITY) },
+                    onDiagnostics = { activity.openDiagnostics() },
                     onBack = { navController.popBackStack() }
                 )
             } else {
@@ -745,6 +746,7 @@ internal fun AppNavGraph(
                     state = settingsState,
                     onStateChange = onSettingsStateChange,
                     onFolderVisibilityClick = { navController.navigate(Routes.FOLDER_VISIBILITY) },
+                    onDiagnostics = { activity.openDiagnostics() },
                     onBack = { navController.popBackStack() }
                 )
             }

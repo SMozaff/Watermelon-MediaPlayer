@@ -48,22 +48,29 @@ class MediaStoreIndexer(
         // means two back-to-back scans if two force=true calls race, which is wasteful but
         // still correct (unlike the previous tryLock() behavior, which could skip scanning
         // *and* still reload a stale cache).
-        if (!force && now - lastScanAt < CACHE_WINDOW_MS) return@withLock
+        if (!force && now - lastScanAt < CACHE_WINDOW_MS) {
+            com.watermelon.common.util.FileLogger.diagnostic("Indexer", "cache_hit")
+            return@withLock
+        }
         try {
+            com.watermelon.common.util.FileLogger.diagnostic("Indexer", "sweep_start")
             _indexingState.value = IndexingState.SWEEPING
             val tree = phase1Sweep.sweep()
             _folderTree.value = tree
+            com.watermelon.common.util.FileLogger.diagnostic("Indexer", "folder_count", tree.size.toLong())
             _indexingState.value = IndexingState.EXTRACTING
             phase2Extractor.extract(mediaUriProvider())
             _indexingState.value = IndexingState.COMPLETE
+            com.watermelon.common.util.FileLogger.diagnostic("Indexer", "scan_complete")
             lastScanAt = System.currentTimeMillis()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             _indexingState.value = IndexingState.IDLE
+            com.watermelon.common.util.FileLogger.diagnostic("Indexer", "scan_cancelled")
             throw cancelled
         } catch (error: Throwable) {
             com.watermelon.common.util.FileLogger.e(
                 "Indexer",
-                "refresh failed: ${error.message ?: error::class.java.simpleName}"
+                "refresh failed", error
             )
             _indexingState.value = IndexingState.FAILED
             throw error

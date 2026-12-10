@@ -44,7 +44,8 @@ fun TvSettingsScreen(
     onStateChange: (SettingsState) -> Unit,
     onFolderVisibilityClick: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDiagnostics: () -> Unit = {}
 ) {
     var editingPath by remember { mutableStateOf<OutputPathField?>(null) }
 
@@ -300,6 +301,13 @@ fun TvSettingsScreen(
             )
         }
 
+        item {
+            TvActionSetting(
+                label = stringResource(R.string.settings_diagnostics),
+                value = stringResource(R.string.tv_settings_manage),
+                onClick = onDiagnostics
+            )
+        }
         item {
             TvActionSetting(
                 label = stringResource(R.string.tv_back_to_library),

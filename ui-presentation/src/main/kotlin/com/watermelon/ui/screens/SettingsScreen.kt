@@ -70,7 +70,8 @@ fun SettingsScreen(
     onStateChange: (SettingsState) -> Unit,
     onFolderVisibilityClick: () -> Unit = {},
     onBack: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDiagnostics: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         WatermelonHeader(
@@ -98,6 +99,11 @@ fun SettingsScreen(
             item { SubtitlesSection(state, onStateChange) }
             item { LibraryAccessSection(onFolderVisibilityClick) }
             item { PrivacySection() }
+            item {
+                SettingsGroup(title = stringResource(R.string.settings_diagnostics), summary = stringResource(R.string.settings_diagnostics_summary)) {
+                    NavRow(label = stringResource(R.string.settings_diagnostics), value = stringResource(R.string.tv_settings_manage), onClick = onDiagnostics)
+                }
+            }
         }
     }
 }
