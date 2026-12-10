@@ -74,20 +74,23 @@
 
         <activity
             android:name=".DiagnosticsActivity"
-            android:exported="false"
-            android:taskAffinity="${applicationId}.diagnostics" />
-        <!-- Recovery launcher bypasses MainActivity, including its permission/player startup.
-             No intent extras are consumed and report export requires an explicit user action. -->
-        <activity-alias
-            android:name=".DiagnosticsLauncher"
-            android:targetActivity=".DiagnosticsActivity"
+            android:exported="true"
+            android:process=":diagnostics"
+            android:icon="@drawable/ic_diagnostics_launcher"
             android:label="@string/diagnostics_launcher_title"
-            android:exported="true">
+            android:taskAffinity="${applicationId}.diagnostics">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+            <!-- Alternative entry from a browser or another app; no input is trusted. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="watermelon-diagnostics" android:host="recovery" />
+            </intent-filter>
+        </activity>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.diagnostics.files"
