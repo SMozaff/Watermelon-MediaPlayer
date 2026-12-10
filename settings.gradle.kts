@@ -32,5 +32,6 @@ include(
     ":media-tools",
     ":ui-presentation",
     ":app",
-    ":benchmarks"
+    ":benchmarks",
+    ":diagnostics"
 )

@@ -109,8 +109,6 @@ class MainActivity : ComponentActivity() {
     private val pipReceiver by lazy { pipActionReceiver() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installFileLogger()
-        installCrashLogger()
         FileLogger.i("App", "onCreate — app starting")
         super.onCreate(savedInstanceState)
 

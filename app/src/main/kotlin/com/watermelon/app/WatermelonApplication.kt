@@ -25,6 +25,9 @@ import java.io.File
 @OptIn(UnstableApi::class)
 class WatermelonApplication : Application() {
 
+    lateinit var diagnostics: com.watermelon.diagnostics.DiagnosticMonitor
+        private set
+
     lateinit var settingsStore: FolderVisibilityStoreImpl
         private set
 
@@ -47,8 +50,15 @@ class WatermelonApplication : Application() {
      */
     val database: WatermelonDatabase by lazy { WatermelonDatabase(applicationContext) }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::diagnostics.isInitialized) diagnostics.event("trim_memory", level.toLong(), "WARN")
+    }
+
     override fun onCreate() {
         super.onCreate()
+        diagnostics = com.watermelon.diagnostics.DiagnosticMonitor(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        diagnostics.install()
 
         settingsStore = FolderVisibilityStoreImpl(applicationContext)
 

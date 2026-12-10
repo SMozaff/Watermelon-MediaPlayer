@@ -84,6 +84,7 @@ dependencies {
     implementation(project(":subtitle-engine"))
     implementation(project(":media-tools"))
     implementation(project(":common-interfaces"))
+    implementation(project(":diagnostics"))
 
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)
