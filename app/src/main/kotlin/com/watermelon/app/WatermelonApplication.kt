@@ -57,7 +57,6 @@ class WatermelonApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        diagnostics = com.watermelon.diagnostics.DiagnosticMonitor(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE} ${BuildConfig.DIAGNOSTICS_REVISION}")
         // Recovery must not initialize the player, job manager or main-process monitor.
         // On older Android versions use the current PID's process name from ActivityManager.
         val processName = if (android.os.Build.VERSION.SDK_INT >= 28) Application.getProcessName()
@@ -69,6 +68,7 @@ class WatermelonApplication : Application() {
                 "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE} ${BuildConfig.DIAGNOSTICS_REVISION}", recoveryOnly = true)
             return
         }
+        diagnostics = com.watermelon.diagnostics.DiagnosticMonitor(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE} ${BuildConfig.DIAGNOSTICS_REVISION}")
         diagnostics.install()
 
         settingsStore = FolderVisibilityStoreImpl(applicationContext)
