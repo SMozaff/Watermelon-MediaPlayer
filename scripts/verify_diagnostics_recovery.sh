@@ -16,3 +16,20 @@ if adb shell pidof "$player" | grep -E '[0-9]+'; then
   echo 'Recovery unexpectedly started the main player process' >&2
   exit 1
 fi
+
+# Real application cold start, not only isolated module instrumentation.
+# Grant permissions so the permission controller does not obscure the foreground Activity.
+adb shell pm grant "$player" android.permission.READ_MEDIA_VIDEO
+adb shell pm grant "$player" android.permission.POST_NOTIFICATIONS
+adb shell am force-stop "$player"
+adb logcat -c
+adb shell am start -W -n "$player/com.watermelon.app.MainActivity" | tee /tmp/watermelon-player-start.txt
+grep -q 'Status: ok' /tmp/watermelon-player-start.txt
+sleep 8
+adb shell pidof "$player" | grep -E '[0-9]+'
+adb shell dumpsys activity activities | grep -E 'mResumedActivity.*com.watermelon.mediaplayer/com.watermelon.app.MainActivity|topResumedActivity.*com.watermelon.mediaplayer/com.watermelon.app.MainActivity'
+adb logcat -d -b crash > /tmp/watermelon-player-crashes.txt
+if grep -F "Process: $player," /tmp/watermelon-player-crashes.txt; then
+  cat /tmp/watermelon-player-crashes.txt >&2
+  exit 1
+fi
