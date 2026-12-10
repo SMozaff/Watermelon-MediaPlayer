@@ -36,7 +36,7 @@ data class DiagnosticDashboard(
 )
 
 /** Process-owned local monitoring; normal writes on a worker; fatal capture is best effort. */
-class DiagnosticMonitor(private val app: Application, private val version: String) {
+class DiagnosticMonitor(private val app: Application, private val version: String, private val recoveryOnly: Boolean = false) {
     private val prefs = app.getSharedPreferences("diagnostics_prefs", 0)
     private val directory = File(app.noBackupFilesDir, "diagnostics")
     private val startedAt = SystemClock.elapsedRealtime()
@@ -62,7 +62,7 @@ class DiagnosticMonitor(private val app: Application, private val version: Strin
     private var lastCpuTime = 0L
 
     fun install() {
-        if (!installed.compareAndSet(false, true)) return
+        if (recoveryOnly || !installed.compareAndSet(false, true)) return
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
@@ -211,7 +211,9 @@ class DiagnosticMonitor(private val app: Application, private val version: Strin
     fun dashboard(): DiagnosticDashboard = synchronized(diskLock) {
         val crashes = reports("crash-")
         DiagnosticDashboard(enabled.get(), detailed.get(), health, crashes.size, reports("session-").size,
-            exitSummary(), journal.snapshot().takeLast(60).asReversed().map { it.line() },
+            exitSummary(), if (recoveryOnly) reports("session-").firstOrNull()?.let { file ->
+                runCatching { file.readLines().takeLast(60).asReversed() }.getOrDefault(emptyList())
+            }.orEmpty() else journal.snapshot().takeLast(60).asReversed().map { it.line() },
             crashes.firstOrNull()?.let { runCatching { it.readText().take(24_000) }.getOrNull() },
             directory.listFiles().orEmpty().filter { it.isFile }.sumOf { it.length() })
     }

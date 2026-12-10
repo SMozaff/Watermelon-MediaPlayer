@@ -229,7 +229,7 @@ jobs:
           # default renderer ("bad color buffer handle").
           emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: ./gradlew :ui-presentation:connectedAndroidTest :diagnostics:connectedAndroidTest --stacktrace
+          script: ./gradlew :ui-presentation:connectedAndroidTest :diagnostics:connectedAndroidTest --stacktrace && bash scripts/verify_diagnostics_recovery.sh
 
       - name: Upload ui instrumentation reports
         if: always()
