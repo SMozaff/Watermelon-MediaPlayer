@@ -197,7 +197,7 @@ fun ControlsLayer(
                         text = mediaContext,
                         color = PlayerColors.current.textSecondary,
                         fontSize = 12.sp,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

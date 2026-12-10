@@ -49,7 +49,10 @@ fun TvVideoListScreen(
     showFileSize: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val videos by viewModel.videos.collectAsStateWithLifecycle()
+    val rawVideos by viewModel.videos.collectAsStateWithLifecycle()
+    val videos = androidx.compose.runtime.remember(rawVideos, viewModel.isAllVideos) {
+        if (viewModel.isAllVideos) rawVideos.sortedByDescending { if (it.dateAdded > 0) it.dateAdded else it.firstSeenAt } else rawVideos
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TvScreenHeader(

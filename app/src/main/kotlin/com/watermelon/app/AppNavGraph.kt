@@ -357,7 +357,11 @@ internal fun AppNavGraph(
                 var playerMedia by remember(mediaUri) {
                     mutableStateOf<com.watermelon.common.model.MediaItem?>(null)
                 }
+                var storagePath by remember(mediaUri) { mutableStateOf("") }
                 LaunchedEffect(mediaUri) {
+                    storagePath = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        resolveMediaStoragePath(activity.contentResolver, mediaUri)
+                    }
                     isFavourite = runCatching { deps.playlistRepository.isFavourite(mediaUri) }.getOrDefault(false)
                     playerMedia = runCatching { deps.mediaRepository.getByUri(mediaUri) }.getOrNull()
                 }
@@ -523,9 +527,7 @@ internal fun AppNavGraph(
                     },
                     uri = mediaUri,
                     mediaTitle = playerMedia?.displayName ?: mediaUri.substringAfterLast('/'),
-                    mediaContext = playerMedia?.parentFolder
-                        ?.substringAfterLast('/')
-                        .orEmpty(),
+                    mediaContext = storagePath.ifBlank { playerMedia?.parentFolder.orEmpty() },
                     screenshotMode = settingsState.screenshotMode,
                     initialBrightness = savedBrightness,
                     onPipClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

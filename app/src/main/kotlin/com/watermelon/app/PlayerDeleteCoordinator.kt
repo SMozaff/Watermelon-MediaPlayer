@@ -1,6 +1,5 @@
 package com.watermelon.app
 
-import android.content.ContentUris
 import androidx.activity.result.IntentSenderRequest
 import android.net.Uri
 import android.os.Build
@@ -55,10 +54,22 @@ internal class PlayerDeleteCoordinator(private val activity: ComponentActivity) 
                 FileLogger.e("Delete", "player delete result arrived with no pending target")
                 return@registerForActivityResult
             }
-            outcome = if (result.resultCode == android.app.Activity.RESULT_OK) {
-                PlayerDeleteOutcome.Deleted(target)
+            if (result.resultCode != android.app.Activity.RESULT_OK) {
+                outcome = PlayerDeleteOutcome.Cancelled(target)
+            } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                activity.lifecycleScope.launch {
+                    outcome = try {
+                        val count = withContext(Dispatchers.IO) {
+                            activity.contentResolver.delete(Uri.parse(target.uri), null, null)
+                        }
+                        if (count > 0) PlayerDeleteOutcome.Deleted(target)
+                        else PlayerDeleteOutcome.Failed(target, activity.getString(R.string.delete_error_failed))
+                    } catch (_: Exception) {
+                        PlayerDeleteOutcome.Failed(target, activity.getString(R.string.delete_error_failed))
+                    }
+                }
             } else {
-                PlayerDeleteOutcome.Cancelled(target)
+                outcome = PlayerDeleteOutcome.Deleted(target)
             }
         }
 
@@ -71,11 +82,10 @@ internal class PlayerDeleteCoordinator(private val activity: ComponentActivity) 
      */
     fun request(target: PlayerDeleteTarget) {
         val mediaUri = runCatching {
-            val id = ContentUris.parseId(Uri.parse(target.uri))
-            ContentUris.withAppendedId(
-                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                id
-            )
+            Uri.parse(target.uri).also {
+                require(it.scheme == "content" && it.authority == MediaStore.AUTHORITY)
+                require(it.lastPathSegment?.toLongOrNull() != null)
+            }
         }.getOrElse {
             outcome = PlayerDeleteOutcome.Failed(
                 target,
@@ -84,6 +94,7 @@ internal class PlayerDeleteCoordinator(private val activity: ComponentActivity) 
             return
         }
 
+        pendingTarget = target
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching {
                 val request = MediaStore.createDeleteRequest(
