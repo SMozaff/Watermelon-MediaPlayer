@@ -1,25 +1,18 @@
-# Release Evidence Index
+# Release and validation
 
-This directory contains the evidence needed for a controlled Watermelon MediaPlayer release. It does not authorize publication by itself.
+**HOLD — 2026-12-10**, baseline 7451ba2a88018953ba9924ef53ca9dab0f50c999. App version 1.0.0 (versionCode 2), minSdk 24, targetSdk 35, compileSdk 37. No publication authorized.
 
-## Required release order
+## Evidence
+- [Current build-judge](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/48236186452): all five jobs passed (interfaces/strings, debug build/unit/lint, V1–V12 migrations, player instrumentation, benchmark compilation).
+- [Current CodeQL](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/48236186655): success, not proof of no vulnerabilities.
+- [Earlier release candidate](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/48049501347): commit 9844bf22d9bbd7dcf53a9976ac6a505878e5f2ea; unsigned APK artifact present; signed job skipped.
+- [Historical native cutover evidence](../migration/final-verification.md): Rust parity, frozen vectors, x86_64 ART and three ABI builds. Re-run on final candidate; not current physical-device evidence.
 
-| Order | Action | Evidence / owner |
-|---:|---|---|
-| 1 | Merge and review only the intended dependency/security updates | Reviewed pull requests and green checks |
-| 2 | Merge the release-preparation controls | Pull request with green Android, dependency, and CodeQL checks |
-| 3 | Complete physical-device product validation | [MP3 device record](mp3-device-validation.md), Android TV matrix, accessibility, and media-job evidence |
-| 4 | Complete data-flow and supply-chain reviews | [Subtitle network inventory](subtitle-network-inventory.md) and [java-lame provenance](java-lame-provenance.md) |
-| 5 | Generate and review strict Gradle verification metadata on a clean trusted runner | Reviewed `gradle/verification-metadata.xml` commit |
-| 6 | Create an immutable `v*` candidate tag only after the preceding gates pass | Tag name and commit recorded in [candidate record](release-candidate-record.md) |
-| 7 | Run the unsigned Release Candidate workflow | Optimized unsigned APK and SHA-256 evidence |
-| 8 | Configure the protected `release` environment and manually run signed candidate creation from the tag | Signed APK, certificate output, SHA-256, and approval audit trail |
-| 9 | Record Go/Hold, then publish deliberately | Completed [candidate record](release-candidate-record.md) and named release owner |
+## Required gates
+1. Resolve audit P0/P1 or record explicit accepted exceptions; verify strict dependencies, native lock/provenance, security alerts and applicable target SDK/distribution rules.
+2. Complete [MP3 physical device](mp3-device-validation.md), TV/D-pad, accessibility/RTL, PiP, permission, jobs cancellation/timeout/low storage/restart, native ARM and package compatibility tests.
+3. Review [subtitle network inventory](subtitle-network-inventory.md) and [java-lame provenance](java-lame-provenance.md); clear proprietary distribution obligations.
+4. Choose immutable candidate tag; run all relevant Android, native, dependency and release gates on that exact revision. Record checksums and signing certificate.
+5. Configure protected release environment and supply signing properties; dispatch signed release from tag. Verify installation of signed optimized artifact. Record owner Go/Hold in [candidate record](release-candidate-record.md). Publishing is separate.
 
-## Current automated scope
-
-The `Release Candidate` workflow deliberately does **not** publish a GitHub release or upload an artifact to an app store. On a `v*` tag it produces a short-retention unsigned candidate for R8 and packaging verification. A release owner can manually request signed-candidate creation only from a tag and only after approval of the protected `release` environment.
-
-## Current manual scope
-
-The release owner must assign ownership and attach evidence for all Pending fields. In particular, this repository has not yet recorded physical-device MP3 evidence, an observed subtitle network capture, a completed java-lame provenance/compliance review, or reviewed Gradle verification metadata. These are release gates, not backlog suggestions.
+Debug APK is for testing; unsigned release is not installable as a production distribution artifact. Release workflow does not publish. No device or signing evidence fabricated.
