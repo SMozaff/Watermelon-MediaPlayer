@@ -910,7 +910,8 @@ internal fun AppNavGraph(
                 is PlayerDeleteOutcome.Deleted -> {
                     activity.playbackController?.pause()
                     if (activity.miniPlayerUri == outcome.target.uri) activity.miniPlayerUri = null
-                    runCatching { deps.mediaRepository.refreshIndex() }
+                    runCatching { deps.mediaRepository.removeDeletedMedia(listOf(outcome.target.uri)) }
+                        .onFailure { FileLogger.diagnostic("Delete", "index_reconcile_failed") }
                     android.widget.Toast.makeText(
                         activity,
                         activity.getString(R.string.toast_deleted, outcome.target.displayName),

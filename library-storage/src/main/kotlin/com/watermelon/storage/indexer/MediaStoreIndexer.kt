@@ -40,6 +40,10 @@ class MediaStoreIndexer(
 
     private val refreshMutex = Mutex()
 
+    // Only publish a completed scan; inaccessible/removed media remains in the DB as history.
+    @Volatile private var visibleUris: Set<String>? = null
+    fun visibleMediaUris(): Set<String>? = visibleUris
+
     suspend fun refresh(force: Boolean = false) = refreshMutex.withLock {
         val now = System.currentTimeMillis()
         // Re-check the cache window *inside* the lock: if this call was waiting behind another
@@ -59,7 +63,9 @@ class MediaStoreIndexer(
             _folderTree.value = tree
             com.watermelon.common.util.FileLogger.diagnostic("Indexer", "folder_count", tree.size.toLong())
             _indexingState.value = IndexingState.EXTRACTING
-            phase2Extractor.extract(mediaUriProvider())
+            val scannedUris = mediaUriProvider()
+            phase2Extractor.extract(scannedUris)
+            visibleUris = scannedUris.toSet()
             _indexingState.value = IndexingState.COMPLETE
             com.watermelon.common.util.FileLogger.diagnostic("Indexer", "scan_complete")
             lastScanAt = System.currentTimeMillis()

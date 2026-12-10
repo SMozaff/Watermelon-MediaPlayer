@@ -657,9 +657,11 @@ fun VideoListScreen(
                     val sender = viewModel.buildDeleteRequest(context.contentResolver)
                     showDeleteDialog = false
                     if (sender != null) {
-                        deleteLauncher.launch(
-                            androidx.activity.result.IntentSenderRequest.Builder(sender).build()
-                        )
+                        runCatching {
+                            deleteLauncher.launch(
+                                androidx.activity.result.IntentSenderRequest.Builder(sender).build()
+                            )
+                        }.onFailure { viewModel.onDeleteLaunchFailed() }
                     }
                 }) {
                     Text(stringResource(R.string.action_delete), color = WatermelonColors.Error)

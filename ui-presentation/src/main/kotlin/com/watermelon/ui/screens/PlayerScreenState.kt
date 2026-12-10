@@ -57,6 +57,9 @@ class PlayerScreenState {
     val isPlayerSheetOpen: Boolean
         get() = showControlPanel || showQuickTools || showFileActions || showOnlineSubtitlesSheet
 
+    val hasModalOpen: Boolean
+        get() = isPlayerSheetOpen || showMediaInfo || showTunerSeekTip || showSleepTimerDialog
+
     // Dynamic values set each frame
     var position: Long = 0L
     var isPlaying: Boolean = false

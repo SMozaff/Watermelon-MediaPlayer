@@ -54,6 +54,7 @@ internal class PlayerDeleteCoordinator(private val activity: ComponentActivity) 
                 FileLogger.e("Delete", "player delete result arrived with no pending target")
                 return@registerForActivityResult
             }
+            FileLogger.diagnostic("Delete", "player_consent_result", result.resultCode.toLong())
             if (result.resultCode != android.app.Activity.RESULT_OK) {
                 outcome = PlayerDeleteOutcome.Cancelled(target)
             } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
@@ -95,6 +96,7 @@ internal class PlayerDeleteCoordinator(private val activity: ComponentActivity) 
         }
 
         pendingTarget = target
+        FileLogger.diagnostic("Delete", "player_request", 1L)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching {
                 val request = MediaStore.createDeleteRequest(

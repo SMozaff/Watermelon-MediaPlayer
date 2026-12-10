@@ -14,8 +14,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // First version bump off the initial 1 / "1.0" placeholders (see remediation plan
         // item 2) -- still a debug-signed build until real release signing is provisioned.
-        versionCode = 5
-        versionName = "1.0.3"
+        versionCode = 6
+        versionName = "1.0.4"
         val revision = providers.environmentVariable("GITHUB_SHA").orElse("local").get()
             .takeIf { it.matches(Regex("[a-fA-F0-9]{7,64}|local")) } ?: "local"
         buildConfigField("String", "DIAGNOSTICS_REVISION", "\"$revision\"")

@@ -121,7 +121,8 @@ fun ControlsLayer(
     val actualScope = scope
     val actualOnSubtitleLoaded = onSubtitleLoaded
     
-    if (!ui.controlsVisible) return
+    // Keep an open action sheet composed even if another event hides the HUD.
+    if (!ui.controlsVisible && !actualState.isPlayerSheetOpen) return
 
     // Full-screen overlay scope: reproduces the original root Box so .align()
     // calls below resolve against a BoxScope, as when this was inline.
@@ -211,6 +212,7 @@ fun ControlsLayer(
         }
         IconButton(onClick = {
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            actualState.lastInteraction = System.nanoTime()
             actualState.showControlPanel = !actualState.showControlPanel
             actualState.showQuickTools = false
             actualState.showFileActions = false
@@ -337,7 +339,7 @@ fun ControlsLayer(
                 actualState.showControlPanel = false
                 actualState.showFileActions = true
             },
-            onDismiss = { actualState.showControlPanel = false },
+            onDismiss = { actualState.showControlPanel = false; actualState.lastInteraction = System.nanoTime(); ui.showControls() },
         )
     }
     if (actualState.showQuickTools) {
@@ -427,7 +429,7 @@ fun ControlsLayer(
                     onBackgroundClick?.invoke(false)
                 }
             },
-            onDismiss = { actualState.showQuickTools = false },
+            onDismiss = { actualState.showQuickTools = false; actualState.lastInteraction = System.nanoTime(); ui.showControls() },
         )
     }
     if (actualState.showFileActions) {
@@ -455,7 +457,7 @@ fun ControlsLayer(
                 actualState.showFileActions = false
                 onDelete?.invoke()
             },
-            onDismiss = { actualState.showFileActions = false },
+            onDismiss = { actualState.showFileActions = false; actualState.lastInteraction = System.nanoTime(); ui.showControls() },
         )
     }
     if (actualState.showOnlineSubtitlesSheet && actualMediaItem != null && actualSubtitleRepository != null) {
