@@ -26,4 +26,6 @@
     <string name="diagnostics_export_ok">Export saved.</string>
     <string name="diagnostics_export_failed">Export failed or no document provider is available.</string>
     <string name="diagnostics_events">Recent structured events</string>
+    <string name="diagnostics_launcher_title">Watermelon Diagnostics</string>
+    <string name="diagnostics_share">Share diagnostic ZIP</string>
 </resources>

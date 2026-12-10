@@ -72,7 +72,30 @@
                  intents that carry the action (see consumeJobsIntent). -->
         </activity>
 
-        <activity android:name=".DiagnosticsActivity" android:exported="false" />
+        <activity
+            android:name=".DiagnosticsActivity"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.diagnostics" />
+        <!-- Recovery launcher bypasses MainActivity, including its permission/player startup.
+             No intent extras are consumed and report export requires an explicit user action. -->
+        <activity-alias
+            android:name=".DiagnosticsLauncher"
+            android:targetActivity=".DiagnosticsActivity"
+            android:label="@string/diagnostics_launcher_title"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.diagnostics.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/diagnostic_export_paths" />
+        </provider>
 
         <!-- Foreground playback service -->
         <service

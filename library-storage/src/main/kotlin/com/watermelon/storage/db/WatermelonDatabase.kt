@@ -42,9 +42,10 @@ class WatermelonDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     private fun runMigrations(db: SQLiteDatabase, fromVersion: Int, toVersion: Int) {
-        com.watermelon.common.util.FileLogger.i("DB", "runMigrations $fromVersion -> $toVersion")
+        com.watermelon.common.util.FileLogger.diagnostic("Database", "migration_from", fromVersion.toLong())
+        com.watermelon.common.util.FileLogger.diagnostic("Database", "migration_target", toVersion.toLong())
         for (version in fromVersion until toVersion) {
-            com.watermelon.common.util.FileLogger.i("DB", "applying migration step for version $version")
+            com.watermelon.common.util.FileLogger.diagnostic("Database", "migration_step", version.toLong())
             // SQLiteOpenHelper stamps the new version even if this loop does nothing, so an
             // unregistered step would silently mark the DB migrated while its schema stayed
             // old. Fail loudly instead. [DATABASE_VERSION] is derived from the same ladder,
@@ -53,7 +54,7 @@ class WatermelonDatabase(context: Context) : SQLiteOpenHelper(
                 ?: error("no migration registered for database version $version")
             step(db)
         }
-        com.watermelon.common.util.FileLogger.i("DB", "migrations complete, now at v$toVersion")
+        com.watermelon.common.util.FileLogger.diagnostic("Database", "migration_complete", toVersion.toLong())
     }
 
     private fun createBaselineV1(db: SQLiteDatabase) {

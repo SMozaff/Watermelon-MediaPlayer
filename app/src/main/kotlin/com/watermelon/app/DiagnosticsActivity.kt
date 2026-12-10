@@ -1,6 +1,9 @@
 package com.watermelon.app
 
 import android.content.Intent
+import android.content.ClipData
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -78,8 +81,11 @@ class DiagnosticsActivity : ComponentActivity() {
                 lifecycleScope.launch {
                     result = try {
                         withContext(Dispatchers.IO) {
-                            val stream = contentResolver.openOutputStream(uri, "w") ?: error("No output stream")
-                            stream.use { monitor.export(it, includeSensitive) }
+                            val prepared = prepareReport(monitor, includeSensitive)
+                            try {
+                                val stream = contentResolver.openOutputStream(uri, "w") ?: error("No output stream")
+                                stream.use { out -> prepared.inputStream().use { it.copyTo(out) } }
+                            } finally { prepared.delete() }
                         }
                         R.string.diagnostics_export_ok
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -110,6 +116,43 @@ class DiagnosticsActivity : ComponentActivity() {
                 TextButton(onClick = { finish() }) { Text(stringResource(R.string.diagnostics_back)) }
             }
             if (data != null) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = sensitive, onCheckedChange = { sensitive = it })
+                        Text(stringResource(R.string.diagnostics_sensitive))
+                    }
+                    Button(enabled = !busy, onClick = {
+                        exportSensitive = sensitive
+                        try { export.launch("watermelon-diagnostics-${System.currentTimeMillis()}.zip") }
+                        catch (_: Exception) { result = R.string.diagnostics_export_failed }
+                    }) { Text(stringResource(R.string.diagnostics_export)) }
+                    Button(enabled = !busy, onClick = {
+                        busy = true
+                        lifecycleScope.launch {
+                            result = try {
+                                val file = withContext(Dispatchers.IO) { prepareReport(monitor, sensitive) }
+                                val uri = FileProvider.getUriForFile(this@DiagnosticsActivity,
+                                    "$packageName.diagnostics.files", file)
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/zip"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    clipData = ClipData.newRawUri(getString(R.string.diagnostics_title), uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                startActivity(Intent.createChooser(send, getString(R.string.diagnostics_share)))
+                                0
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                R.string.diagnostics_export_failed
+                            } finally { busy = false }
+                        }
+                    }) { Text(stringResource(R.string.diagnostics_share)) }
+                    TextButton(enabled = !busy, onClick = { confirmClear = true }) {
+                        Text(stringResource(R.string.diagnostics_clear))
+                    }
+                    if (result != 0) Text(stringResource(result))
+                }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = data.enabled, onCheckedChange = {
@@ -156,21 +199,6 @@ class DiagnosticsActivity : ComponentActivity() {
                     else SelectionContainer { Text(crash, style = MaterialTheme.typography.bodySmall) }
                 }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = sensitive, onCheckedChange = { sensitive = it })
-                        Text(stringResource(R.string.diagnostics_sensitive))
-                    }
-                    Button(enabled = !busy, onClick = {
-                        exportSensitive = sensitive
-                        try { export.launch("watermelon-diagnostics-${System.currentTimeMillis()}.zip") }
-                        catch (_: Exception) { result = R.string.diagnostics_export_failed }
-                    }) { Text(stringResource(R.string.diagnostics_export)) }
-                    TextButton(enabled = !busy, onClick = { confirmClear = true }) {
-                        Text(stringResource(R.string.diagnostics_clear))
-                    }
-                    if (result != 0) Text(stringResource(result))
-                }
-                item {
                     Text(stringResource(R.string.diagnostics_events), style = MaterialTheme.typography.titleLarge)
                     SelectionContainer { Text(data.events.joinToString("\n"), style = MaterialTheme.typography.bodySmall) }
                 }
@@ -184,7 +212,11 @@ class DiagnosticsActivity : ComponentActivity() {
                     TextButton(onClick = {
                         confirmClear = false
                         lifecycleScope.launch {
-                            dashboard = withContext(Dispatchers.IO) { monitor.clearHistory(); monitor.dashboard() }
+                            dashboard = withContext(Dispatchers.IO) {
+                                monitor.clearHistory()
+                                File(cacheDir, "diagnostic-exports").listFiles().orEmpty().forEach { it.delete() }
+                                monitor.dashboard()
+                            }
                         }
                     }) { Text(stringResource(R.string.diagnostics_clear)) }
                 },
@@ -193,6 +225,20 @@ class DiagnosticsActivity : ComponentActivity() {
                 } }
             )
         }
+    }
+    private fun prepareReport(monitor: DiagnosticMonitor, sensitive: Boolean): File {
+        val dir = File(cacheDir, "diagnostic-exports").apply { mkdirs() }
+        val file = File.createTempFile("watermelon-diagnostics-", ".zip", dir)
+        try {
+            file.outputStream().use { monitor.export(it, sensitive) }
+        } catch (error: Throwable) {
+            file.delete()
+            throw error
+        }
+        // Keep only a few recent share exports; SAF exports delete their temp copy.
+        dir.listFiles().orEmpty().filter { it.isFile && it != file }
+            .sortedByDescending { it.lastModified() }.drop(2).forEach { it.delete() }
+        return file
     }
     private fun mib(bytes: Long): Long = bytes / (1024 * 1024)
 }

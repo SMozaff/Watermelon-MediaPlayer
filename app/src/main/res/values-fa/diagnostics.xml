@@ -26,4 +26,6 @@
     <string name="diagnostics_export_ok">خروجی ذخیره شد.</string>
     <string name="diagnostics_export_failed">خروجی ناموفق بود یا ارائه‌دهنده سند در دسترس نیست.</string>
     <string name="diagnostics_events">رویدادهای ساختاریافته اخیر</string>
+    <string name="diagnostics_launcher_title">عیب‌یابی واترملون</string>
+    <string name="diagnostics_share">اشتراک‌گذاری ZIP عیب‌یابی</string>
 </resources>
