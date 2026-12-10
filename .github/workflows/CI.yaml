@@ -229,14 +229,16 @@ jobs:
           # default renderer ("bad color buffer handle").
           emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: ./gradlew :ui-presentation:connectedAndroidTest --stacktrace
+          script: ./gradlew :ui-presentation:connectedAndroidTest :diagnostics:connectedAndroidTest --stacktrace
 
       - name: Upload ui instrumentation reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ui-instrumentation-reports
-          path: 'ui-presentation/build/reports/androidTests/'
+          path: |
+            ui-presentation/build/reports/androidTests/
+            diagnostics/build/reports/androidTests/
           retention-days: 14
 
   benchmarks-compile:

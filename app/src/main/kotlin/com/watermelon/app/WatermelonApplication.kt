@@ -57,7 +57,7 @@ class WatermelonApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        diagnostics = com.watermelon.diagnostics.DiagnosticMonitor(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        diagnostics = com.watermelon.diagnostics.DiagnosticMonitor(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE} ${BuildConfig.DIAGNOSTICS_REVISION}")
         diagnostics.install()
 
         settingsStore = FolderVisibilityStoreImpl(applicationContext)

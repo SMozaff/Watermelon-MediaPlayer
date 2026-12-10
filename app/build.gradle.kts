@@ -16,6 +16,9 @@ android {
         // item 2) -- still a debug-signed build until real release signing is provisioned.
         versionCode = 2
         versionName = "1.0.0"
+        val revision = providers.environmentVariable("GITHUB_SHA").orElse("local").get()
+            .takeIf { it.matches(Regex("[a-fA-F0-9]{7,64}|local")) } ?: "local"
+        buildConfigField("String", "DIAGNOSTICS_REVISION", "\"$revision\"")
         
         // BuildConfig field for OpenSubtitles API key
         val openSubtitlesApiKey = project.providers.gradleProperty("OPEN_SUBTITLES_API_KEY")

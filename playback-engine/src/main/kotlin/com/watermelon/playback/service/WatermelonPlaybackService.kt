@@ -80,13 +80,14 @@ class WatermelonPlaybackService : MediaSessionService() {
 
         // Tapping the notification opens the app and routes to the player screen.
         // The launch intent carries a flag the Activity reads to navigate to player.
-        val sessionActivityPendingIntent = packageManager
-            .getLaunchIntentForPackage(packageName)
-            ?.apply {
+        // Two launcher entries exist; notifications must always open the player shell.
+        val sessionActivityPendingIntent = Intent(Intent.ACTION_MAIN)
+            .setClassName(packageName, "com.watermelon.app.MainActivity")
+            .apply {
                 putExtra(EXTRA_OPEN_PLAYER, true)
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
-            ?.let { launchIntent ->
+            .let { launchIntent ->
                 PendingIntent.getActivity(
                     this, 0, launchIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

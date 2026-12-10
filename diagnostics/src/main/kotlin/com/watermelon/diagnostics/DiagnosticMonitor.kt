@@ -66,7 +66,7 @@ class DiagnosticMonitor(private val app: Application, private val version: Strin
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
-                if (enabled.get() && fatal.compareAndSet(false, true)) captureFatal(thread, error)
+                if (enabled.get() && fatal.compareAndSet(false, true)) captureManagedCrash(thread, error)
             } catch (_: Throwable) {
                 // Never replace the original failure.
             } finally {
@@ -177,10 +177,10 @@ class DiagnosticMonitor(private val app: Application, private val version: Strin
         appendLine("session=$session version=$version")
         journal.snapshot().forEach { appendLine(it.line()) }
     }.takeLast(96_000)
-    private fun captureFatal(thread: Thread, error: Throwable) {
+    internal fun captureManagedCrash(thread: Thread, error: Throwable) {
         // Separate file, never acquire worker diskLock from fatal handler.
         directory.mkdirs()
-        val suffix = "${System.currentTimeMillis()}-${Process.myPid()}"
+        val suffix = "${System.currentTimeMillis()}-${Process.myPid()}-${java.util.UUID.randomUUID()}"
         val body = buildString {
             appendLine("session=$session version=$version time_ms=${System.currentTimeMillis()}")
             appendLine("main_thread=${thread === Looper.getMainLooper().thread}")
@@ -218,8 +218,14 @@ class DiagnosticMonitor(private val app: Application, private val version: Strin
     fun clearHistory() = synchronized(diskLock) {
         journal.clear(); dirty.set(false)
         directory.listFiles().orEmpty().filter { it.isFile }.forEach { it.delete() }
+        legacyFiles().forEach { it.delete() }
         prefs.edit().putLong("cleared_at", System.currentTimeMillis()).apply()
     }
+    private fun legacyFiles(): List<File> = (app.getExternalFilesDir(null) ?: app.filesDir)
+        .listFiles().orEmpty().filter { it.isFile && (it.name == "watermelon.log" ||
+            (it.name.startsWith("watermelon_crash_") && it.extension == "txt")) }
+        .sortedByDescending { it.lastModified() }
+
     private fun exitSummary(): List<String> {
         if (Build.VERSION.SDK_INT < 30) return listOf("Historical OS exits unavailable before API 30")
         return runCatching { exitRecords().map(::exitLine) }.getOrElse { listOf("OS exit history unavailable") }
@@ -264,8 +270,9 @@ class DiagnosticMonitor(private val app: Application, private val version: Strin
             }
             textEntry("summary.txt", buildString {
                 appendLine("Watermelon diagnostics schema=1 version=$version session=$session sdk=${Build.VERSION.SDK_INT}")
-                appendLine("device=${Build.MANUFACTURER} ${Build.MODEL} abi=${Build.SUPPORTED_ABIS.joinToString()}")
+                appendLine("device=${Build.MANUFACTURER} ${Build.MODEL} android=${Build.VERSION.RELEASE} abi=${Build.SUPPORTED_ABIS.joinToString()}")
                 appendLine("enabled=${enabled.get()} detailed_crashes=${detailed.get()} sensitive_export=$includeSensitive")
+                appendLine("OS trace entries are capped at 512 KiB; legacy entries at 256 KiB; possible truncation.")
                 appendLine("health=$health")
                 appendLine("Previous OS exits (not all exits are crashes):")
                 exitSummary().forEach { appendLine(it) }
@@ -276,6 +283,9 @@ class DiagnosticMonitor(private val app: Application, private val version: Strin
             reports("crash-").take(8).forEach { fileEntry("crashes/${it.name}", it, 144_000) }
             if (includeSensitive) {
                 reports("raw-").take(8).forEach { fileEntry("sensitive/${it.name}", it, 128_000) }
+                legacyFiles().take(6).forEachIndexed { index, file ->
+                    fileEntry("sensitive/legacy-$index.txt", file, 256_000)
+                }
                 if (Build.VERSION.SDK_INT >= 30) exportOsTraces(zip)
             }
         }

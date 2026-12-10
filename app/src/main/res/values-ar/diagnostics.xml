@@ -26,4 +26,6 @@
     <string name="diagnostics_export_ok">تم حفظ التصدير.</string>
     <string name="diagnostics_export_failed">فشل التصدير أو لا يوجد مزود مستندات متاح.</string>
     <string name="diagnostics_events">الأحداث المنظمة الأخيرة</string>
+    <string name="diagnostics_launcher_title">تشخيص ووترميلون</string>
+    <string name="diagnostics_share">مشاركة ملف ZIP للتشخيص</string>
 </resources>

@@ -514,6 +514,16 @@ class MediaJobManager(
         // Single ingest point for durable history: active states are ignored by the history,
         // terminal transitions are recorded once, and later updates to an already-recorded
         // job (the original-file decision being resolved) are merged into that record.
-        _jobs.value.firstOrNull { it.id == id }?.let { jobHistory.onJobUpdated(it) }
+        _jobs.value.firstOrNull { it.id == id }?.let { job ->
+            val stage = when (state) {
+                MediaJobState.Queued -> "queued"
+                MediaJobState.Running -> "running"
+                is MediaJobState.Completed -> "completed"
+                is MediaJobState.Failed -> "failed"
+                MediaJobState.Cancelled -> "cancelled"
+            }
+            FileLogger.diagnostic(TAG, "job_${job.type.name}_$stage")
+            jobHistory.onJobUpdated(job)
+        }
     }
 }
