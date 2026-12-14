@@ -44,7 +44,7 @@ import kotlin.math.roundToLong
  * position.
  *
  * Dragging is a real relative seek: horizontal movement is mapped continuously to a
- * fraction of the video's duration, anchored to the position where the gesture started.
+ * configured seconds per tick, anchored to the live position where the gesture started.
  * The dial still renders discrete visual ticks and can emit haptic detents, but the seek
  * target itself is continuous, so the control behaves like a real scrubber rather than a
  * counter that only changes after crossing fixed pixel thresholds.
@@ -74,6 +74,11 @@ fun WatermelonTunerSeekBar(
     onPreviewPositionChanged: (Long) -> Unit = {},
     onDetent: () -> Unit = {}
 ) {
+    val latestPosition by rememberUpdatedState(positionMs)
+    val latestSeek by rememberUpdatedState(onSeek)
+    val latestScrub by rememberUpdatedState(onScrubChange)
+    val latestPreview by rememberUpdatedState(onPreviewPositionChanged)
+    val latestDetent by rememberUpdatedState(onDetent)
     var scrubbing by remember { mutableStateOf(false) }
     // While scrubbing, position is tracked continuously from the drag origin.
     var scrubPositionMs by remember { mutableStateOf(0L) }
@@ -88,7 +93,7 @@ fun WatermelonTunerSeekBar(
     // seeking" state gets stuck true forever, along with whatever visual indicator it
     // drives. Force it closed on disposal so scrubbing can never outlive this composable.
     DisposableEffect(Unit) {
-        onDispose { if (scrubbing) onScrubChange(false) }
+        onDispose { if (scrubbing) latestScrub(false) }
     }
 
     val livePositionMs = positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L))
@@ -101,9 +106,8 @@ fun WatermelonTunerSeekBar(
         formatTunerTimeForA11y(durationMs)
     )
 
-    // Visual tick spacing. Seeking itself is continuous and uses the actual dial width as
-    // the travel distance for one full-duration sweep.
-    val tickSpacingPx = 28f
+    // The visual tick spacing and seek sensitivity share the same scale.
+    val tickSpacingPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
 
     Canvas(
         modifier = modifier
@@ -121,56 +125,49 @@ fun WatermelonTunerSeekBar(
                     true
                 }
             }
-            .pointerInput(durationMs) {
+            .pointerInput(durationMs, stepMs, tickSpacingPx) {
                 detectTapGestures { offset ->
-                    val fraction = (offset.x / size.width).coerceIn(0f, 1f)
-                    val target = (fraction * durationMs.coerceAtLeast(0L)).roundToLong()
-                    onSeek(target)
-                    onPreviewPositionChanged(target)
+                    if (durationMs <= 0L) return@detectTapGestures
+                    val target = relativeTunerTarget(latestPosition, offset.x - size.width / 2f, tickSpacingPx, stepMs, durationMs)
+                    latestSeek(target)
+                    latestPreview(target)
                 }
             }
-            .pointerInput(durationMs, stepMs) {
+            .pointerInput(durationMs, stepMs, tickSpacingPx) {
                 detectHorizontalDragGestures(
                     onDragStart = {
                         scrubbing = true
-                        onScrubChange(true)
-                        dragStartPositionMs = livePositionMs
+                        latestScrub(true)
+                        dragStartPositionMs = latestPosition.coerceIn(0L, durationMs.coerceAtLeast(0L))
                         totalDragPx = 0f
-                        scrubPositionMs = livePositionMs
-                        previousDetent = 0L
-                        onPreviewPositionChanged(scrubPositionMs)
+                        scrubPositionMs = dragStartPositionMs
+                        previousDetent = scrubPositionMs / stepMs
+                        latestPreview(scrubPositionMs)
                     },
                     onDragEnd = {
-                        onSeek(scrubPositionMs)
+                        if (durationMs > 0L) latestSeek(scrubPositionMs)
                         scrubbing = false
-                        onScrubChange(false)
+                        latestScrub(false)
                     },
                     onDragCancel = {
                         scrubbing = false
-                        onScrubChange(false)
+                        latestScrub(false)
                     }
                 ) { change, dragAmount ->
                     change.consume()
                     totalDragPx += dragAmount
 
-                    // One full dial-width of horizontal travel represents the full video
-                    // duration. The target is derived from the original playback position,
-                    // never from the previous preview value, so recomposition cannot re-base
-                    // or make the gesture jump.
-                    val travelPx = size.width.coerceAtLeast(1).toFloat()
-                    val deltaMs = (totalDragPx / travelPx * durationMs.coerceAtLeast(0L)).roundToLong()
-                    val next = (dragStartPositionMs + deltaMs)
-                        .coerceIn(0L, durationMs.coerceAtLeast(0L))
+                    val next = relativeTunerTarget(dragStartPositionMs, totalDragPx, tickSpacingPx, stepMs, durationMs)
 
                     if (next != scrubPositionMs) {
                         scrubPositionMs = next
-                        onPreviewPositionChanged(next)
+                        latestPreview(next)
 
                         // Haptics remain detent-based, but they no longer determine the seek
                         // resolution. Every secondsPerTick boundary crossed emits one detent.
                         val detent = if (stepMs > 0L) next / stepMs else 0L
                         if (detent != previousDetent) {
-                            onDetent()
+                            latestDetent()
                             previousDetent = detent
                         }
                     }
@@ -207,15 +204,16 @@ private fun DrawScope.drawTunerDial(
     val startIndex = -(tickCount / 2)
 
     for (i in startIndex..(tickCount / 2)) {
-        val tickTimeMs = positionMs + (i * stepMs)
+        val baseTick = positionMs / stepMs
+        val tickTimeMs = (baseTick + i) * stepMs
         if (tickTimeMs < 0) continue
 
-        val x = cx + i * tickSpacingPx
+        val x = cx + (i - (positionMs % stepMs).toFloat() / stepMs) * tickSpacingPx
         if (x < -4f || x > size.width + 4f) continue
 
         // Every 10th tick is a "major" mark — taller, like the numbered frequency ticks
         // on a radio dial. The rest are short minor ticks.
-        val isMajor = i % 10 == 0
+        val isMajor = (baseTick + i) % 10L == 0L
         val baseTickH = if (isMajor) size.height * 0.7f else size.height * 0.4f
         val tickW = if (isMajor) 2.5f else 1.5f
 

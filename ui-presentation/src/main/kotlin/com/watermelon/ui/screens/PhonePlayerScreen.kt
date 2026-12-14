@@ -291,13 +291,14 @@ fun PhonePlayerScreen(
 
     // Auto-hide timer
     LaunchedEffect(
-        uiState.lastInteraction, ui.controlsVisible, uiState.isPlaying, uiState.isPlayerSheetOpen, ui.isLocked,
-        uiState.isScrubbingSeekBar, uiState.isHolding
+        uiState.lastInteraction, ui.controlsVisible, uiState.isPlaying, uiState.hasModalOpen, ui.isLocked,
+        ui.sheetOpen, uiState.isScrubbingSeekBar, uiState.isHolding
     ) {
-        if (uiState.isScrubbingSeekBar || uiState.isHolding) return@LaunchedEffect
-        if (ui.autoHideEligible(uiState.isPlaying)) {
+        if (uiState.isScrubbingSeekBar || uiState.isHolding || uiState.hasModalOpen) return@LaunchedEffect
+        if (ui.autoHideEligible(uiState.isPlaying, uiState.hasModalOpen)) {
             kotlinx.coroutines.delay(5_000)
-            if (!uiState.isScrubbingSeekBar && !uiState.isHolding) ui.hideControls()
+            if (!uiState.isScrubbingSeekBar && !uiState.isHolding &&
+                ui.autoHideEligible(uiState.isPlaying, uiState.hasModalOpen)) ui.hideControls()
         }
     }
     LaunchedEffect(uiState.showVolumeIndicator) { if (uiState.showVolumeIndicator) { kotlinx.coroutines.delay(1_500); uiState.showVolumeIndicator = false } }

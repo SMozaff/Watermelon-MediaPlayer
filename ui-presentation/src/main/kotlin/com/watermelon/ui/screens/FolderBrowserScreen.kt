@@ -25,6 +25,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import com.watermelon.ui.components.ItemSizeSlider
+import com.watermelon.ui.components.pinchItemSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -127,7 +128,7 @@ fun FolderBrowserScreen(
     // the effect below can restore the saved scroll position instead of forcing it to 0.
     // Only a real browse-option change after the first composition scrolls back to the top.
     var hasAppliedBrowseOptions by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(currentSort, ascending, currentLayout, currentItemSize) {
+    androidx.compose.runtime.LaunchedEffect(currentSort, ascending, currentLayout) {
         if (hasAppliedBrowseOptions) {
             runCatching { listState.scrollToItem(0) }
             runCatching { gridState.scrollToItem(0) }
@@ -287,7 +288,7 @@ fun FolderBrowserScreen(
         when (currentLayout) {
             FolderLayout.LIST -> LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().padding(horizontal = WatermelonSpacing.sm),
+                modifier = Modifier.fillMaxSize().pinchItemSize(currentItemSize.ordinal) { currentItemSize = com.watermelon.ui.components.ItemSize.entries[it] }.padding(horizontal = WatermelonSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs / 2)
             ) {
                 rows.forEach { row ->
@@ -313,7 +314,7 @@ fun FolderBrowserScreen(
             FolderLayout.GRID -> LazyVerticalGrid(
                 state = gridState,
                 columns = gridColumns,
-                modifier = Modifier.fillMaxSize().padding(WatermelonSpacing.sm),
+                modifier = Modifier.fillMaxSize().pinchItemSize(currentItemSize.ordinal) { currentItemSize = com.watermelon.ui.components.ItemSize.entries[it] }.padding(WatermelonSpacing.sm),
                 horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
             ) {

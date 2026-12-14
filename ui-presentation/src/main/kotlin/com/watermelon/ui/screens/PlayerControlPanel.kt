@@ -2,6 +2,10 @@ package com.watermelon.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -100,11 +104,12 @@ fun QuickToolsSheet(
         scrimColor = WatermelonGlass.scrim,
         tonalElevation = 0.dp,
     ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         SheetTitle(stringResource(R.string.player_quick_tools))
 
         SheetSectionLabel(stringResource(R.string.player_section_speed))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = WatermelonSpacing.md),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = WatermelonSpacing.md),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -126,7 +131,7 @@ fun QuickToolsSheet(
         SheetDivider()
         SheetSectionLabel(stringResource(R.string.player_section_aspect))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = WatermelonSpacing.md),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = WatermelonSpacing.md),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             VideoRatio.values().forEach { ratio ->
@@ -147,7 +152,7 @@ fun QuickToolsSheet(
         SheetDivider()
         SheetSectionLabel(stringResource(R.string.player_section_orientation))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = WatermelonSpacing.md),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = WatermelonSpacing.md),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             ScreenOrientation.values().forEach { orientation ->
@@ -206,7 +211,7 @@ fun QuickToolsSheet(
             SheetDivider()
             SheetSectionLabel(stringResource(R.string.player_section_subtitle_timing))
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = WatermelonSpacing.md),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = WatermelonSpacing.md),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 TextButton(onClick = { onSubtitleNudge(-100L) }) {
@@ -280,6 +285,7 @@ fun QuickToolsSheet(
             onClick = onBackground,
         )
         SheetBottomSpace()
+        }
     }
 }
 
