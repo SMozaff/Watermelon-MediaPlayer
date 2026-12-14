@@ -1,5 +1,6 @@
 package com.watermelon.ui
 
+import android.content.Context
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +54,21 @@ class PlayerScreenStatePreservationTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    /**
+     * The player shows a one-time tuner tip as a modal AlertDialog on first launch.
+     * GestureLayer intentionally ignores touches while any modal is open, so tests that
+     * drive the gesture surface must start from the post-onboarding state; otherwise the
+     * tap that reveals the controls (and the held rewind gesture) is swallowed by the tip.
+     */
+    @Before
+    fun markFirstRunTunerTipSeen() {
+        composeRule.activity
+            .getSharedPreferences("player_ui", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("tuner_seek_tip_seen", true)
+            .commit()
+    }
 
     private class FakePlaybackController : PlaybackController {
         val position = MutableStateFlow(0L)
