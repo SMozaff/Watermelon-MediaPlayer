@@ -1,8 +1,10 @@
 package com.watermelon.ui
 
+import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +21,7 @@ import com.watermelon.ui.screens.PhonePlayerScreen
 import com.watermelon.ui.viewmodel.PlayerViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +37,22 @@ import org.junit.runner.RunWith
 class PlayerUiStatePreservationTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    /**
+     * The player shows a one-time tuner tip as a modal AlertDialog on first launch.
+     * GestureLayer intentionally ignores touches while any modal is open, so tests that
+     * drive the gesture surface must start from the post-onboarding state; otherwise the
+     * tap that reveals the controls is swallowed by the tip.
+     */
+    @Before
+    fun markFirstRunTunerTipSeen() {
+        composeRule.activity
+            .getSharedPreferences("player_ui", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("tuner_seek_tip_seen", true)
+            .commit()
+    }
 
     private class FakePlaybackController : PlaybackController {
         val position = MutableStateFlow(0L)
