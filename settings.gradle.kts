@@ -33,5 +33,6 @@ include(
     ":ui-presentation",
     ":app",
     ":benchmarks",
-    ":diagnostics"
+    ":diagnostics",
+    ":diagnostics-companion"
 )

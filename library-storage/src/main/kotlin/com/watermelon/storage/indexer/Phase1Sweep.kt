@@ -55,10 +55,11 @@ class Phase1Sweep(private val contentResolver: ContentResolver) {
         }.toTypedArray()
 
         val out = ArrayList<SweepRow>()
-        contentResolver.query(
+        val result = contentResolver.query(
             collection, projection, null, null,
             "${MediaStore.Video.Media.BUCKET_DISPLAY_NAME} ASC"
-        )?.use { cursor ->
+        ) ?: error("MediaStore returned no cursor")
+        result.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
             val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
             val bucketIdCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_ID)

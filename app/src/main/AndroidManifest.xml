@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <permission android:name="com.watermelon.mediaplayer.permission.READ_DIAGNOSTICS"
+        android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <!-- Android 14+ partial access ("Select photos and videos"). Declared alongside
          READ_MEDIA_VIDEO; PermissionGate treats it as usable access when the user grants
@@ -72,22 +74,14 @@
                  intents that carry the action (see consumeJobsIntent). -->
         </activity>
 
-        <activity
-            android:name=".DiagnosticsActivity"
-            android:exported="false"
+        <activity android:name=".DiagnosticsActivity"
+            android:exported="false" android:process=":diagnostics"
             android:taskAffinity="${applicationId}.diagnostics" />
-        <!-- Recovery launcher bypasses MainActivity, including its permission/player startup.
-             No intent extras are consumed and report export requires an explicit user action. -->
-        <activity-alias
-            android:name=".DiagnosticsLauncher"
-            android:targetActivity=".DiagnosticsActivity"
-            android:label="@string/diagnostics_launcher_title"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
+        <provider android:name=".DiagnosticReportProvider"
+            android:authorities="com.watermelon.mediaplayer.diagnostic-reports"
+            android:exported="true" android:process=":diagnostics"
+            android:permission="com.watermelon.mediaplayer.permission.READ_DIAGNOSTICS"
+            android:grantUriPermissions="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.diagnostics.files"

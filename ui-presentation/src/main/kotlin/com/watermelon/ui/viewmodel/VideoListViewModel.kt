@@ -48,6 +48,7 @@ class VideoListViewModel(
     private val _isShuffled   = MutableStateFlow(false)
     private val _selection    = MutableStateFlow(SelectionState())
     private val _deleteError = MutableStateFlow<DeleteError?>(null)
+    private var pendingDeleteUris: List<String> = emptyList()
 
     val deleteError: StateFlow<DeleteError?> = _deleteError.asStateFlow()
 
@@ -233,13 +234,15 @@ class VideoListViewModel(
         val uris = rawUris.mapNotNull { raw ->
             runCatching { Uri.parse(raw) }
                 .getOrNull()
-                ?.takeIf { it.scheme == "content" }
+                ?.takeIf { it.scheme == "content" && it.authority == android.provider.MediaStore.AUTHORITY && it.lastPathSegment?.toLongOrNull() != null }
         }
         if (uris.size != rawUris.size) {
             _deleteError.value = DeleteError.INVALID_URIS
             return null
         }
 
+        pendingDeleteUris = rawUris.toList()
+        com.watermelon.common.util.FileLogger.diagnostic("Delete", "library_request", uris.size.toLong())
         return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             runCatching {
                 com.watermelon.common.util.FileLogger.i(
@@ -252,35 +255,24 @@ class VideoListViewModel(
                     "Delete",
                     "createDeleteRequest failed: ${error.message ?: error::class.java.simpleName}"
                 )
+                pendingDeleteUris = emptyList()
                 _deleteError.value = DeleteError.PREPARE_FAILED
             }.getOrNull()
         } else {
             viewModelScope.launch(Dispatchers.IO) {
-                var failed = 0
+                val deleted = mutableListOf<String>()
                 uris.forEach { uri ->
                     runCatching { contentResolver.delete(uri, null, null) }
-                        .onSuccess { deletedRows -> if (deletedRows <= 0) failed++ }
-                        .onFailure { failed++ }
+                        .onSuccess { if (it > 0) deleted += uri.toString() }
                 }
+                pendingDeleteUris = emptyList()
+                if (deleted.isNotEmpty()) {
+                    runCatching { mediaRepository.removeDeletedMedia(deleted) }
+                        .onFailure { com.watermelon.common.util.FileLogger.diagnostic("Delete", "index_reconcile_failed") }
+                }
+                if (deleted.size == uris.size) clearSelection()
+                else _deleteError.value = if (deleted.isEmpty()) DeleteError.DELETE_FAILED else DeleteError.PARTIAL
 
-                if (failed == 0) {
-                    clearSelection()
-                    runCatching { mediaRepository.refreshIndex() }
-                        .onFailure { error ->
-                            com.watermelon.common.util.FileLogger.e(
-                                "Delete",
-                                "index refresh after delete failed: ${error.message ?: error::class.java.simpleName}"
-                            )
-                        }
-                } else {
-                    _deleteError.value =
-                        if (failed == uris.size) {
-                            DeleteError.DELETE_FAILED
-                        } else {
-                            DeleteError.PARTIAL
-                        }
-                    runCatching { mediaRepository.refreshIndex() }
-                }
             }
             null
         }
@@ -288,25 +280,30 @@ class VideoListViewModel(
 
     /** Called by the Activity after the system delete-consent request succeeds. */
     fun onDeleteConfirmed() {
-        com.watermelon.common.util.FileLogger.i(
-            "Delete",
-            "delete confirmed — clearing selection + refreshing"
-        )
+        val deleted = pendingDeleteUris
+        pendingDeleteUris = emptyList()
+        if (deleted.isEmpty()) {
+            _deleteError.value = DeleteError.DELETE_FAILED
+            return
+        }
+        com.watermelon.common.util.FileLogger.diagnostic("Delete", "library_consent_ok", deleted.size.toLong())
         _deleteError.value = null
         clearSelection()
         viewModelScope.launch {
-            runCatching { mediaRepository.refreshIndex() }
-                .onFailure { error ->
-                    com.watermelon.common.util.FileLogger.e(
-                        "Delete",
-                        "index refresh after confirmed delete failed: ${error.message ?: error::class.java.simpleName}"
-                    )
-                }
+            runCatching { mediaRepository.removeDeletedMedia(deleted) }
+                .onFailure { com.watermelon.common.util.FileLogger.diagnostic("Delete", "index_reconcile_failed") }
         }
+    }
+
+    fun onDeleteLaunchFailed() {
+        pendingDeleteUris = emptyList()
+        _deleteError.value = DeleteError.PREPARE_FAILED
     }
 
     /** Called when the user cancels the system delete-consent dialog. */
     fun onDeleteCancelled() {
+        pendingDeleteUris = emptyList()
+        com.watermelon.common.util.FileLogger.diagnostic("Delete", "library_consent_cancelled")
         _deleteError.value = null
     }
 

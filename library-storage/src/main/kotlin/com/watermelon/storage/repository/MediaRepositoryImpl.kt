@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 
 /**
  * [MediaRepository] backed by the SQLite MediaItems table (Phase-2 cache).
@@ -22,6 +23,7 @@ class MediaRepositoryImpl(
 ) : MediaRepository {
 
     private val mediaFlow = MutableStateFlow<List<MediaItem>>(emptyList())
+    private val mutationMutex = kotlinx.coroutines.sync.Mutex()
 
     override fun observeAllMedia(): Flow<List<MediaItem>> = mediaFlow.asStateFlow()
 
@@ -34,11 +36,32 @@ class MediaRepositoryImpl(
         ).use { c -> if (c.moveToFirst()) c.toMediaItem() else null }
     }
 
-    override suspend fun refreshIndex() {
+    override suspend fun refreshIndex() = mutationMutex.withLock {
+        refreshLocked()
+    }
+
+    private suspend fun refreshLocked() {
         com.watermelon.common.util.FileLogger.i("Media", "refreshIndex — starting indexer")
         indexer.refresh(force = true)
         com.watermelon.common.util.FileLogger.i("Media", "refreshIndex — indexer done, reloading cache")
         reloadCache()
+    }
+
+    override suspend fun removeDeletedMedia(uris: Collection<String>) = mutationMutex.withLock {
+        val deleted = uris.toSet()
+        if (deleted.isEmpty()) return@withLock
+        // Explicit successful deletion, not a missing permission or an unmounted volume.
+        withContext(Dispatchers.IO) {
+            val db = database.writableDatabase
+            db.beginTransaction()
+            try {
+                deleted.forEach { db.delete("MediaItems", "mediaId = ?", arrayOf(it)) }
+                db.setTransactionSuccessful()
+            } finally { db.endTransaction() }
+        }
+        mediaFlow.value = mediaFlow.value.filterNot { it.uri in deleted }
+        com.watermelon.common.util.FileLogger.diagnostic("Delete", "index_removed", deleted.size.toLong())
+        refreshLocked()
     }
 
     override suspend fun markAsPlayed(uri: String) = withContext(Dispatchers.IO) {
@@ -57,7 +80,8 @@ class MediaRepositoryImpl(
             "MediaItems", null, null, null, null, null, "displayName ASC"
         ).use { c -> while (c.moveToNext()) items += c.toMediaItem() }
         com.watermelon.common.util.FileLogger.i("Media", "reloadCache — loaded ${items.size} items from DB")
-        mediaFlow.value = items
+        val visible = indexer.visibleMediaUris()
+        mediaFlow.value = if (visible == null) items else items.filter { it.uri in visible }
     }
 
     private fun android.database.Cursor.toMediaItem(): MediaItem {

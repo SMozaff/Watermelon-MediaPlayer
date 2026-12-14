@@ -154,22 +154,6 @@ class DiagnosticsActivity : ComponentActivity() {
                     if (result != 0) Text(stringResource(result))
                 }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = data.enabled, onCheckedChange = {
-                            monitor.setEnabled(it)
-                            dashboard = data.copy(enabled = it)
-                        })
-                        Text(stringResource(R.string.diagnostics_enabled))
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = data.detailedCrashes, onCheckedChange = {
-                            monitor.setDetailedCrashes(it)
-                            dashboard = data.copy(detailedCrashes = it)
-                        })
-                        Text(stringResource(R.string.diagnostics_detailed))
-                    }
-                }
-                item {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(stringResource(R.string.diagnostics_health), style = MaterialTheme.typography.titleLarge)

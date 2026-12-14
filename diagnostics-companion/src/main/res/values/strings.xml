@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Watermelon Diagnostics</string>
+    <string name="intro">Independent recovery companion. The player does not need to be open. Install the matching MediaPlayer build first.</string>
+    <string name="refresh">Refresh report</string>
+    <string name="export">Export ZIP to Downloads</string>
+    <string name="sensitive">Include sensitive crash messages and OS traces (review before sharing)</string>
+    <string name="loading">Reading player reports…</string>
+    <string name="ready">Report loaded.</string>
+    <string name="missing">The player does not expose a compatible diagnostic bridge. Update MediaPlayer using the matching APK.</string>
+    <string name="denied">Access denied. Both apps must be signed with the same certificate. Install the matching pair without deleting existing data.</string>
+    <string name="failed">Could not read the report. Try Refresh. If the problem persists, send an Android system bug report.</string>
+    <string name="saved">Diagnostic ZIP saved.</string>
+    <string name="save_failed">Could not save the ZIP.</string>
+    <string name="no_crash">No managed crash report was found. Review the OS exit history in the summary.</string>
+    <string name="share">Share saved ZIP</string>
+</resources>
