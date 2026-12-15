@@ -490,4 +490,10 @@
     <string name="tv_settings_tuner_note">برای پخش‌کنندهٔ لمسی است؛ تلویزیون کنترل‌های پیمایش اختصاصی دارد.</string>
     <string name="tv_settings_select_to_change">برای تغییر، SELECT را فشار دهید.</string>
     <string name="tv_settings_folder_input_hint">پوشه‌ای نسبت به MediaStore وارد کنید. با انتخاب شدن فیلد، صفحه‌کلید تلویزیون باز می‌شود.</string>
+    <string name="design_system_v2_title">سیستم طراحی واترملون نسخه ۲</string>
+    <string name="design_system_v2_glass">شیشه واترملون</string>
+    <string name="design_system_v2_roles">نقش‌های معنایی رنگ و سطح</string>
+    <string name="design_system_v2_default">حالت پیش‌فرض</string>
+    <string name="design_system_v2_selected">حالت انتخاب‌شده</string>
+    <string name="design_system_v2_disabled">حالت غیرفعال</string>
 </resources>

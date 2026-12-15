@@ -495,4 +495,10 @@
     <string name="tv_settings_tuner_note">Applies to the touch player; TV uses dedicated seek controls.</string>
     <string name="tv_settings_select_to_change">Press SELECT to change.</string>
     <string name="tv_settings_folder_input_hint">Enter a MediaStore-relative folder. The TV keyboard opens when the field is selected.</string>
+    <string name="design_system_v2_title">Watermelon Design System V2</string>
+    <string name="design_system_v2_glass">Watermelon Glass</string>
+    <string name="design_system_v2_roles">Semantic color and surface roles</string>
+    <string name="design_system_v2_default">Default state</string>
+    <string name="design_system_v2_selected">Selected state</string>
+    <string name="design_system_v2_disabled">Disabled state</string>
 </resources>

@@ -29,6 +29,12 @@ object WatermelonSpacing {
     /** 32dp — major layout divisions, top-level screen margins on larger surfaces. */
     val xl: Dp = 32.dp
 
+    /** 48dp — minimum interactive target for new phone controls; not the visual glyph size. */
+    val minTouchTarget: Dp = 48.dp
+
+    /** 64dp — starting minimum for new TV focusable rows; validate on hardware. */
+    val minTvTarget: Dp = 64.dp
+
     /** Standard hairline separator thickness (spec: "thin separators"). */
     val hairline: Dp = 1.dp
 }

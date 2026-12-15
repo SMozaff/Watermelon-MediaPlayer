@@ -33,7 +33,7 @@ object WatermelonGlass {
 
     @Composable
     private fun isDarkTheme(): Boolean =
-        MaterialTheme.colorScheme.background == WatermelonColors.DarkBackground
+        LocalWatermelonDarkTheme.current
 
     @Composable
     fun cardSurface(): Color =
@@ -87,7 +87,7 @@ object WatermelonGlass {
 
     @Composable
     fun surfaceFor(role: Role): Color = when (role) {
-        Role.Background -> background
+        Role.Background -> MaterialTheme.colorScheme.background
         Role.Card -> cardSurface()
         Role.Control -> controlSurface()
         Role.Popup -> popupSurface()

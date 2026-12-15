@@ -490,4 +490,10 @@
     <string name="tv_settings_tuner_note">للمشغّل الذي يعمل باللمس؛ للتلفاز عناصر تحكم تمرير خاصة.</string>
     <string name="tv_settings_select_to_change">اضغط SELECT للتغيير.</string>
     <string name="tv_settings_folder_input_hint">أدخل مجلدًا نسبيًا إلى MediaStore. تُفتح لوحة مفاتيح التلفاز عند تحديد الحقل.</string>
+    <string name="design_system_v2_title">نظام تصميم واترملون الإصدار ٢</string>
+    <string name="design_system_v2_glass">زجاج واترملون</string>
+    <string name="design_system_v2_roles">الأدوار الدلالية للألوان والأسطح</string>
+    <string name="design_system_v2_default">الحالة الافتراضية</string>
+    <string name="design_system_v2_selected">الحالة المحددة</string>
+    <string name="design_system_v2_disabled">الحالة المعطلة</string>
 </resources>

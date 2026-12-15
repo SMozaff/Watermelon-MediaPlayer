@@ -42,6 +42,10 @@ object WatermelonTypography {
 
     val typography = Typography(
         displayLarge = TextStyle(fontFamily = farsiFriendly, fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
+        displayMedium = TextStyle(fontFamily = farsiFriendly, fontSize = 32.sp, fontWeight = FontWeight.SemiBold),
+        displaySmall = TextStyle(fontFamily = farsiFriendly, fontSize = 30.sp, fontWeight = FontWeight.SemiBold),
+        headlineLarge = TextStyle(fontFamily = farsiFriendly, fontSize = 28.sp, fontWeight = FontWeight.SemiBold),
+        headlineMedium = TextStyle(fontFamily = farsiFriendly, fontSize = 27.sp, fontWeight = FontWeight.SemiBold),
 
         // Genuine screen-level headings only (TV screen headers, the Compress screen title).
         // Note that dialog and sheet titles deliberately do NOT use this slot — a dialog's title
