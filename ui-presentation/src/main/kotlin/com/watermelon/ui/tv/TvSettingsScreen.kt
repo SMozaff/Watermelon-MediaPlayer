@@ -350,8 +350,8 @@ private fun TvSettingsSection(title: String) {
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.secondary,
         modifier = Modifier.padding(
-            start = WatermelonSpacing.xl + WatermelonSpacing.md,
-            end = WatermelonSpacing.xl + WatermelonSpacing.md,
+            start = TvLayout.horizontal,
+            end = TvLayout.horizontal,
             top = WatermelonSpacing.lg,
             bottom = WatermelonSpacing.xs
         )
@@ -383,7 +383,7 @@ private fun TvActionSetting(
 ) {
     TvFocusableSurface(
         onClick = onClick,
-        modifier = modifier.padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md)
+        modifier = modifier.padding(horizontal = TvLayout.horizontal)
     ) {
         Row(
             modifier = Modifier
@@ -402,7 +402,7 @@ private fun TvActionSetting(
                 if (supportingText != null) {
                     Text(
                         text = supportingText,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = WatermelonSpacing.xs)
                     )
@@ -442,7 +442,7 @@ private fun TvStaticNote(message: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(
-            horizontal = WatermelonSpacing.xl + WatermelonSpacing.md,
+            horizontal = TvLayout.horizontal,
             vertical = WatermelonSpacing.xs
         )
     )

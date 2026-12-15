@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +42,11 @@ fun TvFolderBrowserScreen(
 ) {
     val folders by viewModel.folderTree.collectAsStateWithLifecycle()
 
+    val listState = rememberLazyListState()
+    val focus = rememberTvListFocus(listOf("all", "playlists", "jobs", "settings", "section") + folders.map { it.path }, listState, headerItems = 1)
     LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(bottom = TvLayout.vertical),
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
     ) {
@@ -54,39 +60,43 @@ fun TvFolderBrowserScreen(
             TvHomeDestination(
                 label = stringResource(R.string.tv_nav_all_videos),
                 detail = stringResource(R.string.tv_nav_all_videos_detail),
-                onClick = onAllVideosClick
+                onClick = onAllVideosClick,
+                modifier = focus.modifier("all")
             )
         }
         item {
             TvHomeDestination(
                 label = stringResource(R.string.nav_playlists),
                 detail = stringResource(R.string.tv_nav_playlists_detail),
-                onClick = onPlaylistsClick
+                onClick = onPlaylistsClick,
+                modifier = focus.modifier("playlists")
             )
         }
         item {
             TvHomeDestination(
                 label = stringResource(R.string.jobs_title),
                 detail = stringResource(R.string.tv_nav_jobs_detail),
-                onClick = onJobsClick
+                onClick = onJobsClick,
+                modifier = focus.modifier("jobs")
             )
         }
         item {
             TvHomeDestination(
                 label = stringResource(R.string.settings_title),
                 detail = stringResource(R.string.tv_nav_settings_detail),
-                onClick = onSettingsClick
+                onClick = onSettingsClick,
+                modifier = focus.modifier("settings")
             )
         }
         item {
             Text(
                 text = stringResource(R.string.tv_folders),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(
-                    start = WatermelonSpacing.xl + WatermelonSpacing.md,
-                    end = WatermelonSpacing.xl + WatermelonSpacing.md,
+                    start = TvLayout.horizontal,
+                    end = TvLayout.horizontal,
                     top = WatermelonSpacing.lg,
                     bottom = WatermelonSpacing.xs
                 )
@@ -99,12 +109,12 @@ fun TvFolderBrowserScreen(
                     text = stringResource(R.string.tv_folders_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md)
+                    modifier = Modifier.padding(horizontal = TvLayout.horizontal)
                 )
             }
         } else {
             items(folders, key = { it.path }) { folder ->
-                TvFolderRow(folder = folder, onClick = { onFolderClick(folder) })
+                TvFolderRow(folder = folder, onClick = { onFolderClick(folder) }, modifier = focus.modifier(folder.path))
             }
         }
     }
@@ -114,11 +124,12 @@ fun TvFolderBrowserScreen(
 private fun TvHomeDestination(
     label: String,
     detail: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     TvFocusableSurface(
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md)
+        modifier = modifier.padding(horizontal = TvLayout.horizontal)
     ) {
         Column(
             modifier = Modifier
@@ -127,13 +138,13 @@ private fun TvHomeDestination(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = detail,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = WatermelonSpacing.xs)
             )
@@ -144,11 +155,12 @@ private fun TvHomeDestination(
 @Composable
 private fun TvFolderRow(
     folder: FolderNode,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     TvFocusableSurface(
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md)
+        modifier = modifier.padding(horizontal = TvLayout.horizontal)
     ) {
         Row(
             modifier = Modifier
@@ -168,7 +180,7 @@ private fun TvFolderRow(
                 )
                 Text(
                     text = if (folder.itemCount == 1) stringResource(R.string.tv_video_count_one, folder.itemCount) else stringResource(R.string.tv_video_count_many, folder.itemCount),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = WatermelonSpacing.xs)
                 )

@@ -14,6 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.watermelon.ui.R
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,40 +58,41 @@ fun TvPlaylistsScreen(
     var deleteTarget by remember { mutableStateOf<Playlist?>(null) }
 
     LazyColumn(
+        contentPadding = PaddingValues(bottom = TvLayout.vertical),
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
     ) {
         item {
             TvScreenHeader(
-                title = "Playlists",
-                supportingText = "Press SELECT to open a playlist or choose a visible action."
+                title = stringResource(R.string.nav_playlists),
+                supportingText = stringResource(R.string.tv_playlist_hint)
             )
         }
         item {
             TvPlaylistAction(
-                label = "New playlist",
-                detail = "Create a playlist with the TV keyboard",
-                actionLabel = "Create",
+                label = stringResource(R.string.playlists_new_playlist_title),
+                detail = stringResource(R.string.tv_playlist_create_hint),
+                actionLabel = stringResource(R.string.playlists_create_playlist),
                 onClick = { createName = "" }
             )
         }
         item {
             TvPlaylistAction(
-                label = "Settings",
-                detail = "Library, playback, subtitles, and exports",
-                actionLabel = "Open",
+                label = stringResource(R.string.settings_title),
+                detail = stringResource(R.string.tv_nav_settings_detail),
+                actionLabel = stringResource(R.string.action_open),
                 onClick = onSettingsClick
             )
         }
         item {
             Text(
-                text = "Your playlists",
+                text = stringResource(R.string.tv_playlist_yours),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(
-                    start = WatermelonSpacing.xl + WatermelonSpacing.md,
-                    end = WatermelonSpacing.xl + WatermelonSpacing.md,
+                    start = TvLayout.horizontal,
+                    end = TvLayout.horizontal,
                     top = WatermelonSpacing.lg,
                     bottom = WatermelonSpacing.xs
                 )
@@ -97,10 +101,10 @@ fun TvPlaylistsScreen(
         if (playlists.isEmpty()) {
             item {
                 Text(
-                    text = "No playlists yet. Select New playlist to create one.",
+                    text = stringResource(R.string.playlists_empty_title),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md)
+                    modifier = Modifier.padding(horizontal = TvLayout.horizontal)
                 )
             }
         } else {
@@ -125,9 +129,9 @@ fun TvPlaylistsScreen(
 
     createName?.let {
         TvPlaylistNameDialog(
-            title = "New playlist",
+            title = stringResource(R.string.playlists_new_playlist_title),
             initialName = it,
-            confirmLabel = "Create",
+            confirmLabel = stringResource(R.string.playlists_create_playlist),
             onConfirm = { name ->
                 viewModel.createPlaylist(name)
                 createName = null
@@ -137,9 +141,9 @@ fun TvPlaylistsScreen(
     }
     renameTarget?.let { target ->
         TvPlaylistNameDialog(
-            title = "Rename playlist",
+            title = stringResource(R.string.playlists_rename_playlist_title),
             initialName = target.name,
-            confirmLabel = "Save",
+            confirmLabel = stringResource(R.string.action_save),
             onConfirm = { name ->
                 viewModel.renamePlaylist(target.id, name)
                 renameTarget = null
@@ -150,15 +154,15 @@ fun TvPlaylistsScreen(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete \"${target.name}\"?") },
-            text = { Text("This removes the playlist. The video files themselves are not deleted.") },
+            title = { Text(stringResource(R.string.playlists_delete_title, target.name)) },
+            text = { Text(stringResource(R.string.playlists_delete_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deletePlaylist(target.id)
                     deleteTarget = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 }
@@ -172,7 +176,7 @@ private fun TvPlaylistAction(
 ) {
     TvFocusableSurface(
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md)
+        modifier = Modifier.padding(horizontal = TvLayout.horizontal)
     ) {
         Row(
             modifier = Modifier
@@ -192,7 +196,7 @@ private fun TvPlaylistAction(
                 )
                 Text(
                     text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = WatermelonSpacing.xs)
                 )
@@ -215,7 +219,7 @@ private fun TvPlaylistRow(
     onDelete: (() -> Unit)?
 ) {
     Column(
-        modifier = Modifier.padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md),
+        modifier = Modifier.padding(horizontal = TvLayout.horizontal),
         verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs)
     ) {
         TvFocusableSurface(onClick = onOpen) {
@@ -236,14 +240,14 @@ private fun TvPlaylistRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${playlist.itemCount} video${if (playlist.itemCount == 1) "" else "s"}",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = stringResource(if (playlist.itemCount == 1) R.string.tv_video_count_one else R.string.tv_video_count_many, playlist.itemCount),
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = WatermelonSpacing.xs)
                     )
                 }
                 Text(
-                    text = "Open",
+                    text = stringResource(R.string.action_open),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.secondary
@@ -256,12 +260,12 @@ private fun TvPlaylistRow(
                 horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
             ) {
                 TvPlaylistSecondaryAction(
-                    label = "Rename",
+                    label = stringResource(R.string.action_rename),
                     onClick = onRename,
                     modifier = Modifier.weight(1f)
                 )
                 TvPlaylistSecondaryAction(
-                    label = "Delete",
+                    label = stringResource(R.string.action_delete),
                     onClick = onDelete,
                     isDestructive = true,
                     modifier = Modifier.weight(1f)
@@ -281,7 +285,7 @@ private fun TvPlaylistSecondaryAction(
     TvFocusableSurface(onClick = onClick, modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             color = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
             modifier = Modifier.padding(WatermelonSpacing.sm)
@@ -307,8 +311,8 @@ private fun TvPlaylistNameDialog(
         text = {
             Column {
                 Text(
-                    text = "Use the TV keyboard to enter a name, then select $confirmLabel.",
-                    style = MaterialTheme.typography.bodyMedium
+                    text = stringResource(R.string.tv_playlist_keyboard_hint, confirmLabel),
+                    style = MaterialTheme.typography.bodyLarge
                 )
                 TextField(
                     value = name,
@@ -327,6 +331,6 @@ private fun TvPlaylistNameDialog(
                 enabled = name.trim().isNotEmpty()
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }

@@ -18,6 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.MaterialTheme
+import com.watermelon.ui.theme.WatermelonShapes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.watermelon.common.model.ParsedSubtitle
 import com.watermelon.common.model.PlaybackState
@@ -120,9 +123,9 @@ fun TvPlayerScreen(
             // Status text at top — visible confirmation of playback/buffering/error state,
             // since a TV viewer sitting across the room can't rely on subtle chrome cues.
             when (playbackState) {
-                PlaybackState.BUFFERING -> Text("Buffering…", color = PlayerColors.current.textPrimary)
-                PlaybackState.LOADING -> Text("Loading…", color = PlayerColors.current.textPrimary)
-                PlaybackState.ERROR -> Text("Playback error", color = PlayerColors.current.textPrimary)
+                PlaybackState.BUFFERING -> TvStatusText(stringResource(R.string.tv_player_buffering))
+                PlaybackState.LOADING -> TvStatusText(stringResource(R.string.tv_player_loading))
+                PlaybackState.ERROR -> TvStatusText(stringResource(R.string.tv_player_error))
                 else -> {}
             }
 
@@ -145,22 +148,24 @@ fun TvPlayerScreen(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth(),
                 color = PlayerColors.current.accent,
-                trackColor = PlayerColors.current.sheetBackground
+                trackColor = PlayerColors.Overlay.track
             )
 
             Text(
                 text = "${formatTvTime(positionMs)} / ${formatTvTime(durationMs)}",
-                color = PlayerColors.current.textPrimary,
+                color = PlayerColors.Overlay.foreground,
                 modifier = Modifier
                     .align(Alignment.End)
                     .padding(top = WatermelonSpacing.xs)
+                    .background(PlayerColors.Overlay.surface, WatermelonShapes.small).padding(WatermelonSpacing.xs)
             )
             Text(
                 text = buildTvRemoteHint(subtitleTrack != null),
-                color = PlayerColors.current.textPrimary.copy(alpha = 0.78f),
+                color = PlayerColors.Overlay.foreground,
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(top = WatermelonSpacing.xs, bottom = WatermelonSpacing.sm)
+                    .background(PlayerColors.Overlay.surface, WatermelonShapes.small).padding(WatermelonSpacing.xs)
             )
 
             TvPlayerControls(
@@ -173,8 +178,10 @@ fun TvPlayerScreen(
                 onSkipNext = onSkipNext,
                 onSubtitleNudge = onSubtitleNudge,
                 onSeek = { direction ->
-                    val target = (positionMs + direction * SEEK_STEP_MS).coerceIn(0L, durationMs)
-                    viewModel.onIntent(UserIntent.Seek(target))
+                    if (durationMs > 0L) {
+                        val target = (positionMs + direction * SEEK_STEP_MS).coerceIn(0L, durationMs)
+                        viewModel.onIntent(UserIntent.Seek(target))
+                    }
                 },
                 showAutoSync = autoSyncEnabled && subtitleTrack != null,
                 autoSyncStatusLabel = autoSyncStatusLabel(autoSyncStatus),
@@ -188,16 +195,19 @@ fun TvPlayerScreen(
  * swipe-to-seek granularity so the two platforms feel consistent. */
 private const val SEEK_STEP_MS = 10_000L
 
+@Composable
 private fun buildTvRemoteHint(hasSubtitles: Boolean): String =
-    if (hasSubtitles) {
-        "SELECT a control  ·  Subtitle timing controls are below  ·  BACK library"
-    } else {
-        "SELECT a control  ·  BACK library"
-    }
+    stringResource(if (hasSubtitles) R.string.tv_player_hint_subtitles else R.string.tv_player_hint)
+
+@Composable
+private fun TvStatusText(text: String) {
+    Text(text, color = PlayerColors.Overlay.foreground, style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.background(PlayerColors.Overlay.surface, WatermelonShapes.control).padding(WatermelonSpacing.sm))
+}
 
 private fun formatTvTime(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
-    return "%d:%02d".format(s / 60, s % 60)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
 /** Human-readable label for the current Auto Sync attempt, or null when there's nothing to show. */

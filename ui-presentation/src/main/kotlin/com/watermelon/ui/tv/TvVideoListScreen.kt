@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.PaddingValues
+import com.watermelon.ui.viewmodel.LibraryUiState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +57,10 @@ fun TvVideoListScreen(
         if (viewModel.isAllVideos) rawVideos.sortedByDescending { if (it.dateAdded > 0) it.dateAdded else it.firstSeenAt } else rawVideos
     }
 
+    val libraryState by viewModel.libraryState.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val focus = rememberTvListFocus(videos.map { it.uri }, listState)
+
     Column(modifier = modifier.fillMaxSize()) {
         TvScreenHeader(
             title = title,
@@ -64,17 +71,21 @@ fun TvVideoListScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md),
+                    .padding(horizontal = TvLayout.horizontal),
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = stringResource(R.string.tv_no_videos),
+                    text = stringResource(when (libraryState) {
+                        LibraryUiState.Loading -> R.string.library_scanning_videos
+                        LibraryUiState.Error -> R.string.library_error_title
+                        else -> R.string.tv_no_videos
+                    }),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = stringResource(R.string.tv_press_back),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = WatermelonSpacing.xs)
                 )
@@ -83,10 +94,12 @@ fun TvVideoListScreen(
         }
 
         LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(bottom = TvLayout.vertical, top = WatermelonSpacing.sm),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    horizontal = WatermelonSpacing.xl + WatermelonSpacing.md,
+                    horizontal = TvLayout.horizontal,
                     vertical = WatermelonSpacing.xs
                 ),
             verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
@@ -97,7 +110,8 @@ fun TvVideoListScreen(
                     showThumbnails = showThumbnails,
                     showDurations = showDurations,
                     showFileSize = showFileSize,
-                    onClick = { onVideoClick(item) }
+                    onClick = { onVideoClick(item) },
+                    modifier = focus.modifier(item.uri)
                 )
             }
         }
@@ -110,9 +124,10 @@ private fun TvVideoRow(
     showThumbnails: Boolean,
     showDurations: Boolean,
     showFileSize: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    TvFocusableSurface(onClick = onClick) {
+    TvFocusableSurface(onClick = onClick, modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -152,7 +167,7 @@ private fun TvVideoRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.displayName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
@@ -160,7 +175,7 @@ private fun TvVideoRow(
                 )
                 Text(
                     text = buildTvVideoDetail(item, showThumbnails, showDurations, showFileSize),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = WatermelonSpacing.xs)
                 )

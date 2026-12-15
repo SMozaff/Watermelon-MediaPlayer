@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -101,46 +105,46 @@ fun TvPlayerControls(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
         ) {
             if (hasPreviousTrack) {
-                TvFocusableButton(label = stringResource(R.string.cd_previous), onClick = onSkipPrevious)
+                TvFocusableButton(label = stringResource(R.string.cd_previous), onClick = onSkipPrevious, modifier = Modifier.weight(1f))
             }
-            TvFocusableButton(label = stringResource(R.string.tv_rewind_10), onClick = { onSeek(-1) })
+            TvFocusableButton(label = stringResource(R.string.tv_rewind_10), onClick = { onSeek(-1) }, modifier = Modifier.weight(1f))
             TvFocusableButton(
                 label = if (isPlaying) stringResource(R.string.cd_pause) else stringResource(R.string.cd_play),
                 onClick = { onIntent(if (isPlaying) UserIntent.Pause else UserIntent.Resume) },
-                modifier = Modifier.focusRequester(playPauseFocus)
+                modifier = Modifier.weight(1f).focusRequester(playPauseFocus)
             )
-            TvFocusableButton(label = stringResource(R.string.tv_forward_10), onClick = { onSeek(+1) })
+            TvFocusableButton(label = stringResource(R.string.tv_forward_10), onClick = { onSeek(+1) }, modifier = Modifier.weight(1f))
             if (hasNextTrack) {
-                TvFocusableButton(label = stringResource(R.string.cd_next), onClick = onSkipNext)
+                TvFocusableButton(label = stringResource(R.string.cd_next), onClick = onSkipNext, modifier = Modifier.weight(1f))
             }
         }
         if (hasSubtitles) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.md)
+                horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
             ) {
                 TvFocusableButton(
                     label = stringResource(R.string.tv_subtitles_minus_100ms),
-                    onClick = { onSubtitleNudge(-100L) }
+                    onClick = { onSubtitleNudge(-100L) }, modifier = Modifier.weight(1f)
                 )
                 TvFocusableButton(
                     label = stringResource(R.string.tv_subtitles_plus_100ms),
-                    onClick = { onSubtitleNudge(+100L) }
+                    onClick = { onSubtitleNudge(+100L) }, modifier = Modifier.weight(1f)
                 )
                 if (showAutoSync) {
                     TvFocusableButton(
                         label = stringResource(R.string.subtitles_auto_sync),
-                        onClick = onAutoSync
+                        onClick = onAutoSync, modifier = Modifier.weight(1f)
                     )
                 }
             }
             if (showAutoSync && autoSyncStatusLabel != null) {
                 Text(
                     text = autoSyncStatusLabel,
-                    color = PlayerColors.current.textPrimary.copy(alpha = 0.78f)
+                    color = PlayerColors.Overlay.foreground
                 )
             }
         }
@@ -159,23 +163,26 @@ private fun TvFocusableButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val scale by animateFloatAsState(if (focused) 1.08f else 1f, label = "tvButtonFocusScale")
+    val scale by animateFloatAsState(if (focused) 1.025f else 1f, label = "tvButtonFocusScale")
 
     Button(
         onClick = onClick,
         interactionSource = interaction,
+        shape = WatermelonShapes.control,
+        contentPadding = PaddingValues(WatermelonSpacing.sm),
         colors = ButtonDefaults.buttonColors(
-            containerColor = PlayerColors.current.sheetBackground,
-            contentColor = PlayerColors.current.textPrimary
+            containerColor = PlayerColors.Overlay.surface,
+            contentColor = PlayerColors.Overlay.foreground
         ),
         modifier = modifier
+            .heightIn(min = WatermelonSpacing.minTvTarget)
             .scale(scale)
             .border(
                 width = if (focused) 3.dp else 0.dp,
-                color = if (focused) PlayerColors.current.iconFocus else Color.Transparent,
+                color = if (focused) PlayerColors.Overlay.foreground else Color.Transparent,
                 shape = RoundedCornerShape(WatermelonShapes.Radius.control)
             )
     ) {
-        Text(label)
+        Text(label, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     }
 }
