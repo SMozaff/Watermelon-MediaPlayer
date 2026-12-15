@@ -497,4 +497,11 @@
     <string name="design_system_v2_selected">حالت انتخاب‌شده</string>
     <string name="design_system_v2_disabled">حالت غیرفعال</string>
     <string name="component_file_count">%1$d فایل</string>
+    <string name="library_search_videos">جستجوی ویدیوها</string>
+    <string name="library_search_folders">جستجوی پوشه‌ها و فهرست‌های پخش</string>
+    <string name="library_search_playlists">جستجوی فهرست‌های پخش</string>
+    <string name="library_clear_search">پاک کردن جستجو</string>
+    <string name="library_result_count">نتایج: %1$d</string>
+    <string name="library_no_matches">مورد مطابق یافت نشد</string>
+    <string name="library_no_matches_hint">عبارت دیگری را جستجو کنید یا جستجو را پاک کنید.</string>
 </resources>

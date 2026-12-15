@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
@@ -84,6 +85,13 @@ fun PlaylistsScreen(
         }
     }
 
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val visiblePlaylists = remember(playlists, searchQuery) {
+        if (searchQuery.isBlank()) playlists else playlists.filter {
+            matchesLibraryQuery(searchQuery, it.name)
+        }
+    }
+
     var showCreateDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
     var deleteTarget by remember { mutableStateOf<Playlist?>(null) }
@@ -91,6 +99,8 @@ fun PlaylistsScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         WatermelonHeader(title = stringResource(R.string.nav_playlists))
+        LibrarySearchField(searchQuery, { searchQuery = it }, stringResource(R.string.library_search_playlists))
+        if (playlists.isNotEmpty()) LibraryResultCount(visiblePlaylists.size)
 
         WatermelonGlassButton(
             onClick = { showCreateDialog = true },
@@ -145,9 +155,11 @@ fun PlaylistsScreen(
                     }
                 }
             }
+        } else if (visiblePlaylists.isEmpty()) {
+            LibraryNoMatches(onClear = { searchQuery = "" })
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(playlists, key = { it.id }) { playlist ->
+                items(visiblePlaylists, key = { it.id }) { playlist ->
                     val isUserPlaylist = playlist.type == PlaylistType.USER
 
                     WatermelonGlassCard(
@@ -185,7 +197,7 @@ fun PlaylistsScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "${playlist.itemCount} video${if (playlist.itemCount == 1) "" else "s"}",
+                                        text = stringResource(if (playlist.itemCount == 1) R.string.tv_video_count_one else R.string.tv_video_count_many, playlist.itemCount),
                                         style = WatermelonTypography.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

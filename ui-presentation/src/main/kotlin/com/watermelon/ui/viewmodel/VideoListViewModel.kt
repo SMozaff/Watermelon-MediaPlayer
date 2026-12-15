@@ -196,6 +196,12 @@ class VideoListViewModel(
         _selection.value = _selection.value.selectAll(videos.value.map { it.uri })
     }
 
+    /** Select exactly the visible search results, never hidden matches from the full library. */
+    fun selectVisible(visibleUris: List<String>) {
+        val available = videos.value.map { it.uri }.toHashSet()
+        _selection.value = _selection.value.selectAll(visibleUris.filter { it in available })
+    }
+
     fun clearSelection() {
         _selection.value = _selection.value.clear()
     }

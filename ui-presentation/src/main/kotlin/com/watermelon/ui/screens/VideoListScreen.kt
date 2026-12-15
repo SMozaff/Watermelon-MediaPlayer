@@ -185,6 +185,7 @@ fun VideoListScreen(
             currentLayout = if (defaultGrid) VideoLayout.GRID else VideoLayout.LIST
         }
     }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var sortMenuOpen by remember { mutableStateOf(false) }
     var viewOptionsOpen by remember { mutableStateOf(false) }
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
@@ -260,6 +261,12 @@ fun VideoListScreen(
         }
     }
 
+    val visibleVideos = remember(sorted, searchQuery) {
+        if (searchQuery.isBlank()) sorted else sorted.filter {
+            matchesLibraryQuery(searchQuery, it.displayName, it.parentFolder, it.fileExtension)
+        }
+    }
+
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val isScrolling by remember {
@@ -274,7 +281,7 @@ fun VideoListScreen(
     // recreated (returning from the player, rotation), otherwise the effect below scrolls the
     // restored list back to the top — the exact thing this guard exists to prevent.
     var hasAppliedBrowseOptions by remember { mutableStateOf(false) }
-    LaunchedEffect(currentSort, ascending, currentLayout) {
+    LaunchedEffect(currentSort, ascending, currentLayout, searchQuery) {
         if (hasAppliedBrowseOptions) {
             runCatching { listState.scrollToItem(0) }
             runCatching { gridState.scrollToItem(0) }
@@ -301,6 +308,14 @@ fun VideoListScreen(
             onBackClick = onBack,
             modifier = Modifier.fillMaxWidth()
         )
+
+        LibrarySearchField(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            label = stringResource(R.string.library_search_videos),
+            enabled = !selection.isActive
+        )
+        if (libraryState is LibraryUiState.Content) LibraryResultCount(visibleVideos.size)
 
         if (selection.isActive) {
             MultiSelectionDock(
@@ -331,7 +346,7 @@ fun VideoListScreen(
                 horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
             ) {
                 if (selection.isActive) {
-                    TextButton(onClick = { viewModel.selectAll() }) {
+                    TextButton(onClick = { viewModel.selectVisible(visibleVideos.map { it.uri }) }) {
                         Text(stringResource(R.string.action_select_all), color = MaterialTheme.colorScheme.onSurface)
                     }
                     TextButton(onClick = { viewModel.clearSelection() }) {
@@ -448,6 +463,11 @@ fun VideoListScreen(
                 return@Column
             }
 
+            if (visibleVideos.isEmpty() && searchQuery.isNotBlank()) {
+                LibraryNoMatches(onClear = { searchQuery = "" })
+                return@Column
+            }
+
             PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh,
                 modifier = Modifier.pinchItemSize(currentItemSize.ordinal) { currentItemSize = VideoItemSize.entries[it] }) {
                 when (currentLayout) {
@@ -456,7 +476,7 @@ fun VideoListScreen(
                         modifier = Modifier.fillMaxSize().padding(horizontal = WatermelonSpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs / 2)
                     ) {
-                        items(sorted, key = { it.uri }) { item ->
+                        items(visibleVideos, key = { it.uri }) { item ->
                             val isSelected = selection.contains(item.uri)
 
                             VideoListItem(
@@ -494,7 +514,7 @@ fun VideoListScreen(
                     }
 
                     VideoLayout.TETRIS -> TetrisVideoLayout(
-                        items = sorted,
+                        items = visibleVideos,
                         itemSize = currentItemSize,
                         isScrollingFast = isScrolling,
                         isSelected = { item -> selection.contains(item.uri) },
@@ -531,7 +551,7 @@ fun VideoListScreen(
                         horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
                     ) {
-                        gridItems(sorted, key = { it.uri }) { item ->
+                        gridItems(visibleVideos, key = { it.uri }) { item ->
                             val isSelected = selection.contains(item.uri)
 
                             VideoListItem(
@@ -759,7 +779,7 @@ fun VideoListScreen(
  * element on top of the row.
  */
 @Composable
-private fun SortOptionRow(
+internal fun SortOptionRow(
     label: String,
     selected: Boolean,
     onClick: () -> Unit
