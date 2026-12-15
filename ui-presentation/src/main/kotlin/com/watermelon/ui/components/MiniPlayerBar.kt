@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
@@ -80,12 +81,12 @@ fun MiniPlayerBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
+                    .clip(RoundedCornerShape(bottomStart = WatermelonShapes.Radius.card, bottomEnd = WatermelonShapes.Radius.card))
                     .background(WatermelonGlass.controlSurface())
                     .border(
                         1.dp,
                         WatermelonGlass.borderColor(),
-                        RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)
+                        RoundedCornerShape(bottomStart = WatermelonShapes.Radius.card, bottomEnd = WatermelonShapes.Radius.card)
                     )
                     .semantics { contentDescription = openFullPlayerDescription }
                     .clickable(onClick = onRestore),
@@ -93,13 +94,13 @@ fun MiniPlayerBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(MiniPlayerHeight)
+                        .heightIn(min = MiniPlayerHeight)
                         .padding(horizontal = WatermelonSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxHeight()
+                            .height(MiniPlayerHeight)
                             .padding(vertical = WatermelonSpacing.xs)
                             .aspectRatio(16f / 9f)
                             .clip(WatermelonShapes.card),
@@ -109,7 +110,7 @@ fun MiniPlayerBar(
 
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = if (compact) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
@@ -160,7 +161,7 @@ fun MiniPlayerBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.dp),
-                    color = WatermelonColors.Accent,
+                    color = MaterialTheme.colorScheme.primary,
                     trackColor = WatermelonGlass.surfaceFor(WatermelonGlass.Role.Card),
                 )
             }

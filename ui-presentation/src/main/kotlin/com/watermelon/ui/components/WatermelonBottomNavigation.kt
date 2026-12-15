@@ -12,6 +12,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +76,7 @@ fun WatermelonBottomNavigation(
     navController: NavHostController,
     modifier: Modifier = Modifier
 ) {
+    val backStackEntry by navController.currentBackStackEntryAsState()
     val items = listOf(
         BottomNavItem.FOLDERS,
         BottomNavItem.VIDEOS,
@@ -109,7 +112,7 @@ fun WatermelonBottomNavigation(
                 contentColor = MaterialTheme.colorScheme.onSurface
             ) {
                 items.forEach { item ->
-                    val selected = navController.currentBackStackEntry?.destination?.hierarchy?.any {
+                    val selected = backStackEntry?.destination?.hierarchy?.any {
                         it.route == item.route
                     } == true
 
@@ -134,8 +137,8 @@ fun WatermelonBottomNavigation(
                         icon = {
                             WatermelonGlyph(
                                 icon = if (selected) item.selectedIcon else item.icon,
-                                contentDescription = stringResource(item.labelRes),
-                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                contentDescription = null, // Visible label already names this destination.
+                                tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
                         label = {
@@ -144,15 +147,15 @@ fun WatermelonBottomNavigation(
                                 // labelMedium (12sp), not labelSmall (10sp): Material guidance for
                                 // navigation labels — 10sp falls below the minimum legibility floor.
                                 style = WatermelonTypography.typography.labelMedium,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             indicatorColor = WatermelonGlass.surfaceFor(WatermelonGlass.Role.Selected)
                         )

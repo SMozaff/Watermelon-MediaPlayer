@@ -4,6 +4,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -84,24 +92,24 @@ fun WatermelonGlassButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    val fill = when {
-        !enabled -> WatermelonGlass.disabledSurface()
-        selected -> WatermelonColors.Accent.copy(alpha = 0.22f)
-        else -> WatermelonGlass.controlSurface()
-    }
-    val borderColor = when {
-        selected -> WatermelonColors.Accent.copy(alpha = 0.70f)
-        else -> WatermelonGlass.borderColor()
-    }
+    val role = componentRole(enabled, selected)
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val fill = WatermelonGlass.surfaceFor(role)
+    val borderColor = componentBorder(role, focused)
 
     Row(
         modifier = modifier
-            .shadow(4.dp, WatermelonShapes.control)
+            .sizeIn(minWidth = WatermelonSpacing.minTouchTarget, minHeight = WatermelonSpacing.minTouchTarget)
+            .shadow(WatermelonGlass.shadowElevationFor(role), WatermelonShapes.control)
             .clip(WatermelonShapes.control)
             .background(fill)
-            .border(1.dp, borderColor, WatermelonShapes.control)
+            .border(if (focused && enabled) 2.dp else WatermelonSpacing.hairline, borderColor, WatermelonShapes.control)
+            .semantics { this.selected = selected }
             .clickable(
                 enabled = enabled,
+                interactionSource = interaction,
+                indication = LocalIndication.current,
                 role = Role.Button,
                 onClick = onClick
             )
@@ -120,30 +128,28 @@ fun WatermelonGlassIconButton(
     selected: Boolean = false,
     enabled: Boolean = true
 ) {
-    val tint = when {
-        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-        selected -> WatermelonColors.Accent
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val role = componentRole(enabled, selected)
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val tint = componentForeground(enabled, selected, MaterialTheme.colorScheme.onSurface)
 
     Box(
         modifier = modifier
-            .shadow(6.dp, WatermelonShapes.control)
+            .shadow(WatermelonGlass.shadowElevationFor(role), WatermelonShapes.control)
             .clip(WatermelonShapes.control)
-            .background(
-                if (selected) WatermelonColors.Accent.copy(alpha = 0.18f)
-                else WatermelonGlass.controlSurface()
-            )
+            .background(WatermelonGlass.surfaceFor(role))
             .border(
-                1.dp,
-                if (selected) WatermelonColors.Accent.copy(alpha = 0.65f) else WatermelonGlass.borderColor(),
+                if (focused && enabled) 2.dp else WatermelonSpacing.hairline,
+                componentBorder(role, focused),
                 WatermelonShapes.control
             ),
         contentAlignment = Alignment.Center
     ) {
         IconButton(
             onClick = onClick,
-            enabled = enabled
+            enabled = enabled,
+            interactionSource = interaction,
+            modifier = Modifier.semantics { this.selected = selected }
         ) {
             WatermelonGlyph(
                 icon,

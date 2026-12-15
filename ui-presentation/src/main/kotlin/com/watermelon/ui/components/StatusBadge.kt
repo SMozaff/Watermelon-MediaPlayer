@@ -73,8 +73,8 @@ object StatusBadge {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = modifier
                 .clip(WatermelonShapes.small)
-                .background(WatermelonGlass.controlSurface())
-                .border(1.dp, WatermelonGlass.borderColor(), WatermelonShapes.small)
+                .background(WatermelonGlass.surfaceFor(WatermelonGlass.Role.ThumbnailOverlay))
+                .border(1.dp, WatermelonGlass.borderFor(WatermelonGlass.Role.ThumbnailOverlay), WatermelonShapes.small)
                 .padding(horizontal = WatermelonSpacing.xs, vertical = WatermelonSpacing.xs / 2)
         )
     }
@@ -117,8 +117,8 @@ object StatusBadge {
             modifier = modifier
                 .size(size)
                 .clip(WatermelonShapes.small)
-                .background(WatermelonGlass.controlSurface())
-                .border(1.dp, WatermelonGlass.borderColor(), WatermelonShapes.small),
+                .background(WatermelonGlass.surfaceFor(WatermelonGlass.Role.ThumbnailOverlay))
+                .border(1.dp, WatermelonGlass.borderFor(WatermelonGlass.Role.ThumbnailOverlay), WatermelonShapes.small),
             contentAlignment = Alignment.Center
         ) {
             WatermelonGlyph(
