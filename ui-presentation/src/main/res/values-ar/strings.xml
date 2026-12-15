@@ -497,4 +497,11 @@
     <string name="design_system_v2_selected">الحالة المحددة</string>
     <string name="design_system_v2_disabled">الحالة المعطلة</string>
     <string name="component_file_count">%1$d ملفات</string>
+    <string name="library_search_videos">البحث في الفيديوهات</string>
+    <string name="library_search_folders">البحث في المجلدات وقوائم التشغيل</string>
+    <string name="library_search_playlists">البحث في قوائم التشغيل</string>
+    <string name="library_clear_search">مسح البحث</string>
+    <string name="library_result_count">النتائج: %1$d</string>
+    <string name="library_no_matches">لا توجد عناصر مطابقة</string>
+    <string name="library_no_matches_hint">جرّب بحثًا مختلفًا أو امسح البحث.</string>
 </resources>

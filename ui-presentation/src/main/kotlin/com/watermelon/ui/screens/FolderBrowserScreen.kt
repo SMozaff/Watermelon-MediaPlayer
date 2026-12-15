@@ -89,6 +89,7 @@ fun FolderBrowserScreen(
     var sortMenuOpen by remember { mutableStateOf(false) }
     var viewOptionsOpen by remember { mutableStateOf(false) }
     var currentSort by rememberSaveable { mutableStateOf(FolderSort.NAME) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     val rows by remember(rowsRaw, currentSort, ascending) {
         derivedStateOf {
@@ -118,6 +119,8 @@ fun FolderBrowserScreen(
         }
     }
 
+    val visibleRows = remember(rows, searchQuery) { filterBrowserRows(rows, searchQuery) }
+
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val isScrolling by remember {
@@ -128,7 +131,7 @@ fun FolderBrowserScreen(
     // the effect below can restore the saved scroll position instead of forcing it to 0.
     // Only a real browse-option change after the first composition scrolls back to the top.
     var hasAppliedBrowseOptions by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(currentSort, ascending, currentLayout) {
+    androidx.compose.runtime.LaunchedEffect(currentSort, ascending, currentLayout, searchQuery) {
         if (hasAppliedBrowseOptions) {
             runCatching { listState.scrollToItem(0) }
             runCatching { gridState.scrollToItem(0) }
@@ -160,7 +163,14 @@ fun FolderBrowserScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(WatermelonSpacing.sm))
+        LibrarySearchField(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            label = stringResource(R.string.library_search_folders)
+        )
+        if (libraryState is LibraryUiState.Content) {
+            LibraryResultCount(visibleRows.count { it is BrowserRow.Folder })
+        }
 
         Row(
             modifier = Modifier
@@ -285,13 +295,18 @@ fun FolderBrowserScreen(
             return@Column
         }
 
+        if (visibleRows.none { it is BrowserRow.Folder } && searchQuery.isNotBlank()) {
+            LibraryNoMatches(onClear = { searchQuery = "" })
+            return@Column
+        }
+
         when (currentLayout) {
             FolderLayout.LIST -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().pinchItemSize(currentItemSize.ordinal) { currentItemSize = com.watermelon.ui.components.ItemSize.entries[it] }.padding(horizontal = WatermelonSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs / 2)
             ) {
-                rows.forEach { row ->
+                visibleRows.forEach { row ->
                     when (row) {
                         is BrowserRow.Header -> item(key = "hdr-${row.titleRes}") {
                             SectionHeader(stringResource(row.titleRes))
@@ -318,7 +333,7 @@ fun FolderBrowserScreen(
                 horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
             ) {
-                rows.forEach { row ->
+                visibleRows.forEach { row ->
                     when (row) {
                         is BrowserRow.Header -> item(
                             key = "hdr-${row.titleRes}",
@@ -352,30 +367,18 @@ fun FolderBrowserScreen(
             text = {
                 Column {
                     FolderSort.values().forEach { option ->
-                        TextButton(
+                        SortOptionRow(
+                            label = option.label(),
+                            selected = option == currentSort,
                             onClick = {
                                 currentSort = option
                                 sortMenuOpen = false
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = if (option == currentSort) "✓ ${option.label()}" else option.label(),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                    HorizontalDivider()
-                    TextButton(
-                        onClick = { ascending = !ascending },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = if (ascending) "✓ ${stringResource(R.string.sort_ascending)}"
-                            else stringResource(R.string.sort_descending),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            }
                         )
                     }
+                    HorizontalDivider()
+                    SortOptionRow(stringResource(R.string.sort_ascending), ascending) { ascending = true }
+                    SortOptionRow(stringResource(R.string.sort_descending), !ascending) { ascending = false }
                 }
             },
             confirmButton = {

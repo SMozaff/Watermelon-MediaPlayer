@@ -502,4 +502,11 @@
     <string name="design_system_v2_selected">Selected state</string>
     <string name="design_system_v2_disabled">Disabled state</string>
     <string name="component_file_count">%1$d files</string>
+    <string name="library_search_videos">Search videos</string>
+    <string name="library_search_folders">Search folders and playlists</string>
+    <string name="library_search_playlists">Search playlists</string>
+    <string name="library_clear_search">Clear search</string>
+    <string name="library_result_count">Results: %1$d</string>
+    <string name="library_no_matches">No matching items</string>
+    <string name="library_no_matches_hint">Try a different search or clear the search.</string>
 </resources>
