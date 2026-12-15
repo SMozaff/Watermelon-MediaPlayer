@@ -2,6 +2,11 @@ package com.watermelon.ui.tv
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Brush
+import com.watermelon.ui.theme.WatermelonColors
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Column
@@ -90,6 +95,7 @@ fun TvScreenHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(
                 start = TvLayout.horizontal,
                 top = TvLayout.vertical,
@@ -105,6 +111,11 @@ fun TvScreenHeader(
             modifier = Modifier.semantics { heading() },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
+        )
+        Box(
+            modifier = Modifier.padding(vertical = WatermelonSpacing.sm)
+                .fillMaxWidth().height(3.dp)
+                .background(Brush.horizontalGradient(listOf(WatermelonColors.Accent, WatermelonColors.Accent.copy(alpha = 0.05f))))
         )
         if (supportingText != null) {
             Text(

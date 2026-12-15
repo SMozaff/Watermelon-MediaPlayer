@@ -1,134 +1,90 @@
 package com.watermelon.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.border
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.Color
-import com.watermelon.ui.theme.WatermelonSpacing
-import com.watermelon.ui.theme.WatermelonShapes
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.watermelon.ui.R
 import com.watermelon.ui.WatermelonIcons
-import com.watermelon.ui.theme.WatermelonGlass
+import com.watermelon.ui.theme.WatermelonShapes
+import com.watermelon.ui.theme.WatermelonSpacing
 import com.watermelon.ui.theme.WatermelonTypography
 
-/**
- * Bottom navigation bar for Watermelon MediaPlayer.
- * Implements the "Bottom navigation" requirement from the UI Design System.
- *
- * Labels are string resources so the bar localizes with the app (fa/ar) instead of
- * shipping English-only literals.
- */
 enum class BottomNavItem(
     val route: String,
     val icon: Int,
     val selectedIcon: Int,
     @StringRes val labelRes: Int
 ) {
-    FOLDERS(
-        route = "folders",
-        icon = WatermelonIcons.Folder,
-        selectedIcon = WatermelonIcons.FolderOpen,
-        labelRes = R.string.nav_folders
-    ),
-    VIDEOS(
-        route = "all_videos",
-        icon = WatermelonIcons.VideoLibrary,
-        selectedIcon = WatermelonIcons.VideoLibrary,
-        labelRes = R.string.nav_videos
-    ),
-    PLAYLISTS(
-        route = "playlists",
-        icon = WatermelonIcons.Playlist,
-        selectedIcon = WatermelonIcons.Playlist,
-        labelRes = R.string.nav_playlists
-    ),
-    FAVORITES(
-        route = "favorites",
-        icon = WatermelonIcons.StarBorder,
-        selectedIcon = WatermelonIcons.Star,
-        labelRes = R.string.nav_favorites
-    ),
-    SETTINGS(
-        route = "settings",
-        icon = WatermelonIcons.Settings,
-        selectedIcon = WatermelonIcons.Settings,
-        labelRes = R.string.nav_settings
-    )
+    FOLDERS("folders", WatermelonIcons.Folder, WatermelonIcons.FolderOpen, R.string.nav_folders),
+    VIDEOS("all_videos", WatermelonIcons.VideoLibrary, WatermelonIcons.VideoLibrary, R.string.nav_videos),
+    PLAYLISTS("playlists", WatermelonIcons.Playlist, WatermelonIcons.Playlist, R.string.nav_playlists),
+    FAVORITES("favorites", WatermelonIcons.StarBorder, WatermelonIcons.Star, R.string.nav_favorites),
+    SETTINGS("settings", WatermelonIcons.Settings, WatermelonIcons.Settings, R.string.nav_settings)
 }
 
+/**
+ * Studio dock: readable, consistent tab labels and a continuous red active marker. Unlike the
+ * former floating-card stack, the whole bottom navigation now reads as one deliberate surface.
+ */
 @Composable
-fun WatermelonBottomNavigation(
-    navController: NavHostController,
-    modifier: Modifier = Modifier
-) {
+fun WatermelonBottomNavigation(navController: NavHostController, modifier: Modifier = Modifier) {
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val items = listOf(
-        BottomNavItem.FOLDERS,
-        BottomNavItem.VIDEOS,
-        BottomNavItem.PLAYLISTS,
-        BottomNavItem.FAVORITES,
-        BottomNavItem.SETTINGS
+    val destinations = listOf(
+        BottomNavItem.FOLDERS, BottomNavItem.VIDEOS, BottomNavItem.PLAYLISTS,
+        BottomNavItem.FAVORITES, BottomNavItem.SETTINGS
     )
-
     val scheme = MaterialTheme.colorScheme
-    val currentRoute = backStackEntry?.destination
-    // Compact but clearly differentiated phone navigation: floating rail with a selected
-    // raised capsule, branded icon badge and a persistent caption on every destination.
     Column(
-        modifier = modifier
-            .fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
             .background(scheme.surface)
             .navigationBarsPadding()
-            .padding(horizontal = WatermelonSpacing.sm, vertical = WatermelonSpacing.sm)
     ) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(scheme.surfaceContainerHigh, WatermelonShapes.card)
-                .border(1.dp, scheme.outlineVariant, WatermelonShapes.card)
-                .padding(WatermelonSpacing.xs),
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = WatermelonSpacing.sm, vertical = WatermelonSpacing.sm),
             horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            items.forEach { item ->
-                val selected = currentRoute?.hierarchy?.any { it.route == item.route } == true
-                val itemColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+            destinations.forEach { item ->
+                val selected = backStackEntry?.destination?.hierarchy?.any { it.route == item.route } == true
+                val foreground = if (selected) scheme.onSurface else scheme.onSurfaceVariant
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(if (selected) scheme.primaryContainer else Color.Transparent, WatermelonShapes.control)
+                    modifier = Modifier.weight(1f)
+                        .heightIn(min = 64.dp)
+                        .background(
+                            if (selected) scheme.primaryContainer else Color.Transparent,
+                            WatermelonShapes.control
+                        )
                         .semantics { this.selected = selected }
                         .clickable(role = Role.Tab) {
                             if (item == BottomNavItem.FOLDERS) {
@@ -144,29 +100,34 @@ fun WatermelonBottomNavigation(
                                     restoreState = true
                                 }
                             }
-                        }
-                        .padding(vertical = WatermelonSpacing.sm, horizontal = WatermelonSpacing.xs),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(modifier = Modifier.size(30.dp)
-                        .background(if (selected) scheme.primary else Color.Transparent, CircleShape),
-                        contentAlignment = Alignment.Center
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(3.dp)
+                            .background(if (selected) scheme.primary else Color.Transparent)
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = WatermelonSpacing.xs, vertical = WatermelonSpacing.sm),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs)
                     ) {
                         WatermelonGlyph(
                             icon = if (selected) item.selectedIcon else item.icon,
                             contentDescription = null,
-                            tint = if (selected) scheme.onPrimary else itemColor,
-                            modifier = Modifier.size(22.dp)
+                            tint = if (selected) scheme.primary else foreground,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = stringResource(item.labelRes),
+                            style = WatermelonTypography.typography.labelSmall,
+                            color = foreground,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = stringResource(item.labelRes),
-                        style = WatermelonTypography.typography.labelSmall,
-                        color = itemColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
