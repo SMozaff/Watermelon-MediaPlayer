@@ -58,7 +58,7 @@ fun WatermelonHeader(
                 // top-aligned in the surface's Column, so a 48dp icon/title row left all the
                 // slack below it. 48 + 2×8 = 64 keeps the content centred and stays symmetric
                 // when a large font scale makes the row taller.
-                .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.sm),
+                .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -88,9 +88,9 @@ fun WatermelonHeader(
                 )
                 Text(
                     text = title,
-                    style = WatermelonTypography.typography.titleMedium,
+                    style = WatermelonTypography.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     // Long folder names used to wrap and be clipped by the fixed header
                     // height; ellipsize instead so the trailing actions stay on one row.
                     maxLines = 2,

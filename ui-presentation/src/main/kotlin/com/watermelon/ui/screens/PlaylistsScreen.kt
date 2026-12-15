@@ -42,6 +42,7 @@ import com.watermelon.common.model.PlaylistType
 import com.watermelon.ui.R
 import com.watermelon.ui.WatermelonIcons
 import com.watermelon.ui.components.WatermelonHeader
+import com.watermelon.ui.components.PhoneLibraryOverview
 import com.watermelon.ui.components.WatermelonGlassButton
 import com.watermelon.ui.components.WatermelonGlassCard
 import com.watermelon.ui.components.WatermelonGlassIconButton
@@ -99,8 +100,12 @@ fun PlaylistsScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         WatermelonHeader(title = stringResource(R.string.nav_playlists))
+        PhoneLibraryOverview(
+            title = stringResource(R.string.nav_playlists),
+            count = visiblePlaylists.size,
+            icon = WatermelonIcons.Playlist
+        )
         LibrarySearchField(searchQuery, { searchQuery = it }, stringResource(R.string.library_search_playlists))
-        if (playlists.isNotEmpty()) LibraryResultCount(visiblePlaylists.size)
 
         WatermelonGlassButton(
             onClick = { showCreateDialog = true },

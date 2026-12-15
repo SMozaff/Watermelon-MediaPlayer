@@ -516,4 +516,7 @@
     <string name="tv_playlist_create_hint">أنشئ قائمة تشغيل باستخدام لوحة مفاتيح التلفزيون</string>
     <string name="tv_playlist_yours">قوائم التشغيل الخاصة بك</string>
     <string name="tv_playlist_keyboard_hint">أدخل اسمًا بلوحة مفاتيح التلفزيون ثم اختر %1$s.</string>
+    <string name="phone_v3_eyebrow">مجموعتك</string>
+    <string name="phone_v3_available_items">جاهزة للتصفح</string>
+    <string name="phone_v3_library_description">ابحث عن وسائطك واستكشفها في مكان واحد.</string>
 </resources>

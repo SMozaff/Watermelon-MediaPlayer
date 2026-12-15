@@ -516,4 +516,7 @@
     <string name="tv_playlist_create_hint">ساخت فهرست پخش با صفحه‌کلید تلویزیون</string>
     <string name="tv_playlist_yours">فهرست‌های پخش شما</string>
     <string name="tv_playlist_keyboard_hint">نام را با صفحه‌کلید تلویزیون وارد کنید و سپس %1$s را انتخاب کنید.</string>
+    <string name="phone_v3_eyebrow">مجموعه شما</string>
+    <string name="phone_v3_available_items">آماده مرور</string>
+    <string name="phone_v3_library_description">رسانه‌های خود را جست‌وجو و مرور کنید.</string>
 </resources>
