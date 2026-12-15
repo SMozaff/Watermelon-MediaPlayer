@@ -5,6 +5,24 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
+import com.watermelon.ui.theme.WatermelonSpacing
+import com.watermelon.ui.theme.WatermelonShapes
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -85,42 +103,36 @@ fun WatermelonBottomNavigation(
         BottomNavItem.SETTINGS
     )
 
-    WatermelonGlassSurface(
-        // Edge-to-edge is enforced for targetSdk 35+, so the bar's 72dp content height and the
-        // system gesture inset are separate: the inset is padding *inside* the surface, not part
-        // of the 72dp. Previously NavigationBar folded the inset into its own height, squeezing
-        // ~48dp of gesture area out of the labels on Android 15+.
-        // The padding stays inside the surface (rather than on this modifier) so the glass
-        // background still covers the gesture strip instead of stopping above the pill.
-        modifier = modifier.fillMaxWidth(),
-        elevated = true,
-        shape = com.watermelon.ui.theme.WatermelonShapes.sheet
+    val scheme = MaterialTheme.colorScheme
+    val currentRoute = backStackEntry?.destination
+    // Compact but clearly differentiated phone navigation: floating rail with a selected
+    // raised capsule, branded icon badge and a persistent caption on every destination.
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(scheme.surface)
+            .navigationBarsPadding()
+            .padding(horizontal = WatermelonSpacing.sm, vertical = WatermelonSpacing.sm)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .background(scheme.surfaceContainerHigh, WatermelonShapes.card)
+                .border(1.dp, scheme.outlineVariant, WatermelonShapes.card)
+                .padding(WatermelonSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            NavigationBar(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(72.dp),
-                // The inset is already applied by the Column above — applying it a second time
-                // inside NavigationBar would double the gesture padding and re-squeeze the row.
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ) {
-                items.forEach { item ->
-                    val selected = backStackEntry?.destination?.hierarchy?.any {
-                        it.route == item.route
-                    } == true
-
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
+            items.forEach { item ->
+                val selected = currentRoute?.hierarchy?.any { it.route == item.route } == true
+                val itemColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(if (selected) scheme.primaryContainer else Color.Transparent, WatermelonShapes.control)
+                        .semantics { this.selected = selected }
+                        .clickable(role = Role.Tab) {
                             if (item == BottomNavItem.FOLDERS) {
-                                // Re-open the root instead of restoring the saved child stack.
                                 navController.navigate(item.route) {
                                     popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
                                     launchSingleTop = true
@@ -133,32 +145,28 @@ fun WatermelonBottomNavigation(
                                     restoreState = true
                                 }
                             }
-                        },
-                        icon = {
-                            WatermelonGlyph(
-                                icon = if (selected) item.selectedIcon else item.icon,
-                                contentDescription = null, // Visible label already names this destination.
-                                tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(item.labelRes),
-                                // labelMedium (12sp), not labelSmall (10sp): Material guidance for
-                                // navigation labels — 10sp falls below the minimum legibility floor.
-                                style = WatermelonTypography.typography.labelMedium,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            indicatorColor = WatermelonGlass.surfaceFor(WatermelonGlass.Role.Selected)
+                        }
+                        .padding(vertical = WatermelonSpacing.sm, horizontal = WatermelonSpacing.xs),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs)
+                ) {
+                    Box(modifier = Modifier.size(30.dp)
+                        .background(if (selected) scheme.primary else Color.Transparent, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        WatermelonGlyph(
+                            icon = if (selected) item.selectedIcon else item.icon,
+                            contentDescription = null,
+                            tint = if (selected) scheme.onPrimary else itemColor,
+                            modifier = Modifier.size(22.dp)
                         )
+                    }
+                    Text(
+                        text = stringResource(item.labelRes),
+                        style = WatermelonTypography.typography.labelSmall,
+                        color = itemColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

@@ -9,6 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +66,13 @@ internal fun LibrarySearchField(
         enabled = enabled,
         label = { Text(label) },
         singleLine = true,
-        shape = WatermelonShapes.control,
+        shape = WatermelonShapes.card,
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+        ),
         leadingIcon = {
             WatermelonGlyph(WatermelonIcons.Search, contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -78,7 +87,7 @@ internal fun LibrarySearchField(
             }
         } else null,
         modifier = modifier.fillMaxWidth()
-            .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.xs)
+            .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.sm)
     )
 }
 

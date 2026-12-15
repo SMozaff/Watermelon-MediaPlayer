@@ -521,4 +521,7 @@
     <string name="tv_playlist_create_hint">Create a playlist with the TV keyboard</string>
     <string name="tv_playlist_yours">Your playlists</string>
     <string name="tv_playlist_keyboard_hint">Enter a name with the TV keyboard, then select %1$s.</string>
+    <string name="phone_v3_eyebrow">YOUR COLLECTION</string>
+    <string name="phone_v3_available_items">Ready to explore</string>
+    <string name="phone_v3_library_description">Search and discover your media in one place.</string>
 </resources>

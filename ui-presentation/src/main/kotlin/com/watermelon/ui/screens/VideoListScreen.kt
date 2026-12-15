@@ -67,6 +67,7 @@ import com.watermelon.ui.components.StatusBadge
 import com.watermelon.ui.components.VideoListItem
 import com.watermelon.ui.components.VelocityGuardImage
 import com.watermelon.ui.components.WatermelonHeader
+import com.watermelon.ui.components.PhoneLibraryOverview
 import com.watermelon.ui.components.WatermelonGlassButton
 import com.watermelon.ui.components.WatermelonGlassCard
 import com.watermelon.ui.components.WatermelonLoadingAnimation
@@ -309,13 +310,17 @@ fun VideoListScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        PhoneLibraryOverview(
+            title = folderName,
+            count = visibleVideos.size,
+            icon = WatermelonIcons.VideoLibrary
+        )
         LibrarySearchField(
             query = searchQuery,
             onQueryChange = { searchQuery = it },
             label = stringResource(R.string.library_search_videos),
             enabled = !selection.isActive
         )
-        if (libraryState is LibraryUiState.Content) LibraryResultCount(visibleVideos.size)
 
         if (selection.isActive) {
             MultiSelectionDock(
@@ -341,7 +346,7 @@ fun VideoListScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = WatermelonSpacing.sm, vertical = WatermelonSpacing.xs),
+                    .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
             ) {
@@ -474,7 +479,7 @@ fun VideoListScreen(
                     VideoLayout.LIST -> LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize().padding(horizontal = WatermelonSpacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs / 2)
+                        verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
                     ) {
                         items(visibleVideos, key = { it.uri }) { item ->
                             val isSelected = selection.contains(item.uri)

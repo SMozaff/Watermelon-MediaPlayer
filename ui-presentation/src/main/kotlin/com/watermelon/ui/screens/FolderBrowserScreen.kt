@@ -50,6 +50,7 @@ import com.watermelon.ui.components.FolderListItem
 import com.watermelon.ui.components.IconType
 import com.watermelon.ui.components.LabeledIconButton
 import com.watermelon.ui.components.WatermelonHeader
+import com.watermelon.ui.components.PhoneLibraryOverview
 import com.watermelon.ui.components.FolderLoadingAnimation
 import com.watermelon.ui.components.WatermelonGlassButton
 import com.watermelon.ui.components.WatermelonGlassCard
@@ -163,19 +164,21 @@ fun FolderBrowserScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        PhoneLibraryOverview(
+            title = stringResource(R.string.library_title),
+            count = visibleRows.count { it is BrowserRow.Folder },
+            icon = WatermelonIcons.FolderOpen
+        )
         LibrarySearchField(
             query = searchQuery,
             onQueryChange = { searchQuery = it },
             label = stringResource(R.string.library_search_folders)
         )
-        if (libraryState is LibraryUiState.Content) {
-            LibraryResultCount(visibleRows.count { it is BrowserRow.Folder })
-        }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = WatermelonSpacing.sm, vertical = WatermelonSpacing.xs),
+                .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
         ) {
@@ -304,7 +307,7 @@ fun FolderBrowserScreen(
             FolderLayout.LIST -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().pinchItemSize(currentItemSize.ordinal) { currentItemSize = com.watermelon.ui.components.ItemSize.entries[it] }.padding(horizontal = WatermelonSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.xs / 2)
+                verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
             ) {
                 visibleRows.forEach { row ->
                     when (row) {
