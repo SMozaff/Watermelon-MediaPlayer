@@ -49,8 +49,8 @@ fun TvFolderVisibilityScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(
-                    start = WatermelonSpacing.xl + WatermelonSpacing.md,
-                    end = WatermelonSpacing.xl + WatermelonSpacing.md,
+                    start = TvLayout.horizontal,
+                    end = TvLayout.horizontal,
                     bottom = WatermelonSpacing.sm
                 )
             )
@@ -62,7 +62,7 @@ fun TvFolderVisibilityScreen(
                     text = stringResource(R.string.tv_folder_visibility_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = WatermelonSpacing.xl + WatermelonSpacing.md)
+                    modifier = Modifier.padding(horizontal = TvLayout.horizontal)
                 )
             }
         } else {
@@ -80,8 +80,8 @@ fun TvFolderVisibilityScreen(
             TvFocusableSurface(
                 onClick = onBack,
                 modifier = Modifier.padding(
-                    start = WatermelonSpacing.xl + WatermelonSpacing.md,
-                    end = WatermelonSpacing.xl + WatermelonSpacing.md,
+                    start = TvLayout.horizontal,
+                    end = TvLayout.horizontal,
                     top = WatermelonSpacing.md,
                     bottom = WatermelonSpacing.xl
                 )

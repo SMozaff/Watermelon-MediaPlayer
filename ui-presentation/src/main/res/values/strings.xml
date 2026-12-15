@@ -512,4 +512,13 @@
     <string name="player_level_percent">%1$d%%</string>
     <string name="player_accessible_unlock">Unlock player</string>
     <string name="player_accessible_unlock_hint">Confirm to restore playback controls.</string>
+    <string name="tv_player_buffering">Buffering…</string>
+    <string name="tv_player_loading">Loading…</string>
+    <string name="tv_player_error">Playback error</string>
+    <string name="tv_player_hint_subtitles">SELECT a control · Subtitle timing below · BACK to library</string>
+    <string name="tv_player_hint">SELECT a control · BACK to library</string>
+    <string name="tv_playlist_hint">Press SELECT to open a playlist or choose an action.</string>
+    <string name="tv_playlist_create_hint">Create a playlist with the TV keyboard</string>
+    <string name="tv_playlist_yours">Your playlists</string>
+    <string name="tv_playlist_keyboard_hint">Enter a name with the TV keyboard, then select %1$s.</string>
 </resources>
