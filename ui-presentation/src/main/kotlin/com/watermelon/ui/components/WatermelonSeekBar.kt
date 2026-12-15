@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Canvas
 import com.watermelon.ui.theme.PlayerColors
+import com.watermelon.ui.theme.WatermelonSpacing
+import androidx.compose.ui.semantics.disabled
 import kotlin.math.roundToLong
 
 /**
@@ -50,14 +52,16 @@ fun WatermelonSeekBar(
 ) {
     var scrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableStateOf(0f) }
-    var widthPx by remember { mutableStateOf(1f) }
+    val latestSeek by rememberUpdatedState(onSeek)
+    val latestScrub by rememberUpdatedState(onScrubChange)
+    val latestPreview by rememberUpdatedState(onPreviewPositionChanged)
 
     // See WatermelonTunerSeekBar's identical DisposableEffect for why this is needed:
     // onDragEnd/onDragCancel never fire if this composable is torn down mid-drag, so
     // without this, scrubbing (and the caller's derived "currently seeking" state) can get
     // stuck true forever.
     DisposableEffect(Unit) {
-        onDispose { if (scrubbing) onScrubChange(false) }
+        onDispose { if (scrubbing) latestScrub(false) }
     }
 
     val liveFraction = if (durationMs > 0)
@@ -75,44 +79,53 @@ fun WatermelonSeekBar(
             .fillMaxWidth()
             // Visual track stays thin (drawn below), but the touch/semantics target is at
             // least 48dp tall so the control meets the minimum accessible touch-target size.
-            .height(maxOf(thumbRadius * 2 + 8.dp, 48.dp))
+            .height(maxOf(thumbRadius * 2 + 8.dp, WatermelonSpacing.minTouchTarget))
             .semantics {
                 contentDescription = seekBarDescription
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     current = liveFraction,
                     range = 0f..1f
                 )
-                setProgress { targetFraction ->
-                    val clamped = targetFraction.coerceIn(0f, 1f)
-                    onSeek((clamped * durationMs).roundToLong())
-                    true
+                if (durationMs <= 0L) {
+                    disabled()
+                } else {
+                    setProgress { targetFraction ->
+                        if (!targetFraction.isFinite()) false
+                        else {
+                            val target = (targetFraction.coerceIn(0f, 1f) * durationMs).roundToLong()
+                            latestSeek(target)
+                            latestPreview(target)
+                            true
+                        }
+                    }
                 }
             }
             .pointerInput(durationMs) {
+                if (durationMs <= 0L) return@pointerInput
                 detectTapGestures { offset ->
                     val f = (offset.x / size.width).coerceIn(0f, 1f)
-                    onSeek((f * durationMs).roundToLong())
+                    latestSeek((f * durationMs).roundToLong())
                 }
             }
             .pointerInput(durationMs) {
+                if (durationMs <= 0L) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
-                        scrubbing = true; onScrubChange(true)
+                        scrubbing = true; latestScrub(true)
                         scrubFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        onPreviewPositionChanged((scrubFraction * durationMs).roundToLong())
+                        latestPreview((scrubFraction * durationMs).roundToLong())
                     },
                     onDragEnd = {
-                        onSeek((scrubFraction * durationMs).roundToLong())
-                        scrubbing = false; onScrubChange(false)
+                        latestSeek((scrubFraction * durationMs).roundToLong())
+                        scrubbing = false; latestScrub(false)
                     },
-                    onDragCancel = { scrubbing = false; onScrubChange(false) }
+                    onDragCancel = { scrubbing = false; latestScrub(false) }
                 ) { change, _ ->
                     scrubFraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                    onPreviewPositionChanged((scrubFraction * durationMs).roundToLong())
+                    latestPreview((scrubFraction * durationMs).roundToLong())
                 }
             }
     ) {
-        widthPx = size.width
         drawSeekBar(colors, fraction, trackHeight.toPx(), thumbRadius.toPx(), scrubbing)
     }
 }

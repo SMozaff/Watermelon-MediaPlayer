@@ -105,6 +105,15 @@ object PlayerColors {
         warning          = Palette.WarningYellow
     )
 
+    /** Over-video feedback is always light ink on a dark scrim, independent of app theme. */
+    object Overlay {
+        val surface = Palette.DeepCarbon.copy(alpha = 0.88f)
+        val foreground = Palette.PaperWhite
+        val track = Palette.PaperWhite.copy(alpha = 0.32f)
+        val fill = Palette.WatermelonRed
+        val warning = Palette.WarningYellow
+    }
+
     /** Resolves to [Dark] or [Light] based on the active theme (Settings → Pure dark theme). */
     val current: Scheme
         @Composable get() = if (LocalWatermelonDarkTheme.current) Dark else Light

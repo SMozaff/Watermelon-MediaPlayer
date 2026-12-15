@@ -504,4 +504,7 @@
     <string name="library_result_count">النتائج: %1$d</string>
     <string name="library_no_matches">لا توجد عناصر مطابقة</string>
     <string name="library_no_matches_hint">جرّب بحثًا مختلفًا أو امسح البحث.</string>
+    <string name="player_level_percent">%1$d%%</string>
+    <string name="player_accessible_unlock">فتح قفل المشغّل</string>
+    <string name="player_accessible_unlock_hint">أكّد لاستعادة عناصر التحكم في التشغيل.</string>
 </resources>

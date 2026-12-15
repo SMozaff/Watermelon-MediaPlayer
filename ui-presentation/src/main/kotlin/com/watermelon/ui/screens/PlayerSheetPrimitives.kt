@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,7 +38,7 @@ internal fun SheetTitle(text: String) {
         text = text,
         style = WatermelonTypography.typography.titleLarge,
         color = PlayerColors.current.textPrimary,
-        modifier = Modifier.padding(horizontal = WatermelonSpacing.lg, vertical = WatermelonSpacing.sm),
+        modifier = Modifier.padding(horizontal = WatermelonSpacing.lg, vertical = WatermelonSpacing.sm).semantics { heading() },
     )
 }
 
@@ -78,13 +82,14 @@ internal fun SheetAction(
         modifier = Modifier.fillMaxWidth(),
     ) {
         ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             headlineContent = {
                 Text(
                     text = label,
                     color = when {
+                        !enabled -> PlayerColors.current.iconInactive
                         destructive -> PlayerColors.current.accent
-                        enabled -> PlayerColors.current.textPrimary
-                        else -> PlayerColors.current.iconInactive
+                        else -> PlayerColors.current.textPrimary
                     },
                 )
             },

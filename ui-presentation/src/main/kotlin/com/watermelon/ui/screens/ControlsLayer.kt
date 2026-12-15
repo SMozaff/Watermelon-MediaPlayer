@@ -26,6 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,6 +118,7 @@ fun ControlsLayer(
     onBack: () -> Unit,
     mediaItem: com.watermelon.common.model.MediaItem? = null,
 ) {
+    val latestPlaying by rememberUpdatedState(isPlaying)
     val actualState = state
     val actualMediaItem = mediaItem
     val actualSubtitleRepository = subtitleRepository
@@ -142,7 +146,7 @@ fun ControlsLayer(
                         }
                     },
                     onDoubleTap = {
-                        viewModel.onIntent(if (isPlaying) UserIntent.Pause else UserIntent.Resume)
+                        viewModel.onIntent(if (latestPlaying) UserIntent.Pause else UserIntent.Resume)
                         actualState.lastInteraction = System.nanoTime()
                     }
                 )
@@ -188,7 +192,7 @@ fun ControlsLayer(
                 Text(
                     text = mediaTitle.ifBlank { stringResource(R.string.player_now_playing) },
                     color = PlayerColors.current.textPrimary,
-                    fontSize = 14.sp,
+                    style = WatermelonTypography.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -197,7 +201,7 @@ fun ControlsLayer(
                     Text(
                         text = mediaContext,
                         color = PlayerColors.current.textSecondary,
-                        fontSize = 12.sp,
+                        style = WatermelonTypography.typography.bodySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -521,7 +525,9 @@ fun ControlsLayer(
 }
 
 private fun formatTime(ms: Long): String {
-    val s = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60)
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
+    else "%d:%02d".format(s / 60, s % 60)
 }
 
 @Composable
@@ -533,10 +539,11 @@ private fun PlayerTransportControls(
     onNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BoxWithConstraints(modifier = modifier) {
+    val compact = maxWidth < 260.dp
     Row(
-        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(28.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (compact) WatermelonSpacing.xs else WatermelonSpacing.lg)
     ) {
         IconButton(onClick = onPrevious) {
             WatermelonGlyph(
@@ -549,7 +556,7 @@ private fun PlayerTransportControls(
         IconButton(
             onClick = onPlayPause,
             modifier = Modifier
-                .width(64.dp).height(64.dp)
+                .size(if (compact) 56.dp else 64.dp)
                 .background(PlayerColors.current.accent, CircleShape)
                 .border(1.dp, WatermelonGlass.highlightColor(), CircleShape)
         ) {
@@ -570,7 +577,8 @@ private fun PlayerTransportControls(
                 )
             }
         } else {
-            Spacer(Modifier.width(48.dp))
+            Spacer(Modifier.width(WatermelonSpacing.minTouchTarget))
         }
+    }
     }
 }
