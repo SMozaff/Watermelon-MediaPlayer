@@ -13,6 +13,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import com.watermelon.ui.components.WatermelonGlassButton
+import com.watermelon.ui.components.WatermelonGlassIconButton
 import com.watermelon.ui.theme.WatermelonGlass
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -110,18 +115,14 @@ fun QuickToolsSheet(
         SheetSectionLabel(stringResource(R.string.player_section_speed))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = WatermelonSpacing.md),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SPEEDS.forEach { speed ->
-                TextButton(onClick = { onSpeedChange(speed) }) {
+                WatermelonGlassButton(onClick = { onSpeedChange(speed) }, selected = speed == currentSpeed) {
                     Text(
                         text = formatSpeed(speed),
-                        color = if (speed == currentSpeed) {
-                            PlayerColors.current.iconActive
-                        } else {
-                            PlayerColors.current.textPrimary
-                        },
+                        color = PlayerColors.current.textPrimary,
                         fontWeight = if (speed == currentSpeed) FontWeight.Bold else FontWeight.Normal,
                     )
                 }
@@ -132,17 +133,13 @@ fun QuickToolsSheet(
         SheetSectionLabel(stringResource(R.string.player_section_aspect))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = WatermelonSpacing.md),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
         ) {
             VideoRatio.values().forEach { ratio ->
-                TextButton(onClick = { onRatioChange(ratio) }) {
+                WatermelonGlassButton(onClick = { onRatioChange(ratio) }, selected = ratio == currentRatio) {
                     Text(
                         stringResource(ratio.labelRes),
-                        color = if (ratio == currentRatio) {
-                            PlayerColors.current.iconActive
-                        } else {
-                            PlayerColors.current.textPrimary
-                        },
+                        color = PlayerColors.current.textPrimary,
                         fontWeight = if (ratio == currentRatio) FontWeight.Bold else FontWeight.Normal,
                     )
                 }
@@ -153,20 +150,15 @@ fun QuickToolsSheet(
         SheetSectionLabel(stringResource(R.string.player_section_orientation))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = WatermelonSpacing.md),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
         ) {
             ScreenOrientation.values().forEach { orientation ->
-                IconButton(onClick = { onOrientationChange(orientation) }) {
-                    androidx.compose.material3.Icon(
-                        painter = painterResource(orientation.iconRes),
-                        contentDescription = stringResource(orientation.labelRes),
-                        tint = if (orientation == currentOrientation) {
-                            PlayerColors.current.iconActive
-                        } else {
-                            Color.Unspecified
-                        },
-                    )
-                }
+                WatermelonGlassIconButton(
+                    onClick = { onOrientationChange(orientation) },
+                    icon = orientation.iconRes,
+                    contentDescription = stringResource(orientation.labelRes),
+                    selected = orientation == currentOrientation
+                )
             }
         }
 
@@ -212,7 +204,7 @@ fun QuickToolsSheet(
             SheetSectionLabel(stringResource(R.string.player_section_subtitle_timing))
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = WatermelonSpacing.md),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm),
             ) {
                 TextButton(onClick = { onSubtitleNudge(-100L) }) {
                     Text(stringResource(R.string.player_subtitles_minus_100ms), color = PlayerColors.current.textPrimary)

@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.watermelon.ui.theme.WatermelonSpacing
+import com.watermelon.ui.theme.WatermelonTypography
 import com.watermelon.ui.components.LevelIndicator
 import com.watermelon.ui.components.LockOverlay
 import com.watermelon.ui.player.VhsEffectController
@@ -38,14 +40,14 @@ fun TransientIndicatorsLayer(
     if (state.isHolding) {
         Row(
             modifier = Modifier.align(Alignment.Center)
-                .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(WatermelonShapes.Radius.chip))
-                .padding(horizontal = 20.dp, vertical = 10.dp),
+                .background(PlayerColors.Overlay.surface, RoundedCornerShape(WatermelonShapes.Radius.chip))
+                .padding(horizontal = WatermelonSpacing.lg, vertical = WatermelonSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
         ) {
-            if (state.holdIsLeft) WatermelonGlyph(WatermelonIcons.Rewind, null, tint = PlayerColors.current.iconDefault, modifier = Modifier.width(24.dp).height(24.dp))
-            Text("${state.holdSpeed.toInt()}×", color = PlayerColors.current.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            if (!state.holdIsLeft) WatermelonGlyph(WatermelonIcons.FastForward, null, tint = PlayerColors.current.iconDefault, modifier = Modifier.width(24.dp).height(24.dp))
+            if (state.holdIsLeft) WatermelonGlyph(WatermelonIcons.Rewind, null, tint = PlayerColors.Overlay.foreground, modifier = Modifier.width(24.dp).height(24.dp))
+            Text("${state.holdSpeed.toInt()}×", color = PlayerColors.Overlay.foreground, style = WatermelonTypography.typography.headlineSmall)
+            if (!state.holdIsLeft) WatermelonGlyph(WatermelonIcons.FastForward, null, tint = PlayerColors.Overlay.foreground, modifier = Modifier.width(24.dp).height(24.dp))
         }
     }
     if (state.showVolumeIndicator) {
@@ -67,9 +69,9 @@ fun TransientIndicatorsLayer(
     state.screenshotMessage?.let { msg ->
         Box(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp)
-                .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(WatermelonShapes.Radius.small))
+                .background(PlayerColors.Overlay.surface, RoundedCornerShape(WatermelonShapes.Radius.small))
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) { Text(msg, color = PlayerColors.current.textPrimary) }
+        ) { Text(msg, color = PlayerColors.Overlay.foreground) }
     }
 
     if (ui.isLocked) {

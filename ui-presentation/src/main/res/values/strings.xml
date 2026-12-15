@@ -509,4 +509,7 @@
     <string name="library_result_count">Results: %1$d</string>
     <string name="library_no_matches">No matching items</string>
     <string name="library_no_matches_hint">Try a different search or clear the search.</string>
+    <string name="player_level_percent">%1$d%%</string>
+    <string name="player_accessible_unlock">Unlock player</string>
+    <string name="player_accessible_unlock_hint">Confirm to restore playback controls.</string>
 </resources>

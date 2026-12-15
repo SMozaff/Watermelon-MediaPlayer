@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import com.watermelon.ui.theme.WatermelonShapes
 import com.watermelon.ui.theme.PlayerColors
+import com.watermelon.ui.theme.WatermelonSpacing
+import androidx.compose.ui.semantics.disabled
 import kotlin.math.roundToLong
 
 /**
@@ -112,17 +114,25 @@ fun WatermelonTunerSeekBar(
     Canvas(
         modifier = modifier
             .width(dialWidth)
-            .height(dialHeight)
+            .height(maxOf(dialHeight, WatermelonSpacing.minTouchTarget))
             .semantics {
                 contentDescription = seekTunerDescription
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     current = if (durationMs > 0) (livePositionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
                     range = 0f..1f
                 )
-                setProgress { targetFraction ->
-                    val clamped = targetFraction.coerceIn(0f, 1f)
-                    onSeek((clamped * durationMs).roundToLong())
-                    true
+                if (durationMs <= 0L) {
+                    disabled()
+                } else {
+                    setProgress { targetFraction ->
+                        if (!targetFraction.isFinite()) false
+                        else {
+                            val target = (targetFraction.coerceIn(0f, 1f) * durationMs).roundToLong()
+                            latestSeek(target)
+                            latestPreview(target)
+                            true
+                        }
+                    }
                 }
             }
             .pointerInput(durationMs, stepMs, tickSpacingPx) {
@@ -134,6 +144,7 @@ fun WatermelonTunerSeekBar(
                 }
             }
             .pointerInput(durationMs, stepMs, tickSpacingPx) {
+                if (durationMs <= 0L) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = {
                         scrubbing = true
@@ -174,7 +185,7 @@ fun WatermelonTunerSeekBar(
                 }
             }
     ) {
-        drawTunerDial(colors, displayPositionMs, tickSpacingPx, stepMs)
+        drawTunerDial(colors, displayPositionMs, tickSpacingPx, stepMs, dialHeight.toPx().coerceAtMost(size.height))
     }
 }
 
@@ -191,7 +202,8 @@ private fun DrawScope.drawTunerDial(
     colors: PlayerColors.Scheme,
     positionMs: Long,
     tickSpacingPx: Float,
-    stepMs: Long
+    stepMs: Long,
+    visualHeight: Float
 ) {
     val cx = size.width / 2f
     val cy = size.height / 2f
@@ -214,7 +226,7 @@ private fun DrawScope.drawTunerDial(
         // Every 10th tick is a "major" mark — taller, like the numbered frequency ticks
         // on a radio dial. The rest are short minor ticks.
         val isMajor = (baseTick + i) % 10L == 0L
-        val baseTickH = if (isMajor) size.height * 0.7f else size.height * 0.4f
+        val baseTickH = if (isMajor) visualHeight * 0.7f else visualHeight * 0.4f
         val tickW = if (isMajor) 2.5f else 1.5f
 
         // Distance from the center pointer, 0 at center → 1 at either edge.
@@ -242,7 +254,7 @@ private fun DrawScope.drawTunerDial(
     // Fixed red pointer/needle at dead center — this is what "reads" the current time,
     // as ticks scroll past underneath it.
     val pointerW = 3.dp.toPx()
-    val pointerH = size.height
+    val pointerH = visualHeight
     drawRoundRect(
         color = colors.seekBarFill,
         topLeft = Offset(cx - pointerW / 2f, cy - pointerH / 2f),

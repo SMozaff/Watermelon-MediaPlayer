@@ -504,4 +504,7 @@
     <string name="library_result_count">نتایج: %1$d</string>
     <string name="library_no_matches">مورد مطابق یافت نشد</string>
     <string name="library_no_matches_hint">عبارت دیگری را جستجو کنید یا جستجو را پاک کنید.</string>
+    <string name="player_level_percent">%1$d%%</string>
+    <string name="player_accessible_unlock">باز کردن قفل پخش‌کننده</string>
+    <string name="player_accessible_unlock_hint">برای بازگرداندن کنترل‌های پخش تأیید کنید.</string>
 </resources>
