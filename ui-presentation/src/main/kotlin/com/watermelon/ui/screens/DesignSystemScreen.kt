@@ -15,6 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
+import com.watermelon.ui.R
+import com.watermelon.ui.theme.WatermelonTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,32 +51,34 @@ fun DesignSystemScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(WatermelonColors.DarkBackground)
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(WatermelonSpacing.md),
         verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.lg)
     ) {
+        TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
         // Header
         Text(
-            text = "Watermelon Design System",
+            text = stringResource(R.string.design_system_v2_title),
             style = WatermelonTypography.typography.displayLarge,
-            color = WatermelonColors.DarkOnBackground,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.SemiBold
         )
 
         Text(
-            text = "Watermelon Glass",
+            text = stringResource(R.string.design_system_v2_glass),
             style = WatermelonTypography.typography.titleLarge,
-            color = WatermelonColors.DarkOnBackground
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         GlassSurfaceShowcase()
+        SemanticColorShowcase()
 
         // Color Palette Section
         Text(
             text = "Color Palette",
             style = WatermelonTypography.typography.titleLarge,
-            color = WatermelonColors.DarkOnBackground
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(WatermelonSpacing.sm))
@@ -86,8 +97,7 @@ fun DesignSystemScreen(
             title = "Surface",
             colors = listOf(
                 ColorItem(WatermelonColors.Palette.DeepCarbon, "Deep Carbon", "#0D0D0D", "OLED background"),
-                ColorItem(WatermelonColors.Palette.SlateGray, "Slate Gray", "#1A1A1A", "Elevated surfaces"),
-                ColorItem(WatermelonColors.DarkSurface, "Surface", "#1A1A1A", "Card backgrounds")
+                ColorItem(WatermelonColors.Palette.SlateGray, "Slate Gray", "#1A1A1A", "Elevated surfaces")
             )
         )
 
@@ -95,8 +105,7 @@ fun DesignSystemScreen(
         ColorPaletteRow(
             title = "Text",
             colors = listOf(
-                ColorItem(WatermelonColors.Palette.PaperWhite, "Paper White", "#F1FAEE", "Primary text"),
-                ColorItem(WatermelonColors.DarkOnSurface, "On Surface", "#F1FAEE", "Text on surfaces")
+                ColorItem(WatermelonColors.Palette.PaperWhite, "Paper White", "#F1FAEE", "Primary text")
             )
         )
 
@@ -124,7 +133,7 @@ fun DesignSystemScreen(
         Text(
             text = "Typography",
             style = WatermelonTypography.typography.titleLarge,
-            color = WatermelonColors.DarkOnBackground
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(WatermelonSpacing.sm))
@@ -137,7 +146,7 @@ fun DesignSystemScreen(
         Text(
             text = "Spacing System",
             style = WatermelonTypography.typography.titleLarge,
-            color = WatermelonColors.DarkOnBackground
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(WatermelonSpacing.sm))
@@ -150,7 +159,7 @@ fun DesignSystemScreen(
         Text(
             text = "Shapes",
             style = WatermelonTypography.typography.titleLarge,
-            color = WatermelonColors.DarkOnBackground
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(WatermelonSpacing.sm))
@@ -170,16 +179,46 @@ private fun GlassSurfaceShowcase() {
             horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.md)
         ) {
             WatermelonGlassCard(modifier = Modifier.weight(1f), elevated = false) {
-                Text(text = "Glass Surface", style = WatermelonTypography.typography.titleMedium, color = WatermelonColors.DarkOnSurface, modifier = Modifier.padding(WatermelonSpacing.md))
-                Text(text = "Role.Card · ${WatermelonGlass.shadowElevationFor(WatermelonGlass.Role.Card)} elevation", style = WatermelonTypography.typography.bodyMedium, color = WatermelonColors.DarkOnSurfaceVariant, modifier = Modifier.padding(horizontal = WatermelonSpacing.md))
+                Text(text = "Glass Surface", style = WatermelonTypography.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(WatermelonSpacing.md))
+                Text(text = "Role.Card · ${WatermelonGlass.shadowElevationFor(WatermelonGlass.Role.Card)} elevation", style = WatermelonTypography.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = WatermelonSpacing.md))
             }
             WatermelonGlassCard(modifier = Modifier.weight(1f), elevated = true) {
-                Text(text = "Elevated Glass", style = WatermelonTypography.typography.titleMedium, color = WatermelonColors.DarkOnSurface, modifier = Modifier.padding(WatermelonSpacing.md))
-                Text(text = "Role.Control · ${WatermelonGlass.shadowElevationFor(WatermelonGlass.Role.Control)} elevation", style = WatermelonTypography.typography.bodyMedium, color = WatermelonColors.DarkOnSurfaceVariant, modifier = Modifier.padding(horizontal = WatermelonSpacing.md))
+                Text(text = "Elevated Glass", style = WatermelonTypography.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(WatermelonSpacing.md))
+                Text(text = "Role.Control · ${WatermelonGlass.shadowElevationFor(WatermelonGlass.Role.Control)} elevation", style = WatermelonTypography.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = WatermelonSpacing.md))
             }
         }
-        WatermelonGlassButton(onClick = {}, selected = true) {
-            Text(text = "Active Watermelon state", color = WatermelonColors.Accent, modifier = Modifier.padding(horizontal = WatermelonSpacing.xs))
+        var selected by rememberSaveable { mutableStateOf(false) }
+        WatermelonGlassButton(onClick = { selected = !selected }, selected = selected) {
+            Text(stringResource(if (selected) R.string.design_system_v2_selected else R.string.design_system_v2_default))
+        }
+        WatermelonGlassButton(onClick = {}, enabled = false) {
+            Text(stringResource(R.string.design_system_v2_disabled), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The role labels are API identifiers, intentionally not translated. */
+@Composable
+private fun SemanticColorShowcase() {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)) {
+        Text(stringResource(R.string.design_system_v2_roles), style = MaterialTheme.typography.titleLarge)
+        listOf(
+            Triple("primary / onPrimary", scheme.primary, scheme.onPrimary),
+            Triple("secondary / onSecondary", scheme.secondary, scheme.onSecondary),
+            Triple("tertiary / onTertiary", scheme.tertiary, scheme.onTertiary),
+            Triple("error / onError", scheme.error, scheme.onError),
+            Triple("surface / onSurface", scheme.surface, scheme.onSurface),
+            Triple("surfaceContainerHigh / onSurface", scheme.surfaceContainerHigh, scheme.onSurface)
+        ).forEach { (name, fill, ink) ->
+            Text(name, color = ink, modifier = Modifier.fillMaxWidth()
+                .background(fill, WatermelonShapes.control).padding(WatermelonSpacing.md))
+        }
+        WatermelonGlass.Role.entries.forEach { role ->
+            WatermelonGlassCard(modifier = Modifier.fillMaxWidth(), role = role) {
+                Text(role.name, modifier = Modifier.padding(WatermelonSpacing.md),
+                    color = MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }
@@ -197,7 +236,7 @@ private fun ColorPaletteRow(
         Text(
             text = title,
             style = WatermelonTypography.typography.labelLarge,
-            color = WatermelonColors.DarkOnSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Row(
@@ -209,7 +248,8 @@ private fun ColorPaletteRow(
                     color = colorItem.color,
                     name = colorItem.name,
                     hex = colorItem.hex,
-                    description = colorItem.description
+                    description = colorItem.description,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -230,7 +270,7 @@ private fun ColorSwatch(
     ) {
         Box(
             modifier = Modifier
-                .size(80.dp)
+                .fillMaxWidth()
                 .aspectRatio(1f)
                 .background(color, WatermelonShapes.card)
         )
@@ -240,19 +280,19 @@ private fun ColorSwatch(
         Text(
             text = name,
             style = WatermelonTypography.typography.labelMedium,
-            color = WatermelonColors.DarkOnSurface
+            color = MaterialTheme.colorScheme.onSurface
         )
 
         Text(
             text = hex,
             style = WatermelonTypography.typography.labelSmall,
-            color = WatermelonColors.DarkOnSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Text(
             text = description,
             style = WatermelonTypography.typography.labelSmall,
-            color = WatermelonColors.DarkOnSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -286,12 +326,12 @@ private fun TypographySample(
         Text(
             text = "The quick brown fox jumps over the lazy dog 1234567890",
             style = style,
-            color = WatermelonColors.DarkOnSurface
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = name,
             style = WatermelonTypography.typography.labelSmall,
-            color = WatermelonColors.DarkOnSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -329,7 +369,7 @@ private fun SpacingSample(
         Text(
             text = "$name: ${spacing.value}dp",
             style = WatermelonTypography.typography.bodyMedium,
-            color = WatermelonColors.DarkOnSurface
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -374,7 +414,7 @@ private fun ShapeSample(
         Text(
             text = name,
             style = WatermelonTypography.typography.labelMedium,
-            color = WatermelonColors.DarkOnSurface
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -389,5 +429,17 @@ data class ColorItem(
 @Preview
 @Composable
 private fun DesignSystemScreenPreview() {
-    DesignSystemScreen(onBack = {})
+    WatermelonTheme { DesignSystemScreen(onBack = {}) }
+}
+
+@Preview
+@Composable
+private fun DesignSystemScreenLightPreview() {
+    WatermelonTheme(darkTheme = false) { DesignSystemScreen(onBack = {}) }
+}
+
+@Preview
+@Composable
+private fun DesignSystemScreenRtlPreview() {
+    WatermelonTheme(forceRtl = true) { DesignSystemScreen(onBack = {}) }
 }
