@@ -524,4 +524,8 @@
     <string name="phone_v3_eyebrow">YOUR COLLECTION</string>
     <string name="phone_v3_available_items">Ready to explore</string>
     <string name="phone_v3_library_description">Search and discover your media in one place.</string>
+    <string name="settings_expand_group">Expand %1$s</string>
+    <string name="settings_collapse_group">Collapse %1$s</string>
+    <string name="jobs_active_count">%1$d media jobs active</string>
+    <string name="jobs_running_queued_counts">%1$d running · %2$d queued</string>
 </resources>

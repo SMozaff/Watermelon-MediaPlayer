@@ -8,6 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -323,7 +326,8 @@ private fun PresetCard(
             .fillMaxWidth()
              .background(if (isSelected) WatermelonGlass.controlSurface() else WatermelonGlass.cardSurface(), WatermelonShapes.card)
             .border(1.dp, if (isSelected) WatermelonGlass.highlightColor() else WatermelonGlass.borderColor(), WatermelonShapes.card)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { selected = isSelected }
             .padding(WatermelonSpacing.md)
     ) {
         Text(

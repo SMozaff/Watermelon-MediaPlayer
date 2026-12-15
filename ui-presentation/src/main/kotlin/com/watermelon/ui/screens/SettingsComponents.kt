@@ -40,6 +40,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,6 +87,8 @@ internal fun SettingsGroup(
     content: @Composable () -> Unit
 ) {
     var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
+    val expandLabel = stringResource(R.string.settings_expand_group, title)
+    val collapseLabel = stringResource(R.string.settings_collapse_group, title)
     WatermelonGlassSurface(
         modifier = Modifier.fillMaxWidth(),
         elevated = expanded,
@@ -94,6 +99,7 @@ internal fun SettingsGroup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(role = Role.Button) { expanded = !expanded }
+                    .semantics { stateDescription = if (expanded) collapseLabel else expandLabel }
                     .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -101,7 +107,7 @@ internal fun SettingsGroup(
                     Text(
                         text = title,
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 15.sp,
+                        style = WatermelonTypography.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -113,7 +119,7 @@ internal fun SettingsGroup(
                 }
                 WatermelonGlyph(
                     icon = R.drawable.ic_arrow_back,
-                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                    contentDescription = null,
                     modifier = Modifier.graphicsLayer { rotationZ = if (expanded) 90f else -90f }
                 )
             }
@@ -229,6 +235,7 @@ internal fun DropdownNavRow(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp)
                 .clickable(role = Role.Button) { expanded = true }
+                .semantics { stateDescription = value }
                 .padding(vertical = WatermelonSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -274,7 +281,8 @@ internal fun DropdownNavRow(
                     onClick = {
                         onSelect(option)
                         expanded = false
-                    }
+                    },
+                    modifier = Modifier.semantics { selected = option == value }
                 )
             }
         }
