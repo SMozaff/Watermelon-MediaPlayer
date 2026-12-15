@@ -89,17 +89,17 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.md)
         ) {
-            item { SettingsIntro() }
-            item { AppearanceSection(state, onStateChange) }
-            item { BrowsingSection(state, onStateChange) }
-            item { ContinueWatchingSection(state, onStateChange) }
-            item { AutoSyncSection(state, onStateChange) }
-            item { MediaToolsSection(state, onStateChange) }
-            item { PlayerSection(state, onStateChange) }
-            item { SubtitlesSection(state, onStateChange) }
-            item { LibraryAccessSection(onFolderVisibilityClick) }
-            item { PrivacySection() }
-            item {
+            item(key = "intro") { SettingsIntro() }
+            item(key = "appearance") { AppearanceSection(state, onStateChange) }
+            item(key = "browsing") { BrowsingSection(state, onStateChange) }
+            item(key = "continue") { ContinueWatchingSection(state, onStateChange) }
+            item(key = "autosync") { AutoSyncSection(state, onStateChange) }
+            item(key = "tools") { MediaToolsSection(state, onStateChange) }
+            item(key = "player") { PlayerSection(state, onStateChange) }
+            item(key = "subtitles") { SubtitlesSection(state, onStateChange) }
+            item(key = "access") { LibraryAccessSection(onFolderVisibilityClick) }
+            item(key = "privacy") { PrivacySection() }
+            item(key = "diagnostics") {
                 SettingsGroup(title = stringResource(R.string.settings_diagnostics), summary = stringResource(R.string.settings_diagnostics_summary)) {
                     NavRow(label = stringResource(R.string.settings_diagnostics), value = stringResource(R.string.tv_settings_manage), onClick = onDiagnostics)
                 }

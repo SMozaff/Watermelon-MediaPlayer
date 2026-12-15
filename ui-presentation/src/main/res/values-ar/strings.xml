@@ -519,4 +519,8 @@
     <string name="phone_v3_eyebrow">مجموعتك</string>
     <string name="phone_v3_available_items">جاهزة للتصفح</string>
     <string name="phone_v3_library_description">ابحث عن وسائطك واستكشفها في مكان واحد.</string>
+    <string name="settings_expand_group">توسيع %1$s</string>
+    <string name="settings_collapse_group">طي %1$s</string>
+    <string name="jobs_active_count">%1$d مهام وسائط نشطة</string>
+    <string name="jobs_running_queued_counts">%1$d قيد التشغيل · %2$d في الانتظار</string>
 </resources>

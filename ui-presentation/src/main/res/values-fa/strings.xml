@@ -519,4 +519,8 @@
     <string name="phone_v3_eyebrow">مجموعه شما</string>
     <string name="phone_v3_available_items">آماده مرور</string>
     <string name="phone_v3_library_description">رسانه‌های خود را جست‌وجو و مرور کنید.</string>
+    <string name="settings_expand_group">باز کردن %1$s</string>
+    <string name="settings_collapse_group">بستن %1$s</string>
+    <string name="jobs_active_count">%1$d پردازش رسانه فعال</string>
+    <string name="jobs_running_queued_counts">%1$d در حال اجرا · %2$d در صف</string>
 </resources>

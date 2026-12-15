@@ -44,13 +44,14 @@ fun MediaJobsBar(
     val headline = if (activeJobs.size == 1) {
         "${jobVerb(primary.type)}: ${jobSourceLabel(primary)}"
     } else {
-        "${activeJobs.size} media jobs running"
+        stringResource(R.string.jobs_active_count, activeJobs.size)
     }
     val progressLabel = if (activeJobs.size == 1) {
-        "${primary.progressPercent}% complete"
+        stringResource(R.string.jobs_progress_percent, primary.progressPercent.coerceIn(0, 100))
     } else {
-        "${activeJobs.count { it.state is MediaJobState.Running }} running · " +
-            "${activeJobs.count { it.state is MediaJobState.Queued }} queued"
+        stringResource(R.string.jobs_running_queued_counts,
+            activeJobs.count { it.state is MediaJobState.Running },
+            activeJobs.count { it.state is MediaJobState.Queued })
     }
 
     Row(
