@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -87,8 +88,9 @@ fun FolderListItem(
         ItemSize.XLARGE -> WatermelonSpacing.lg
     }
 
+    val fileCount = stringResource(R.string.component_file_count, folder.itemCount)
     val metaText = buildList {
-        add("${folder.itemCount} files")
+        add(fileCount)
         if (showDurations) {
             add(if (folder.totalDurationMs > 0L) formatDuration(folder.totalDurationMs) else "--:--")
         }
@@ -96,7 +98,7 @@ fun FolderListItem(
             add(formatFileSize(folder.totalSizeBytes))
         }
     }.joinToString(" · ")
-    val smallMetaText = if (itemSize == ItemSize.TINY || itemSize == ItemSize.SMALL && folder.lastModifiedAt > 0L) {
+    val smallMetaText = if ((itemSize == ItemSize.TINY || itemSize == ItemSize.SMALL) && folder.lastModifiedAt > 0L) {
         "$metaText · ${formatLastModified(folder.lastModifiedAt)}"
     } else {
         metaText
@@ -105,22 +107,20 @@ fun FolderListItem(
     val clickMod = if (interactionSource != null) {
         modifier
             .clip(WatermelonShapes.card)
-            .background(WatermelonGlass.cardSurface())
-            .border(1.dp, WatermelonGlass.borderColor(), WatermelonShapes.card)
+            .mediaCardSurface(WatermelonShapes.card)
             .clickable(interactionSource = interactionSource, indication = LocalIndication.current) {
                 onClick(folder)
             }
     } else {
         modifier
             .clip(WatermelonShapes.card)
-            .background(WatermelonGlass.cardSurface())
-            .border(1.dp, WatermelonGlass.borderColor(), WatermelonShapes.card)
+            .mediaCardSurface(WatermelonShapes.card)
             .clickable { onClick(folder) }
     }
 
     if (isGrid) {
         Column(
-            modifier = clickMod.fillMaxWidth().padding(hPad, vPad),
+            modifier = clickMod.fillMaxWidth().heightIn(min = WatermelonSpacing.minTouchTarget).padding(hPad, vPad),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
         ) {
@@ -160,7 +160,7 @@ fun FolderListItem(
         }
     } else {
         Row(
-            modifier = clickMod.fillMaxWidth().padding(hPad, vPad),
+            modifier = clickMod.fillMaxWidth().heightIn(min = WatermelonSpacing.minTouchTarget).padding(hPad, vPad),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FolderIcon(size = iconDp, isPlaylist = folder.isPlaylist)

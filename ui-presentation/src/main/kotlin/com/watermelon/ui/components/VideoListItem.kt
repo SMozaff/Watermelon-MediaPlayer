@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,19 +112,10 @@ fun VideoListItem(
         16f / 9f
     }
 
-    val selectedBorder = if (isSelected) {
-        Modifier
-            .background(WatermelonColors.Accent.copy(alpha = 0.12f), WatermelonShapes.control)
-            .border(2.dp, WatermelonColors.Accent, WatermelonShapes.control)
-    } else {
-        Modifier
-            .background(WatermelonGlass.controlSurface(), WatermelonShapes.control)
-            .border(1.dp, WatermelonGlass.borderColor(), WatermelonShapes.control)
-    }
-
     val clickModifier = Modifier
         .clip(WatermelonShapes.control)
-        .then(selectedBorder)
+        .mediaCardSurface(WatermelonShapes.control, selected = isSelected)
+        .semantics { selected = isSelected }
         .combinedClickable(onClick = onClick, onLongClick = onLongClick)
 
     if (isGrid) {
@@ -142,13 +135,13 @@ fun VideoListItem(
                 )
 
                 if (!selectionActive) {
-                    Box {
+                    Box(modifier = Modifier.align(Alignment.TopEnd)) {
                         androidx.compose.material3.IconButton(
                             onClick = { showMenu = true },
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(WatermelonSpacing.xs)
-                                .size(48.dp)
+                                .size(WatermelonSpacing.minTouchTarget)
                         ) {
                             WatermelonGlyph(
                                 icon = WatermelonIcons.MoreVert,
@@ -169,14 +162,14 @@ fun VideoListItem(
                         onClick = onClick,
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .size(48.dp)
+                            .size(WatermelonSpacing.minTouchTarget)
                             .background(WatermelonGlass.controlSurface(), androidx.compose.foundation.shape.CircleShape)
                             .border(1.dp, WatermelonGlass.borderColor(), androidx.compose.foundation.shape.CircleShape)
                     ) {
                         WatermelonGlyph(
                             icon = WatermelonIcons.Play,
                             contentDescription = stringResource(R.string.cd_play),
-                            tint = WatermelonColors.Palette.PaperWhite
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -227,12 +220,14 @@ fun VideoListItem(
                         onClick = onClick,
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .size(48.dp)
+                                .size(WatermelonSpacing.minTouchTarget)
+                                .background(WatermelonGlass.controlSurface(), androidx.compose.foundation.shape.CircleShape)
+                                .border(WatermelonSpacing.hairline, WatermelonGlass.borderColor(), androidx.compose.foundation.shape.CircleShape)
                     ) {
                         WatermelonGlyph(
                             icon = WatermelonIcons.Play,
                             contentDescription = stringResource(R.string.cd_play),
-                            tint = WatermelonColors.Palette.PaperWhite.copy(alpha = 0.8f)
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -291,7 +286,7 @@ fun VideoListItem(
                 Box {
                     androidx.compose.material3.IconButton(
                         onClick = { showMenu = true },
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(WatermelonSpacing.minTouchTarget)
                     ) {
                         WatermelonGlyph(
                             icon = WatermelonIcons.MoreVert,

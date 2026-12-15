@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -71,14 +74,12 @@ fun LabeledIconButton(
     enabled: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.onSurface
 ) {
-    val resolvedTint = when {
-        !enabled -> tint.copy(alpha = 0.38f) // Material3's standard disabled-content alpha
-        active   -> MaterialTheme.colorScheme.primary
-        else     -> tint
-    }
+    val resolvedTint = componentForeground(enabled, active, tint)
+    val role = componentRole(enabled, active)
 
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
     val pressScale = if (pressed && enabled) 0.97f else 1f
 
     // Shared by both icon variants below. These two branches used to be full near-duplicates
@@ -91,7 +92,7 @@ fun LabeledIconButton(
         // minimum constraints down, so the surface, border and clickable all grow to
         // satisfy it. Deliberately not minimumInteractiveComponentSize: that only reserves
         // spacing around the component and leaves the clickable itself undersized.
-        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+        .sizeIn(minWidth = WatermelonSpacing.minTouchTarget, minHeight = WatermelonSpacing.minTouchTarget)
         // Transform before clip so the rounded corners compress along with the content rather
         // than the clip staying fixed while the contents shrink inside it.
         .graphicsLayer {
@@ -99,18 +100,13 @@ fun LabeledIconButton(
             scaleY = pressScale
         }
         .clip(RoundedCornerShape(WatermelonShapes.Radius.small))
-        .background(
-            when {
-                active -> WatermelonColors.Accent.copy(alpha = 0.16f)
-                enabled -> WatermelonGlass.controlSurface()
-                else -> WatermelonGlass.disabledSurface()
-            }
-        )
+        .background(WatermelonGlass.surfaceFor(role))
         .border(
-            1.dp,
-            if (active) WatermelonColors.Accent.copy(alpha = 0.55f) else WatermelonGlass.borderColor(),
+            if (focused && enabled) 2.dp else WatermelonSpacing.hairline,
+            componentBorder(role, focused),
             RoundedCornerShape(WatermelonShapes.Radius.small)
         )
+        .semantics { selected = active }
         .clickable(
             enabled = enabled,
             interactionSource = interactionSource,
@@ -132,7 +128,7 @@ fun LabeledIconButton(
             ) {
                 Icon(
                     imageVector       = icon.icon,
-                    contentDescription = label,
+                    contentDescription = null, // Caption is the accessible name.
                     tint               = resolvedTint,
                     modifier           = Modifier.size(24.dp)
                 )
@@ -149,7 +145,7 @@ fun LabeledIconButton(
                     // Authored-colour assets keep their own palette per docs/ICON_SYSTEM.md,
                     // so this deliberately ignores resolvedTint where the vector variant does not.
                     painter            = painterResource(icon.icon),
-                    contentDescription = label,
+                    contentDescription = null, // Caption is the accessible name.
                     tint               = Color.Unspecified,
                     modifier           = Modifier.size(24.dp)
                 )
@@ -159,14 +155,14 @@ fun LabeledIconButton(
     }
 }
 
-/** Caption beneath the icon. Uses the `labelSmall` slot rather than a hardcoded 10.sp. */
+/** Caption beneath the icon; allow two lines for localized labels. */
 @Composable
 private fun LabeledIconButtonCaption(label: String, color: Color) {
     Text(
         text      = label,
         color     = color,
-        style     = WatermelonTypography.typography.labelSmall,
+        style     = WatermelonTypography.typography.labelMedium,
         textAlign = TextAlign.Center,
-        maxLines  = 1
+        maxLines  = 2
     )
 }

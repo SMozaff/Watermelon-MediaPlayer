@@ -496,4 +496,5 @@
     <string name="design_system_v2_default">حالت پیش‌فرض</string>
     <string name="design_system_v2_selected">حالت انتخاب‌شده</string>
     <string name="design_system_v2_disabled">حالت غیرفعال</string>
+    <string name="component_file_count">%1$d فایل</string>
 </resources>

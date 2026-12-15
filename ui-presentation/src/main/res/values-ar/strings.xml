@@ -496,4 +496,5 @@
     <string name="design_system_v2_default">الحالة الافتراضية</string>
     <string name="design_system_v2_selected">الحالة المحددة</string>
     <string name="design_system_v2_disabled">الحالة المعطلة</string>
+    <string name="component_file_count">%1$d ملفات</string>
 </resources>

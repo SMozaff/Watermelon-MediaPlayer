@@ -67,10 +67,10 @@ fun WatermelonHeader(
                     onClick = onBackClick,
                     icon = WatermelonIcons.ArrowBack,
                     contentDescription = stringResource(R.string.cd_back),
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(WatermelonSpacing.minTouchTarget)
                 )
             } else {
-                Box(modifier = Modifier.size(48.dp))
+                Box(modifier = Modifier.size(WatermelonSpacing.minTouchTarget))
             }
 
             Row(
@@ -80,7 +80,7 @@ fun WatermelonHeader(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_watermelon_logo),
-                    contentDescription = stringResource(R.string.cd_app_logo),
+                    contentDescription = null, // Decorative brand mark next to the screen title.
                     tint = androidx.compose.ui.graphics.Color.Unspecified,
                     modifier = Modifier
                         .size(28.dp)
@@ -93,7 +93,7 @@ fun WatermelonHeader(
                     fontWeight = FontWeight.SemiBold,
                     // Long folder names used to wrap and be clipped by the fixed header
                     // height; ellipsize instead so the trailing actions stay on one row.
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -109,7 +109,7 @@ fun WatermelonHeader(
                         onClick = onJobsClick,
                         icon = WatermelonIcons.Jobs,
                         contentDescription = stringResource(R.string.cd_jobs),
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(WatermelonSpacing.minTouchTarget)
                     )
                 }
                 if (showSettingsButton) {
@@ -117,7 +117,7 @@ fun WatermelonHeader(
                         onClick = onSettingsClick,
                         icon = WatermelonIcons.Settings,
                         contentDescription = stringResource(R.string.cd_settings),
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(WatermelonSpacing.minTouchTarget)
                     )
                 }
                 if (showMenuButton) {
@@ -125,7 +125,7 @@ fun WatermelonHeader(
                         onClick = onMenuClick,
                         icon = WatermelonIcons.MoreVert,
                         contentDescription = stringResource(R.string.cd_menu),
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(WatermelonSpacing.minTouchTarget)
                     )
                 }
             }
