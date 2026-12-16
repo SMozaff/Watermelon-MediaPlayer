@@ -67,7 +67,7 @@ A test being implemented is not equivalent to PASS. Android rows remain NOT RUN 
 
 | ID | Fixture / condition | Expected | Current status | Evidence |
 | --- | --- | --- | --- | --- |
-| C1 | 320×180 + BALANCED | no upscaling | NOT RUN | `VideoCompressionInstrumentedTest` |
+| C1 | 320×180 + SHARE_READY | no upscaling; isolate resize behavior from C9 size rejection | NOT RUN | `VideoCompressionInstrumentedTest` |
 | C2 | 1080p + SMALL_FILE | short side 480 | NOT RUN | test source |
 | C3 | portrait | portrait display semantics preserved | NOT RUN | test source |
 | C4 | 1 MiB target | bytes/error recorded; <= +5% acceptance policy | NOT RUN | test source |
