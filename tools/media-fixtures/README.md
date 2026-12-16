@@ -7,8 +7,8 @@ Phase 0 uses generated synthetic media instead of anonymous binary samples. `gen
 On Debian 13 with package `ffmpeg=7:7.1.5-0+deb13u1`:
 
 ```bash
-tools/media-fixtures/generate.sh testdata/media/generated
-tools/media-fixtures/verify.py
+bash tools/media-fixtures/generate.sh testdata/media/generated
+python3 tools/media-fixtures/verify.py
 ```
 
 The generator refuses a different FFmpeg version by default. `ALLOW_FFMPEG_VERSION_MISMATCH=1` is available only for investigation; results produced under a different version are **not** accepted against the checked manifest.
