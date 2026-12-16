@@ -108,7 +108,7 @@ internal fun buildTargetSizePlan(targetSizeMb: Int, durationMs: Long?): Compress
  * COMPRESS job whose real output size isn't smaller than the source, as a second guard against
  * any other path to oversized output (e.g. mux overhead on an already-minimal source).
  *
- * NOT run on-device.
+ * Phase 0 instrumentation exercises this path on an Android emulator.
  */
 @OptIn(UnstableApi::class)
 class VideoCompressor(
@@ -200,7 +200,7 @@ class VideoCompressor(
         // overhead could in theory still land the output slightly above source size on a
         // source that was already near-minimal bitrate. Source size is captured here, before
         // the job starts, and compared against the real output size in
-        // MediaJobManager.onCompleted via exportResult.fileSizeBytes -- see that method.
+        // MediaJobManager.onCompleted via the real staged file length -- see that method.
         val sourceSizeBytes = sourceInfo.sizeBytes
 
         val mediaItem = MediaItem.fromUri(inputUri)
@@ -218,7 +218,14 @@ class VideoCompressor(
         val sourceShortSide = sourceInfo.shortSidePx
         val videoEffects: List<Effect> =
             if (shouldDownscale(sourceShortSide, plan.targetShortSidePx)) {
-                listOf(Presentation.createForShortSide(plan.targetShortSidePx))
+                // Media3's short-side helper may derive an odd opposite side (for example
+                // 853x480 from 16:9). Some H.264 encoders reject odd dimensions. Pinned
+                // Media3 1.11.0 provides copyWithUnsetSideRoundedTo; round the derived side
+                // to an even value while preserving the requested short side.
+                listOf(
+                    Presentation.createForShortSide(plan.targetShortSidePx)
+                        .copyWithUnsetSideRoundedTo(2),
+                )
             } else {
                 if (sourceShortSide == null) {
                     FileLogger.e(
