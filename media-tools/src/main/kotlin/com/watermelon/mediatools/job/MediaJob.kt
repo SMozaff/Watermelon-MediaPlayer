@@ -9,8 +9,8 @@ import kotlinx.serialization.Serializable
  * [state] is [MediaJobState.Running] — Transformer has no push-based progress stream.
  *
  * [requestedStartMs] / [requestedEndMs]: TRIM-only, null for other job types. The range the
- * user actually asked for, before keyframe-snapping. MediaJobManager uses this to compute
- * [MediaJobState.Completed.actualTrimRangeMs] once the real output duration is known and to
+ * user actually asked for. MediaJobManager combines the requested start with the measured
+ * output duration to populate [MediaJobState.Completed.actualTrimRangeMs] and to
  * reject broken exports that silently publish a full-length copy instead of a trimmed file.
  *
  * [sourceSizeBytes]: COMPRESS-only, null for other job types. The source file's size at job
@@ -51,10 +51,10 @@ sealed class MediaJobState {
      * [MediaJob.inputUri]. False for EXTRACT_AUDIO (source video isn't replaced) and false
      * again once the user has answered (see MediaJobManager.resolveOriginalFileDecision).
      *
-     * [actualTrimRangeMs]: TRIM-only, null for other job types. Populated with the real
-     * (startMs, endMs) of the output file after a keyframe-snapped cut, which can differ
-     * slightly from what the user selected (see VideoTrimmer). UI should show this instead
-     * of silently assuming the exact requested range was honored.
+     * [actualTrimRangeMs]: TRIM-only, null for other job types. The start is the requested
+     * source start and the end is derived from the measured output duration. It is useful
+     * evidence for duration drift, but it does not independently prove a different source
+     * start timestamp. Phase 0 records this limitation rather than calling it keyframe snap.
      *
      * [outputSizeBytes]: COMPRESS-only for now, used by UI to show before/after size and
      * saved percentage in the original-file decision dialog.
