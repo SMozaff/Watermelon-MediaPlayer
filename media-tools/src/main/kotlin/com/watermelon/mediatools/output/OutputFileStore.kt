@@ -45,6 +45,7 @@ class OutputFileStore(
     private val mp3RelativePath: () -> String = { "Music/Watermelon" },
     private val compressedRelativePath: () -> String = { "Movies/Watermelon/compressed" },
     private val trimmedRelativePath: () -> String = { "Movies/Watermelon/trimmed" },
+    private val mediaOutputInspector: MediaOutputInspector = MediaOutputInspector(),
 ) : MediaJobOutputStore {
 
     /**
@@ -80,6 +81,15 @@ class OutputFileStore(
         val stagingFile = File(stagingPath)
         if (!stagingFile.isFile || stagingFile.length() <= 0L) {
             FileLogger.e(TAG, "publish called with missing or empty staging output: $stagingPath")
+            return null
+        }
+
+        val validation = mediaOutputInspector.validate(type, stagingPath)
+        if (!validation.isValid) {
+            FileLogger.e(
+                TAG,
+                "refusing to publish invalid output type=$type path=$stagingPath reason=${validation.reason}",
+            )
             return null
         }
 
