@@ -30,6 +30,7 @@ import java.util.UUID
 private const val TAG = "MediaJobManager"
 private const val PROGRESS_POLL_MS = 250L
 
+@OptIn(UnstableApi::class)
 internal fun classifyTransformerFailure(errorCode: Int): MediaFailureCategory =
     when (errorCode) {
         ExportException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
