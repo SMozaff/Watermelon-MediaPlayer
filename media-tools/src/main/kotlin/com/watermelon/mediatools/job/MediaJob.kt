@@ -41,6 +41,35 @@ data class MediaJob(
 @Serializable
 enum class MediaJobType { EXTRACT_AUDIO, TRIM, COMPRESS }
 
+/** Phase 0 structured failure taxonomy. New categories may be added without changing job flow. */
+@Serializable
+enum class MediaFailureCategory {
+    SOURCE_NOT_FOUND,
+    SOURCE_UNREADABLE,
+    SOURCE_UNSUPPORTED,
+    SOURCE_CORRUPT,
+    NO_AUDIO_TRACK,
+    UNSUPPORTED_PCM_FORMAT,
+    UNSUPPORTED_CHANNEL_LAYOUT,
+    CODEC_UNAVAILABLE,
+    CODEC_INIT_FAILED,
+    TRANSFORM_FAILED,
+    ENCODER_FAILED,
+    MUXER_FAILED,
+    OUTPUT_VALIDATION_FAILED,
+    OUTPUT_PUBLISH_FAILED,
+    PERMISSION_DENIED,
+    STORAGE_FULL,
+    CANCELLED,
+    UNKNOWN,
+}
+
+class MediaProcessingException(
+    val category: MediaFailureCategory,
+    message: String,
+    cause: Throwable? = null,
+) : IllegalStateException(message, cause)
+
 sealed class MediaJobState {
     data object Queued : MediaJobState()
     data object Running : MediaJobState()
@@ -70,6 +99,9 @@ sealed class MediaJobState {
         val outputSizeBytes: Long? = null,
         val transformEvidence: MediaTransformEvidence? = null,
     ) : MediaJobState()
-    data class Failed(val reason: String) : MediaJobState()
+    data class Failed(
+        val reason: String,
+        val category: MediaFailureCategory = MediaFailureCategory.UNKNOWN,
+    ) : MediaJobState()
     data object Cancelled : MediaJobState()
 }
