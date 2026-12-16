@@ -18,6 +18,7 @@ import com.watermelon.mediatools.job.MediaJobManager
 import com.watermelon.mediatools.job.MediaJobState
 import com.watermelon.mediatools.output.OutputFileStore
 import java.io.File
+import java.util.Properties
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.filterNotNull
@@ -38,6 +39,18 @@ class Phase0MediaBenchmarkInstrumentedTest {
     private val instrumentationContext = instrumentation.context
     private val targetContext = instrumentation.targetContext
     private val arguments = InstrumentationRegistry.getArguments()
+    private val benchmarkProperties: Properties by lazy {
+        Properties().apply {
+            runCatching {
+                instrumentationContext.assets.open("phase0-benchmark.properties").use { input ->
+                    load(input)
+                }
+            }
+        }
+    }
+
+    private fun benchmarkArgument(name: String): String? =
+        arguments.getString(name) ?: benchmarkProperties.getProperty(name)
 
     @Test
     fun benchmarkSupport_statisticsPreserveFailuresAndMeasuredCounts() {
@@ -72,13 +85,15 @@ class Phase0MediaBenchmarkInstrumentedTest {
     @Test
     fun phase0CurrentEngineBaseline() {
         // The merge-blocking instrumentation lane compiles and loads this test but
-        // does not run expensive performance repetitions. AndroidJUnitRunner reports JUnit
-        // assumptions as failures in this configuration, so make the opt-out an ordinary
-        // successful smoke return. The dedicated evidence workflow passes "true".
-        if (arguments.getString("runPhase0Benchmarks") != "true") return
+        // does not run expensive performance repetitions. The dedicated evidence workflow
+        // writes an androidTest asset instead of passing custom runner arguments: the latter
+        // caused AGP/Android 14 to attempt instrumentation against USER_CURRENT (-2) and
+        // report zero executed tests. Physical-device operators may still override with
+        // normal instrumentation arguments.
+        if (benchmarkArgument("runPhase0Benchmarks") != "true") return
 
-        val repetitions = maxOf(3, arguments.getString("phase0Repetitions")?.toIntOrNull() ?: 3)
-        val commit = arguments.getString("phase0Commit")
+        val repetitions = maxOf(3, benchmarkArgument("phase0Repetitions")?.toIntOrNull() ?: 3)
+        val commit = benchmarkArgument("phase0Commit")
         val runId = UUID.randomUUID().toString()
         val evidenceDirectory = requireNotNull(targetContext.getExternalFilesDir("phase0-benchmarks"))
         evidenceDirectory.deleteRecursively()
