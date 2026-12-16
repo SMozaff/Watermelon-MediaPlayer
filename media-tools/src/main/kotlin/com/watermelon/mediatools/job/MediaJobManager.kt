@@ -513,7 +513,7 @@ class MediaJobManager(
                     setStateIfNotTerminal(
                         id,
                         MediaJobState.Failed(
-                            "Compression produced a file (${exportResult.fileSizeBytes} bytes) that " +
+                            "Compression produced a file ($actualOutputSizeBytes bytes) that " +
                                 "isn't smaller than the original (${job.sourceSizeBytes} bytes). Try a more " +
                                 "aggressive preset.",
                             MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
