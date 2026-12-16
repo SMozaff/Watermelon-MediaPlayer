@@ -11,6 +11,7 @@ import androidx.media3.transformer.Transformer
 import com.watermelon.common.util.FileLogger
 import com.watermelon.mediatools.output.MediaJobOutputStore
 import com.watermelon.mediatools.output.OutputNaming
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,6 +63,11 @@ class MediaJobManager(
      * so recent outcomes survive a restart.
      */
     private val jobHistory: MediaJobHistory = MediaJobHistory(),
+    /**
+     * Blocking media I/O dispatcher. Default remains Dispatchers.IO; injected in tests so
+     * callback ordering can be proven without sleeps or real thread scheduling.
+     */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /**
      * Phase 0 deterministic-test seam: invoked only after publication has returned a URI and
      * immediately before the manager attempts the terminal Completed transition. Production
@@ -134,7 +140,7 @@ class MediaJobManager(
         startJobServiceIfNeeded()
         FileLogger.i(TAG, "coroutine job registered id=$id type=$type")
 
-        progressPollers[id] = scope.launch(Dispatchers.IO) {
+        progressPollers[id] = scope.launch(ioDispatcher) {
             try {
                 work { pct ->
                     _jobs.update { list ->
@@ -172,7 +178,7 @@ class MediaJobManager(
      * of a large video.
      */
     private fun completeJob(id: String) {
-        scope.launch(Dispatchers.IO) { finishJob(id) }
+        scope.launch(ioDispatcher) { finishJob(id) }
     }
 
     /**
