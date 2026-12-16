@@ -399,7 +399,8 @@ class MediaJobManager(
      */
     fun onStartFailure(id: String, failure: Exception) {
         stopPolling(id)
-        transformers.remove(id)?.cancel()
+        // start() threw before a running export existed; cancel() may itself reject that state.
+        transformers.remove(id)
         failCleanup(id)
         setStateIfNotTerminal(id, MediaJobState.Failed(failure.message ?: "Could not start media processing"))
         FileLogger.e(TAG, "transformer failed to start id=$id", failure)
