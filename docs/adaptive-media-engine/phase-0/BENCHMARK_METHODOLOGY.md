@@ -116,7 +116,7 @@ For each operation's **measured** repetitions:
 
 Failures remain present in raw evidence and in counts. Timing statistics are based on successful outputs because failed processing time is not equivalent to successful throughput.
 
-`statisticallyLimited=true` is emitted when fewer than three measured attempts are present.
+`statisticallyLimited=true` is emitted when fewer than three **successful measured timing samples** are present, regardless of the total attempted repetition count.
 
 ## Execution classes
 

@@ -42,6 +42,15 @@ class VideoCompressorPlanTest {
     }
 
     @Test
+    fun extremeTargetOnVeryShortClip_saturatesInsteadOfWrappingBitrate() {
+        val plan = buildTargetSizePlan(targetSizeMb = 9_999, durationMs = 1L)
+
+        assertTrue(plan.videoBitrateBps == Int.MAX_VALUE - 128_000)
+        assertTrue(plan.videoBitrateBps > 0)
+        assertTrue(plan.targetShortSidePx == 1080)
+    }
+
+    @Test
     fun unknownSourceSize_isFailSafeAndNeverRequestsResize() {
         assertFalse(shouldDownscale(sourceShortSidePx = null, targetShortSidePx = 720))
     }

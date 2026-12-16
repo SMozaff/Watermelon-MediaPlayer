@@ -1,6 +1,6 @@
 # Watermelon Adaptive Media Engine — Development Plan
 
-**Status:** Phase 0 baseline/correctness execution active in PR #102; Phase 1+ production engine architecture remains **not implemented**.  
+**Status:** Phase 0 baseline/correctness execution active in PR #103; Phase 1+ production engine architecture remains **not implemented**.  
 **Prepared:** 2026-12-16.  
 **Repository:** [SMozaff/Watermelon-MediaPlayer](https://github.com/SMozaff/Watermelon-MediaPlayer).  
 **Verified planning baseline:** `main` at `05429b6f09eeb476836db6b790f17914527500d8` (build-judge, CodeQL and dependency-submission checks passed on that SHA).  
@@ -110,7 +110,7 @@ Phases are dependency ordered. Each stage is an independently reviewable PR or s
 
 ### Phase 0: mandatory fixture and benchmark baseline
 
-**Execution workspace:** restored branch `phase-0/media-baseline-and-hardware-compatibility`, continuation PR #102. PR #101 was merged before the Phase 0 gate was satisfied and is historical lineage, not acceptance.
+**Execution workspace:** branch `phase-0/media-baseline-and-hardware-compatibility`, continuation PR #103. PRs #101 and #102 were merged before the Phase 0 gate was satisfied and are historical lineage, not acceptance.
 
 **Current evidence package:** [`docs/adaptive-media-engine/phase-0/`](adaptive-media-engine/phase-0/PHASE_0_REPORT.md), including the formal [acceptance gate](adaptive-media-engine/phase-0/PHASE_0_ACCEPTANCE.md).
 

@@ -181,7 +181,9 @@ class Mp3ExtractionInstrumentedTest {
                 val inspection = inspector.inspect(output.absolutePath)
                 assertNotNull(inspection.durationMs)
                 assertDurationClose(result.durationUs / 1_000L, inspection.durationMs)
-                assertTrue(inspection.tracks.single().lastSampleTimeUs!! > 0L)
+                val validation = inspector.validate(MediaJobType.EXTRACT_AUDIO, output.absolutePath)
+                assertTrue(validation.reason ?: "flushed MP3 failed validation", validation.isValid)
+                assertTrue("flushed MP3 is empty", output.length() > 0L)
             } finally {
                 output.delete()
             }

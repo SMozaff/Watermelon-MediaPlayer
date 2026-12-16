@@ -97,12 +97,15 @@ class MediaJobCancellationRaceTest {
         val allowCommitAttempt = CountDownLatch(1)
         val publishedUri = Uri.parse("content://watermelon/phase0/published-b")
         val store = RecordingOutputStore { publishedUri }
-        val jobs = manager(store) {
-            beforeCommitEntered.countDown()
-            check(allowCommitAttempt.await(5, TimeUnit.SECONDS)) {
-                "test did not release terminal completion barrier"
-            }
-        }
+        val jobs = manager(
+            store,
+            beforeTerminalCompletionCommit = {
+                beforeCommitEntered.countDown()
+                check(allowCommitAttempt.await(5, TimeUnit.SECONDS)) {
+                    "test did not release terminal completion barrier"
+                }
+            },
+        )
 
         val id = jobs.registerCoroutineJob(
             MediaJobType.EXTRACT_AUDIO,
@@ -153,10 +156,9 @@ class MediaJobCancellationRaceTest {
 
         val job = jobs.jobs.value.single()
         assertTrue(job.state is MediaJobState.Failed)
-        assertEquals(
-            "Output could not be published",
-            (job.state as MediaJobState.Failed).reason,
-        )
+        val failed = job.state as MediaJobState.Failed
+        assertEquals(MediaFailureCategory.OUTPUT_PUBLISH_FAILED, failed.category)
+        assertTrue("publication failure should retain a useful reason", failed.reason.isNotBlank())
         assertEquals(
             listOf("/tmp/out-publication-failure.mp3"),
             store.deletedStaging.toList(),

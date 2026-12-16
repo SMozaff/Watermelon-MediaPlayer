@@ -30,6 +30,7 @@ import java.util.UUID
 private const val TAG = "MediaJobManager"
 private const val PROGRESS_POLL_MS = 250L
 
+@OptIn(UnstableApi::class)
 internal fun classifyTransformerFailure(errorCode: Int): MediaFailureCategory =
     when (errorCode) {
         ExportException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
@@ -513,7 +514,7 @@ class MediaJobManager(
                     setStateIfNotTerminal(
                         id,
                         MediaJobState.Failed(
-                            "Compression produced a file (${exportResult.fileSizeBytes} bytes) that " +
+                            "Compression produced a file ($actualOutputSizeBytes bytes) that " +
                                 "isn't smaller than the original (${job.sourceSizeBytes} bytes). Try a more " +
                                 "aggressive preset.",
                             MediaFailureCategory.OUTPUT_VALIDATION_FAILED,

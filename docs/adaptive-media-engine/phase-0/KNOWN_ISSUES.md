@@ -93,8 +93,8 @@
 - **Severity:** Gate blocker while unresolved
 - **Status:** IN PROGRESS
 - **Operation:** All
-- **Reproduction:** compare the active PR head with the latest completed workflow evidence.
-- **Evidence:** PR #102 checks and `PHASE_0_ACCEPTANCE.md`.
+- **Reproduction:** compare the active PR #103 head with the latest completed workflow evidence.
+- **Evidence:** PR #103 checks and `PHASE_0_ACCEPTANCE.md`.
 - **Impact:** implementation cannot be called accepted based on older #101 CI.
 - **Workaround:** require final-head build-judge/CodeQL/parity and Phase 0 fixture/instrumentation evidence; classify external failures explicitly.
 - **Ownership:** Phase 0.

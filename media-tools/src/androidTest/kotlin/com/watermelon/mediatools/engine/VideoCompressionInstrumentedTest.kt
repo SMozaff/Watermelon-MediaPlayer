@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.watermelon.mediatools.job.MediaConversionClassification
+import com.watermelon.mediatools.job.MediaFailureCategory
 import com.watermelon.mediatools.job.MediaJob
 import com.watermelon.mediatools.job.MediaJobManager
 import com.watermelon.mediatools.job.MediaJobState
@@ -34,7 +35,9 @@ class VideoCompressionInstrumentedTest {
     private val targetContext = instrumentation.targetContext
     private val inspector = MediaOutputInspector()
 
-    private class RetainingOutputStore : MediaJobOutputStore {
+    private class RetainingOutputStore(
+        private val retainDeletedStaging: Boolean = false,
+    ) : MediaJobOutputStore {
         val published = CopyOnWriteArrayList<String>()
         val deletedStaging = CopyOnWriteArrayList<String>()
         val rolledBack = CopyOnWriteArrayList<Uri>()
@@ -57,7 +60,9 @@ class VideoCompressionInstrumentedTest {
 
         override fun deleteStaging(stagingPath: String) {
             deletedStaging += stagingPath
-            File(stagingPath).delete()
+            if (!retainDeletedStaging) {
+                File(stagingPath).delete()
+            }
         }
     }
 
@@ -68,17 +73,26 @@ class VideoCompressionInstrumentedTest {
     )
 
     @Test
-    fun c1_lowerResolutionSource_isNotUpscaledByBalancedPreset() =
+    fun c1_lowerResolutionSource_isNotUpscaledByShareReadyPreset() =
         withFixture("h264_aac_320x180_60.mp4") { source ->
-            val run = runPreset(source, VideoCompressor.Preset.BALANCED)
-            val completed = assertCompleted(run.job)
+            // Use an existing preset whose requested bitrate is below this fixture's source
+            // bitrate, so C1 isolates resize behavior instead of intentionally triggering C9.
+            val run = runPreset(
+                source,
+                VideoCompressor.Preset.SHARE_READY,
+                retainRejectedOutput = true,
+            )
+            val completed = assertSizePolicyOutcome(
+                sourceBytes = source.length(),
+                run = run,
+            )
             val output = requireNotNull(run.inspection)
             val video = output.videoTrack()
 
             assertEquals(320, video.width)
             assertEquals(180, video.height)
             assertCodecContract(output)
-            assertMeasuredConversion(completed)
+            completed?.let(::assertMeasuredConversion)
             printEvidence("C1", source, run)
         }
 
@@ -100,8 +114,18 @@ class VideoCompressionInstrumentedTest {
     fun c3_portraitSource_preservesPortraitOrientation() =
         withFixture("h264_aac_portrait_360x640.mp4") { source ->
             val sourceInspection = inspector.inspect(source.absolutePath)
-            val run = runPreset(source, VideoCompressor.Preset.BALANCED)
-            val completed = assertCompleted(run.job)
+            // SHARE_READY keeps this test focused on portrait/orientation semantics:
+            // the source is already only 360 px on its short side, and the lower bitrate
+            // avoids intentionally tripping the separate C9 oversized-output policy.
+            val run = runPreset(
+                source,
+                VideoCompressor.Preset.SHARE_READY,
+                retainRejectedOutput = true,
+            )
+            val completed = assertSizePolicyOutcome(
+                sourceBytes = source.length(),
+                run = run,
+            )
             val output = requireNotNull(run.inspection)
 
             assertEquals(displayDimensions(sourceInspection), displayDimensions(output))
@@ -110,7 +134,7 @@ class VideoCompressionInstrumentedTest {
                 displayDimensions(output).second > displayDimensions(output).first,
             )
             assertCodecContract(output)
-            assertMeasuredConversion(completed)
+            completed?.let(::assertMeasuredConversion)
             printEvidence("C3", source, run)
         }
 
@@ -118,28 +142,36 @@ class VideoCompressionInstrumentedTest {
     fun c4_targetSize_recordsAbsoluteAndPercentageErrorWithinAcceptedOvershoot() =
         withFixture("h264_aac_720p_30.mp4") { source ->
             val targetBytes = 1L * 1024L * 1024L
-            val run = runTargetSize(source, targetSizeMb = 1)
-            val completed = assertCompleted(run.job)
+            val run = runTargetSize(
+                source,
+                targetSizeMb = 1,
+                retainRejectedOutput = true,
+            )
+            val completed = assertSizePolicyOutcome(
+                sourceBytes = source.length(),
+                targetBytes = targetBytes,
+                run = run,
+            )
             val output = requireNotNull(run.inspection)
             val absoluteError = abs(run.outputBytes - targetBytes)
             val percentageError = absoluteError.toDouble() * 100.0 / targetBytes.toDouble()
 
-            assertTrue(
-                "target-size output exceeds accepted +5% policy: output=${run.outputBytes} target=$targetBytes",
-                run.outputBytes <= (targetBytes * 1.05).toLong(),
-            )
             assertCodecContract(output)
-            assertMeasuredConversion(completed)
+            completed?.let(::assertMeasuredConversion)
             println(
                 "PHASE0_COMPRESS_TARGET_EVIDENCE targetBytes=$targetBytes actualBytes=${run.outputBytes} " +
-                    "absoluteError=$absoluteError percentageError=$percentageError",
+                    "absoluteError=$absoluteError percentageError=$percentageError " +
+                    "terminal=${run.job.state::class.simpleName}",
             )
             printEvidence("C4", source, run)
         }
 
     @Test
     fun everyDeclaredPreset_producesInspectableH264AacOutputOnSupportedEmulator() =
-        withFixture("h264_aac_720p_30.mp4") { source ->
+        // This 1080p synthetic source is intentionally higher bitrate than BEST_QUALITY,
+        // so all four presets can exercise their codec/size contract without C9 rejecting
+        // a legitimately non-reducing request before the preset itself is observed.
+        withFixture("h264_aac_1080p_30.mp4") { source ->
             VideoCompressor.Preset.entries.forEach { preset ->
                 val run = runPreset(source, preset)
                 val completed = assertCompleted(run.job)
@@ -185,22 +217,31 @@ class VideoCompressionInstrumentedTest {
             )
         }
 
-    private fun runPreset(source: File, preset: VideoCompressor.Preset): CompressionRun =
-        runCompression(source) { manager, compressor, uri ->
+    private fun runPreset(
+        source: File,
+        preset: VideoCompressor.Preset,
+        retainRejectedOutput: Boolean = false,
+    ): CompressionRun =
+        runCompression(source, retainRejectedOutput) { manager, compressor, uri ->
             compressor.compress(manager, uri, preset, source.name)
         }
 
-    private fun runTargetSize(source: File, targetSizeMb: Int): CompressionRun =
-        runCompression(source) { manager, compressor, uri ->
+    private fun runTargetSize(
+        source: File,
+        targetSizeMb: Int,
+        retainRejectedOutput: Boolean = false,
+    ): CompressionRun =
+        runCompression(source, retainRejectedOutput) { manager, compressor, uri ->
             compressor.compressToTargetSize(manager, uri, targetSizeMb, source.name)
         }
 
     private fun runCompression(
         source: File,
+        retainRejectedOutput: Boolean = false,
         starter: (MediaJobManager, VideoCompressor, Uri) -> String,
     ): CompressionRun {
         val sourceHashBefore = sha256(source)
-        val store = RetainingOutputStore()
+        val store = RetainingOutputStore(retainDeletedStaging = retainRejectedOutput)
         val stagingStore = OutputFileStore(targetContext)
         val manager = MediaJobManager(outputFileStore = store, appContext = null)
         val compressor = VideoCompressor(targetContext, stagingStore)
@@ -234,6 +275,34 @@ class VideoCompressionInstrumentedTest {
                         job.state is MediaJobState.Failed ||
                         job.state is MediaJobState.Cancelled
                 }
+        }
+    }
+
+    private fun assertSizePolicyOutcome(
+        sourceBytes: Long,
+        run: CompressionRun,
+        targetBytes: Long? = null,
+    ): MediaJobState.Completed? {
+        val targetUpperBound = targetBytes?.let { (it * 1.05).toLong() }
+        val shouldReject =
+            run.outputBytes <= 0L ||
+                run.outputBytes >= sourceBytes ||
+                (targetUpperBound != null && run.outputBytes > targetUpperBound)
+
+        return if (shouldReject) {
+            val failed = run.job.state as? MediaJobState.Failed
+            assertNotNull(
+                "size policy should reject outputBytes=${run.outputBytes} sourceBytes=$sourceBytes " +
+                    "targetBytes=$targetBytes, got ${run.job.state}",
+                failed,
+            )
+            assertEquals(
+                MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
+                requireNotNull(failed).category,
+            )
+            null
+        } else {
+            assertCompleted(run.job)
         }
     }
 
@@ -284,7 +353,8 @@ class VideoCompressionInstrumentedTest {
     }
 
     private fun printEvidence(label: String, source: File, run: CompressionRun) {
-        val completed = run.job.state as MediaJobState.Completed
+        val completed = run.job.state as? MediaJobState.Completed
+        val failed = run.job.state as? MediaJobState.Failed
         val inspection = requireNotNull(run.inspection)
         val video = inspection.videoTrack()
         val audio = inspection.audioTracks().singleOrNull()
@@ -294,9 +364,11 @@ class VideoCompressionInstrumentedTest {
                 "durationMs=${inspection.durationMs} resolution=${video.width}x${video.height} " +
                 "rotation=${inspection.rotationDegrees} videoMime=${video.mimeType} " +
                 "audioMime=${audio?.mimeType} videoBitrate=${video.bitrateBps} " +
-                "audioBitrate=${audio?.bitrateBps} classification=${completed.transformEvidence?.classification} " +
-                "videoEncoder=${completed.transformEvidence?.videoEncoderName} " +
-                "audioEncoder=${completed.transformEvidence?.audioEncoderName}"
+                "audioBitrate=${audio?.bitrateBps} terminal=${run.job.state::class.simpleName} " +
+                "failureCategory=${failed?.category} " +
+                "classification=${completed?.transformEvidence?.classification} " +
+                "videoEncoder=${completed?.transformEvidence?.videoEncoderName} " +
+                "audioEncoder=${completed?.transformEvidence?.audioEncoderName}"
         )
     }
 

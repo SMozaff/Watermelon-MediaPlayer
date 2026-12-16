@@ -205,7 +205,7 @@ class DeviceMediaCapabilityProfiler(
                 NumericRangeRecord(it.lower.toLong(), it.upper.toLong())
             },
             frameRateRange = video?.supportedFrameRates?.let {
-                DecimalRangeRecord(it.lower, it.upper)
+                DecimalRangeRecord(it.lower.toDouble(), it.upper.toDouble())
             },
             maxInputChannelCount = audio?.maxInputChannelCount,
             complexityRange = encoder?.complexityRange?.let {

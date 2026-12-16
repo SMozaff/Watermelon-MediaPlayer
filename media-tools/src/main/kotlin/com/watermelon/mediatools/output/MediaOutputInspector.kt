@@ -45,8 +45,11 @@ class MediaOutputValidationException(message: String) : IllegalStateException(me
  * container-name enum. [containerMimeType] therefore records MediaMetadataRetriever's reported
  * MIME type; host-side ffprobe remains the stronger container probe in fixture/CI evidence.
  *
- * Validation also seeks near the declared end of each track and walks to EOS. This catches
- * fast-start files whose headers remain readable after their media payload was truncated.
+ * Validation also seeks near the declared end of tracks where Android exposes a seekable
+ * sample timeline. This catches fast-start files whose headers remain readable after their
+ * media payload was truncated. Android MP3 extraction can expose duration/format while an
+ * EOS seek yields no sample timestamp; MP3 validation therefore uses parseability, track
+ * identity, positive duration and non-zero bytes rather than fabricating an EOS timestamp.
  */
 class MediaOutputInspector {
 
@@ -103,10 +106,21 @@ class MediaOutputInspector {
         val incompleteTrack = inspection.tracks.firstOrNull { track ->
             val durationUs = track.durationUs
             val lastSampleUs = track.lastSampleTimeUs
-            durationUs != null && durationUs > 0L && (
-                lastSampleUs == null ||
-                    lastSampleUs < durationUs - endCoverageToleranceUs(durationUs)
-                )
+            // Android's MP3 extractor can report a valid duration/track while seekTo near
+            // EOS leaves sampleTime unset. Do not turn that platform limitation into a
+            // false invalid-output verdict for MP3. MP3 still must parse as audio/mpeg,
+            // have one audio track, be non-empty and have a sane positive duration.
+            val mp3SampleTimelineUnavailable =
+                type == MediaJobType.EXTRACT_AUDIO &&
+                    track.mimeType == "audio/mpeg" &&
+                    lastSampleUs == null
+            durationUs != null &&
+                durationUs > 0L &&
+                !mp3SampleTimelineUnavailable &&
+                (
+                    lastSampleUs == null ||
+                        lastSampleUs < durationUs - endCoverageToleranceUs(durationUs)
+                    )
         }
         if (incompleteTrack != null) {
             return invalid(
