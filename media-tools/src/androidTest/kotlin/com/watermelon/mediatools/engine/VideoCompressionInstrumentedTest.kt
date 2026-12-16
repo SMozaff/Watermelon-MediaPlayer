@@ -68,9 +68,11 @@ class VideoCompressionInstrumentedTest {
     )
 
     @Test
-    fun c1_lowerResolutionSource_isNotUpscaledByBalancedPreset() =
+    fun c1_lowerResolutionSource_isNotUpscaledByShareReadyPreset() =
         withFixture("h264_aac_320x180_60.mp4") { source ->
-            val run = runPreset(source, VideoCompressor.Preset.BALANCED)
+            // Use an existing preset whose requested bitrate is below this fixture's source
+            // bitrate, so C1 isolates resize behavior instead of intentionally triggering C9.
+            val run = runPreset(source, VideoCompressor.Preset.SHARE_READY)
             val completed = assertCompleted(run.job)
             val output = requireNotNull(run.inspection)
             val video = output.videoTrack()
