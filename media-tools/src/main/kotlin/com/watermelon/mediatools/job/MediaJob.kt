@@ -58,12 +58,17 @@ sealed class MediaJobState {
      *
      * [outputSizeBytes]: COMPRESS-only for now, used by UI to show before/after size and
      * saved percentage in the original-file decision dialog.
+     *
+     * [transformEvidence]: TRIM/COMPRESS Media3 evidence captured from ExportResult. It records
+     * the conversion processes and encoder/codec fields without inferring STREAM_COPY from a
+     * coarser TRANSMUXED signal.
      */
     data class Completed(
         val outputUri: String,
         val awaitingOriginalFileDecision: Boolean = false,
         val actualTrimRangeMs: Pair<Long, Long>? = null,
         val outputSizeBytes: Long? = null,
+        val transformEvidence: MediaTransformEvidence? = null,
     ) : MediaJobState()
     data class Failed(val reason: String) : MediaJobState()
     data object Cancelled : MediaJobState()
