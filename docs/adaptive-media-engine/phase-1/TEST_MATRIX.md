@@ -5,7 +5,7 @@ All tests below are part of the repository and run in the existing CI gates:
 - `build-judge` → `:app:assembleDebug`, module JVM unit tests (including `:media-tools:testDebugUnitTest`), `lint`, interface and hardcoded-string gates;
 - the `media-tools` instrumentation job → compiles and runs `:media-tools:connectedAndroidTest` on an API 34 emulator.
 
-Exact-head CI is the authoritative pass/fail evidence; see the PR checks. No Phase 0 device or benchmark claim is implied by these tests.
+Exact-head CI is the authoritative pass/fail evidence: all listed gates passed on PR #106; see [PR checks](https://github.com/SMozaff/Watermelon-MediaPlayer/pull/106/checks). The Phase 0 current-engine benchmark job is intentionally skipped for non-Phase-0 branches. No Phase 0 device or benchmark claim is implied by these tests.
 
 ## JVM unit tests (fast, deterministic, no Media3/Android framework)
 

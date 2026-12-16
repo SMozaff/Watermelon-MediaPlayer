@@ -1,6 +1,6 @@
 # Phase 1 — Acceptance
 
-**Disposition:** `IMPLEMENTED — VERIFICATION PENDING EXACT-HEAD CI`
+**Disposition:** `IMPLEMENTED — EXACT-HEAD CI VERIFIED; OWNER REVIEW PENDING`
 **Phase 0 gate:** still `PHASE 1 BLOCKED` in [`../phase-0/PHASE_0_ACCEPTANCE.md`](../phase-0/PHASE_0_ACCEPTANCE.md); this phase proceeds under the owner exception recorded below.
 
 A checked item means the behavior exists in source and has an automated test that is part of a CI gate. It does **not** mean device performance, Phase 0 hardware acceptance or release approval.
@@ -78,7 +78,7 @@ On 2026-12-16 the owner authorized Phase 1 contract work while Phase 0's final-h
 - [x] 26 instrumentation tests across completion, cancellation races, trim and compression, plus 2 benchmark-harness tests
 - [x] Phase 0 benchmark harness re-composed onto the engine flow
 - [x] Interface and hardcoded-string gates unaffected
-- [ ] Exact-head `build-judge` and `media-tools connectedAndroidTest` green (pending PR CI)
+- [x] Exact-head `build-judge` and `media-tools connectedAndroidTest` green on PR #106
 - [ ] Owner review/approval of the PR
 
 ## Deferred evidence register (from Phase 0)
@@ -99,9 +99,10 @@ These items are **not** satisfied by Phase 1. They remain open and must be close
 
 ## Verification evidence
 
-- JVM suites were compiled and executed during development with Kotlin 2.4.10 / coroutines 1.11.0 / serialization 1.11.0 against the extracted contract and job/history sources (61 tests). This is development evidence, not CI evidence.
-- Android compilation, `lint` and instrumentation are verified only by the PR's CI gates; local Android SDK/Gradle dependency access is unavailable in the development environment.
-- The Android adapter, Media3 bridging and UI wiring were reviewed against the pinned versions (Media3 1.11.0, AGP 9.4.0, Kotlin 2.4.10) because they cannot be compiled locally.
+- JVM suites were compiled and executed during development with Kotlin 2.4.10 / coroutines 1.11.0 / serialization 1.11.0 against the extracted contract and job/history sources (61 tests). Exact-head CI then executed the same sources through Gradle.
+- PR #106 passed the exact-head gates; see [PR checks](https://github.com/SMozaff/Watermelon-MediaPlayer/pull/106/checks): `build-judge` (`:app:assembleDebug`, module JVM unit tests including `:media-tools:testDebugUnitTest`, `lint`, interface and hardcoded-string gates), API 34 `:media-tools:connectedAndroidTest`, player A1–A4 regressions, migration ladder, media fixture integrity, Rust-only ART parity, benchmark module compile and `submit-gradle`; CodeQL and `Analyze Kotlin and Java` also passed on the same head.
+- `API 34 x86_64 current-engine evidence` is intentionally skipped for non-Phase-0 branches by `.github/workflows/phase0-media-evidence.yml`, so Phase 0 benchmark/device evidence remains open.
+- Local Android SDK/Gradle dependency access was unavailable during development; Android compilation and instrumentation evidence therefore comes from the exact-head CI run above, not from the development machine.
 
 ## What this phase does not authorize
 
