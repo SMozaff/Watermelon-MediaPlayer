@@ -19,6 +19,9 @@ cargo test --manifest-path rust/Cargo.toml --workspace --all-targets
 The app packages committed ARM64, ARMv7 and x86_64 native binaries. Follow the native build workflow when changing Rust or the binding; never mix independently generated binding and library sets. OpenSubtitles is optional and disabled without OPEN_SUBTITLES_API_KEY (Gradle property or environment variable); a compiled client key is extractable, not a secret.
 
 ## Documentation
+
+- [Adaptive Media Engine roadmap (proposed)](docs/ADAPTIVE_MEDIA_ENGINE_PLAN.md): dual Android/Rust media-processing architecture and test/rollout gates; **not yet implemented**.
+
 - [Architecture](docs/ARCHITECTURE.md)
 - [Product and UI](docs/PRODUCT.md)
 - [Audit and backlog](docs/AUDIT.md)
