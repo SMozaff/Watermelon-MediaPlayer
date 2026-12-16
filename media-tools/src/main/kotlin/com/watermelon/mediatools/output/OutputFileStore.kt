@@ -170,6 +170,11 @@ class OutputFileStore(
         }
     }
 
+    override fun rollbackPublished(uri: Uri) {
+        runCatching { check(context.contentResolver.delete(uri, null, null) > 0) }
+            .onFailure { FileLogger.e(TAG, "cancelled output rollback failed for $uri", it) }
+    }
+
     /** Deletes an orphaned staging file after a failed or cancelled job. */
     override fun deleteStaging(stagingPath: String) {
         val file = File(stagingPath)
