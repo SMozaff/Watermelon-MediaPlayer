@@ -5,7 +5,7 @@
 **Current Phase 0 state:** implementation/evidence work in progress.  
 **Current Phase 1 state:** **PHASE 1 BLOCKED**.
 
-PR #101 was merged before the Phase 0 acceptance matrix was complete. The original branch was then deleted. The same branch name was restored from the #101 merge commit and draft PR #102 became the continuation workspace. A merge of #101 is therefore historical repository state, not Phase 0 acceptance.
+PR #101 was merged before the Phase 0 acceptance matrix was complete. The original branch was then restored for continuation. PR #102 was also externally merged while the formal gate still reported Phase 1 blocked. Draft PR #103 is now the active continuation workspace. The earlier merges are historical repository state, not Phase 0 acceptance.
 
 ## Scope
 
@@ -102,7 +102,7 @@ See `DEVICE_COMPATIBILITY.md`.
 
 ## CI status
 
-The active final acceptance target is PR #102, not historical PR #101.
+The active final acceptance target is PR #103. PRs #101 and #102 are historical lineage, not acceptance.
 
 No final Phase 0 disposition is allowed until:
 - current-head build-judge;
