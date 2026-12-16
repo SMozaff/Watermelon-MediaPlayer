@@ -41,6 +41,7 @@ data class MediaJobHistoryEntry(
     val finishedAtEpochMs: Long,
     val outputUri: String? = null,
     val failureReason: String? = null,
+    val failureCategory: MediaFailureCategory? = null,
     val awaitingOriginalFileDecision: Boolean = false,
 )
 
@@ -159,6 +160,7 @@ class MediaJobHistory(
                     finishedAtEpochMs = existing?.finishedAtEpochMs ?: clock(),
                     outputUri = completed?.outputUri,
                     failureReason = failed?.reason,
+                    failureCategory = failed?.category,
                     awaitingOriginalFileDecision = completed?.awaitingOriginalFileDecision ?: false,
                 )
                 if (existing == null) {

@@ -28,6 +28,59 @@ import com.watermelon.mediatools.output.OutputNaming
 private const val TAG = "VideoCompressor"
 
 /**
+ * Resolution effects are allowed only when metadata proves they downscale.
+ * Unknown dimensions are fail-safe: bitrate compression still proceeds, but the code never
+ * asks Media3 to force a target dimension that could be larger than the source.
+ */
+internal fun shouldDownscale(sourceShortSidePx: Int?, targetShortSidePx: Int): Boolean =
+    sourceShortSidePx != null && sourceShortSidePx > targetShortSidePx
+
+internal data class CompressionPlan(
+    val targetShortSidePx: Int,
+    val videoBitrateBps: Int,
+    val audioBitrateBps: Int,
+    val targetSizeBytes: Long? = null,
+)
+
+/**
+ * Pure target-size planning used by production and Phase 0 tests. Unknown duration keeps the
+ * historical conservative 480p/1 Mbps/96 kbps fallback, but still records the requested byte
+ * target so completion can reject an overshoot rather than silently pretending it was met.
+ */
+internal fun buildTargetSizePlan(targetSizeMb: Int, durationMs: Long?): CompressionPlan {
+    require(targetSizeMb > 0) { "targetSizeMb must be positive" }
+    val targetSizeBytes = targetSizeMb * 1024L * 1024L
+    if (durationMs == null || durationMs <= 0L) {
+        return CompressionPlan(
+            targetShortSidePx = 480,
+            videoBitrateBps = 1_000_000,
+            audioBitrateBps = 96_000,
+            targetSizeBytes = targetSizeBytes,
+        )
+    }
+
+    val audioBitrateBps = when {
+        targetSizeMb <= 12 -> 64_000
+        targetSizeMb <= 50 -> 96_000
+        else -> 128_000
+    }
+    val totalBitrateBps = ((targetSizeBytes * 8_000L) / durationMs).toInt()
+    val videoBitrateBps = (totalBitrateBps - audioBitrateBps).coerceAtLeast(250_000)
+    val targetShortSidePx = when {
+        videoBitrateBps >= 4_000_000 -> 1080
+        videoBitrateBps >= 1_500_000 -> 720
+        videoBitrateBps >= 600_000 -> 480
+        else -> 360
+    }
+    return CompressionPlan(
+        targetShortSidePx = targetShortSidePx,
+        videoBitrateBps = videoBitrateBps,
+        audioBitrateBps = audioBitrateBps,
+        targetSizeBytes = targetSizeBytes,
+    )
+}
+
+/**
  * Quick compressor: downscales resolution via [Presentation.createForShortSide] (confirmed
  * current API via docs this session) and re-encodes at a target audio/video bitrate.
  *
@@ -51,7 +104,14 @@ private const val TAG = "VideoCompressor"
  * NOT run on-device.
  */
 @OptIn(UnstableApi::class)
-class VideoCompressor(private val context: Context, private val outputFileStore: OutputFileStore) {
+class VideoCompressor(
+    private val context: Context,
+    private val outputFileStore: OutputFileStore,
+    private val phase0Hooks: Phase0Hooks = Phase0Hooks(),
+) {
+    class Phase0Hooks(
+        val afterTransformerStart: (jobId: String) -> Unit = {},
+    )
 
     /**
      * Four tiers per product spec, distinct in *how* they shrink the file, not just how
@@ -86,13 +146,6 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         val sizeBytes: Long?,
     )
 
-    private data class CompressionPlan(
-        val targetShortSidePx: Int,
-        val videoBitrateBps: Int,
-        val audioBitrateBps: Int,
-        val targetSizeBytes: Long? = null,
-    )
-
     fun compress(
         jobManager: MediaJobManager,
         inputUri: Uri,
@@ -114,40 +167,14 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         targetSizeMb: Int,
         originalDisplayName: String,
     ): String {
-        require(targetSizeMb > 0) { "targetSizeMb must be positive" }
-
         val sourceInfo = readSourceInfo(inputUri)
-        val targetSizeBytes = targetSizeMb * 1024L * 1024L
-        val durationMs = sourceInfo.durationMs?.takeIf { it > 0L } ?: run {
-            FileLogger.e(TAG, "duration unknown for target-size compression; using conservative small-file plan")
-            val fallbackPlan = CompressionPlan(
-                targetShortSidePx = 480,
-                videoBitrateBps = 1_000_000,
-                audioBitrateBps = 96_000,
-                targetSizeBytes = targetSizeBytes,
+        val plan = buildTargetSizePlan(targetSizeMb, sourceInfo.durationMs)
+        if (sourceInfo.durationMs == null || sourceInfo.durationMs <= 0L) {
+            FileLogger.e(
+                TAG,
+                "duration unknown for target-size compression; using conservative small-file plan",
             )
-            return compressWithPlan(jobManager, inputUri, fallbackPlan, originalDisplayName, sourceInfo)
         }
-        val audioBitrateBps = when {
-            targetSizeMb <= 12 -> 64_000
-            targetSizeMb <= 50 -> 96_000
-            else -> 128_000
-        }
-        val totalBitrateBps = ((targetSizeBytes * 8_000L) / durationMs).toInt()
-        val videoBitrateBps = (totalBitrateBps - audioBitrateBps).coerceAtLeast(250_000)
-        val targetShortSidePx = when {
-            videoBitrateBps >= 4_000_000 -> 1080
-            videoBitrateBps >= 1_500_000 -> 720
-            videoBitrateBps >= 600_000 -> 480
-            else -> 360
-        }
-
-        val plan = CompressionPlan(
-            targetShortSidePx = targetShortSidePx,
-            videoBitrateBps = videoBitrateBps,
-            audioBitrateBps = audioBitrateBps,
-            targetSizeBytes = targetSizeBytes,
-        )
         return compressWithPlan(jobManager, inputUri, plan, originalDisplayName, sourceInfo)
     }
 
@@ -182,23 +209,23 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         // preset's target. If the source is already <= target, skip the resolution effect
         // entirely (bitrate/audio settings still apply as normal) -- per product decision.
         val sourceShortSide = sourceInfo.shortSidePx
-        val videoEffects: List<Effect> = when {
-            sourceShortSide != null && sourceShortSide <= plan.targetShortSidePx -> {
-                FileLogger.i(TAG, "source shortSide=$sourceShortSide <= target=${plan.targetShortSidePx}, skipping resolution effect")
+        val videoEffects: List<Effect> =
+            if (shouldDownscale(sourceShortSide, plan.targetShortSidePx)) {
+                listOf(Presentation.createForShortSide(plan.targetShortSidePx))
+            } else {
+                if (sourceShortSide == null) {
+                    FileLogger.e(
+                        TAG,
+                        "source resolution unknown; skipping resolution effect to prevent unverified upscaling",
+                    )
+                } else {
+                    FileLogger.i(
+                        TAG,
+                        "source shortSide=$sourceShortSide <= target=${plan.targetShortSidePx}, skipping resolution effect",
+                    )
+                }
                 emptyList()
             }
-            sourceShortSide == null -> {
-                // Metadata read failed -- can't confirm source is smaller, so this could
-                // still upscale in the rare case it actually is. Chose to apply the effect
-                // anyway (fail-open) rather than silently skip compression's resolution
-                // step entirely on every metadata-read failure; if this turns out wrong in
-                // practice, flipping to fail-safe (skip the effect when unknown) is a
-                // one-line change here.
-                FileLogger.e(TAG, "source resolution unknown, applying resolution effect anyway (may upscale in rare cases)")
-                listOf(Presentation.createForShortSide(plan.targetShortSidePx))
-            }
-            else -> listOf(Presentation.createForShortSide(plan.targetShortSidePx))
-        }
 
         val editedMediaItem = EditedMediaItem.Builder(mediaItem)
             .setEffects(Effects(/* audioProcessors= */ emptyList(), videoEffects))
@@ -262,6 +289,7 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         )
         try {
             transformer.start(editedMediaItem, outputPath)
+            phase0Hooks.afterTransformerStart(jobId)
         } catch (e: Exception) {
             jobManager.onStartFailure(jobId, e)
         }
@@ -284,6 +312,13 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
      * throws) -- callers must treat null as "can't verify," not "size is zero."
      */
     private fun queryFileSizeBytes(uri: Uri): Long? {
+        if (uri.scheme == "file") {
+            return uri.path
+                ?.let(::java.io.File)
+                ?.takeIf { it.isFile }
+                ?.length()
+                ?.takeIf { it > 0L }
+        }
         return try {
             context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
                 val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)

@@ -63,12 +63,13 @@ the currently-playing video. Same engine calls as §2.1, just a different entry 
 - Dual-handle scrubber bound to `startMs`/`endMs`.
 - Live preview: seeking to `startMs`, playing, auto-pausing at `endMs` on handle release —
   same mechanism `PhonePlayerScreen` already has for seek/play/pause.
-- Thumbnail strip under the scrubber: **not in v1** (blueprint explicitly scopes this as a
-  nice-to-have; ship without it).
-- A small, persistent note near the scrubber: *"Trim is instant — no re-encoding. Cut points
-  snap to the nearest keyframe, so the exact start/end may shift slightly."* This sets the
-  right expectation given `VideoTrimmer`'s hard `setStartsAtKeyFrame(true)` guarantee — the
-  UI should not imply frame-accuracy.
+- Thumbnail strip under the scrubber uses decoded frames from `FilmstripExtractor`.
+- Verified keyframes are shown as reference ticks. The scrubber may snap to a nearby keyframe
+  as a UI convenience, but arbitrary start positions remain valid.
+- A small, persistent note near the scrubber explains the measured contract: starting exactly
+  on a verified keyframe may avoid unnecessary re-encoding; other cut points may require
+  re-encoding, and every result is validated before saving. `setStartsAtKeyFrame(true)` is
+  used only when the exact selected start exists in the source keyframe index.
 - "Trim" button (primary, bottom).
 
 **On "Trim" tap:**

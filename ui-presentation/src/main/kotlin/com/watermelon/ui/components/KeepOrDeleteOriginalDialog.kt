@@ -42,9 +42,9 @@ import com.watermelon.ui.theme.WatermelonSpacing
  * "Keep Original" was chosen, not surfaced as an error. This composable doesn't need special
  * handling for that case itself; it just won't be shown anymore once the caller resolves it.
  *
- * [actualTrimRangeMs]: trim-only, per product request -- shows the real post-keyframe-snap
- * (start, end) so the user isn't surprised the cut shifted slightly from their exact
- * selection. Null/ignored for compress.
+ * [actualTrimRangeMs]: trim-only. Shows the requested source start plus the measured output
+ * duration-derived end. This exposes duration drift without claiming that Media3 moved the
+ * source start to a different keyframe. Null/ignored for compress.
  */
 @Composable
 fun KeepOrDeleteOriginalDialog(

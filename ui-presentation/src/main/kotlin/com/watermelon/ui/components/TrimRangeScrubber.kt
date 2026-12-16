@@ -44,12 +44,10 @@ import kotlin.math.roundToLong
  *
  * REDESIGNED this session: adds a thumbnail filmstrip backdrop (real decoded frames from
  * [com.watermelon.mediatools.engine.FilmstripExtractor], not placeholder tiles) so the user
- * can see what they're actually trimming, and haptic-confirmed snapping to real keyframe
- * positions (from [com.watermelon.mediatools.engine.KeyframeIndexer]) since VideoTrimmer's
- * hard requirement (setStartsAtKeyFrame(true)) means the actual cut always lands on a
- * keyframe regardless of where the user drags -- showing and snapping to those exact points
- * makes the UI honest about where the cut will really happen, instead of letting the user
- * drag to an arbitrary point that then silently shifts.
+ * can see what they're actually trimming, and optional haptic snapping to real keyframe
+ * positions (from [com.watermelon.mediatools.engine.KeyframeIndexer]). If the handle lands
+ * exactly on a verified keyframe, VideoTrimmer may declare that fact to Media3. Otherwise
+ * the arbitrary timestamp remains the requested start and Media3 may need to transcode.
  *
  * @param startMs / endMs current trim range.
  * @param durationMs total video duration -- the scrubbable range is always [0, durationMs].
@@ -122,9 +120,10 @@ fun TrimRangeScrubber(
                         val f = ((change.position.x - left) / usableW).coerceIn(0f, 1f)
                         val rawMs = (f * durationMs).roundToLong()
 
-                        // Snap to the nearest keyframe within snapThresholdMs, if any --
-                        // matches where VideoTrimmer's actual cut will land, per this
-                        // component's class doc. Snapping fires a haptic tick so the user
+                        // Optional UI aid: snap only when the user's drag is already within
+                        // snapThresholdMs of a verified sync sample. Outside that threshold,
+                        // preserve the arbitrary timestamp; VideoTrimmer will not claim it is
+                        // a keyframe. Snapping fires a haptic tick so the user
                         // feels the snap happen, same UX pattern as e.g. a ruler/protractor
                         // snapping to marked increments.
                         val nearestKeyframe = keyframeTimestampsMs.minByOrNull { abs(it - rawMs) }
@@ -246,9 +245,10 @@ private fun DrawScope.drawTrimRange(
         size = Size((endX - startX).coerceAtLeast(0f), trackH),
         cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
     )
-    // Keyframe tick marks -- small ticks below the track showing exactly where
-    // VideoTrimmer's actual cut can land (its setStartsAtKeyFrame(true) requirement snaps
-    // to one of these regardless of where the user drags). Drawn thin/short so they read as
+    // Keyframe tick marks -- small ticks below the track showing verified sync-sample
+    // positions. Starting exactly on one lets VideoTrimmer truthfully set Media3's
+    // startsAtKeyFrame hint; arbitrary starts remain valid and may be transcoded. Drawn
+    // thin/short so the ticks read as
     // reference marks, not a second track. Skipped entirely if empty (still loading, or
     // this specific video happens to have no readable keyframes) -- not an error state, see
     // this component's class doc.

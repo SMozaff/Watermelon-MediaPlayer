@@ -61,6 +61,16 @@ class TrimViewModel(
 
     /** Returns the new job's id; caller shows MediaJobProgressSheet for it. */
     fun startTrim(inputUri: Uri, originalDisplayName: String, startMs: Long, endMs: Long): String {
-        return trimmer.trim(jobManager, inputUri, originalDisplayName, startMs, endMs)
+        // Media3's startsAtKeyFrame flag is a promise, not a snapping instruction. Only make
+        // that promise when the source's real keyframe index contains this exact timestamp.
+        val startIsVerifiedKeyframe = _keyframeTimestampsMs.value.binarySearch(startMs) >= 0
+        return trimmer.trim(
+            jobManager,
+            inputUri,
+            originalDisplayName,
+            startMs,
+            endMs,
+            startIsVerifiedKeyframe,
+        )
     }
 }

@@ -8,11 +8,12 @@ import com.watermelon.common.util.FileLogger
 private const val TAG = "KeyframeIndexer"
 
 /**
- * Reads every video-track keyframe (sync sample) timestamp from a source file, for
- * TrimScreen's handle-snapping UX: since [VideoTrimmer] always snaps the actual cut to the
- * nearest preceding keyframe (setStartsAtKeyFrame(true) — a hard product requirement), the
- * UI should show the user where those snap points actually are while dragging, not let them
- * drag freely and only discover the snap after the fact.
+ * Reads every video-track keyframe (sync sample) timestamp from a source file.
+ *
+ * TrimScreen uses this list as an optional snapping aid and, critically, as evidence for
+ * [VideoTrimmer] before it sets Media3's startsAtKeyFrame flag. Media3 1.11.0 treats that flag
+ * as a promise that the supplied start is already a keyframe; it does not snap an arbitrary
+ * timestamp. Starts that are not in this verified list are exported without that promise.
  *
  * Confirmed real platform API (web search this session, cross-referenced across Android SDK
  * docs and independent real-world usage writeups, since Context7 has no MediaExtractor
