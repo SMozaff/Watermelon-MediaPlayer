@@ -125,8 +125,8 @@ Host evidence: `BASELINE_RESULTS.md`, `testdata/media/manifest.json`.
 - [x] `KNOWN_ISSUES.md`
 - [x] `PHASE_0_ACCEPTANCE.md`
 - [x] `PHASE_1_HANDOFF.md`
-- [ ] documentation index updated
-- [ ] canonical roadmap updated
+- [x] documentation index updated
+- [x] canonical roadmap updated
 - [ ] active Phase 0 PR synchronized with final evidence
 - [ ] Open Context canonical project state synchronized
 
