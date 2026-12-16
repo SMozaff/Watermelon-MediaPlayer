@@ -19,13 +19,15 @@ import com.watermelon.mediatools.output.OutputNaming
 /**
  * Keyframe-snapped Media3 video trim.
  *
- * [MediaItem.ClippingConfiguration.Builder.setStartsAtKeyFrame] requests a cut that begins at
- * a sync sample, which makes transmuxing possible for compatible inputs. It is not a proof that
- * no track was re-encoded. The pinned Media3 1.11.0 [ExportResult] reports the actual audio/video
+ * Media3 1.11.0 documents
+ * [MediaItem.ClippingConfiguration.Builder.setStartsAtKeyFrame] as a declaration that the supplied
+ * start point is already guaranteed to be a key frame; it does not perform snapping. This class
+ * therefore sets it to true only when [startIsVerifiedKeyframe] is true. Arbitrary start positions
+ * remain arbitrary and may require transcoding. The pinned Media3 [ExportResult] reports the actual
+ * audio/video
  * conversion process at completion; [MediaJobManager] preserves that evidence and classifies it
  * without calling TRANSMUXED "stream copy".
  *
- * The cut may land before the user's exact selection because the start snaps to a keyframe.
  * MediaJobManager validates the output duration before publication so a broken full-length copy
  * cannot be presented as a successful trim. Phase 0 instrumentation measures the actual output
  * timing and codec behavior for deterministic fixtures.
@@ -47,6 +49,7 @@ class VideoTrimmer(private val context: Context, private val outputFileStore: Ou
         originalDisplayName: String,
         startMs: Long,
         endMs: Long,
+        startIsVerifiedKeyframe: Boolean = false,
     ): String {
         require(endMs > startMs) { "endMs ($endMs) must be greater than startMs ($startMs)" }
 
@@ -56,7 +59,7 @@ class VideoTrimmer(private val context: Context, private val outputFileStore: Ou
         val clipping = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(startMs)
             .setEndPositionMs(endMs)
-            .setStartsAtKeyFrame(true) // keyframe-aligned request; actual conversion is read from ExportResult
+            .setStartsAtKeyFrame(startIsVerifiedKeyframe) // true only when the caller verified this exact timestamp
             .build()
         val mediaItem = MediaItem.Builder()
             .setUri(inputUri)
