@@ -23,7 +23,9 @@ fun WatermelonGlyph(
         painter = painterResource(icon),
         contentDescription = contentDescription,
         modifier = modifier,
-        colorFilter = ColorFilter.tint(tint),
+        // Unspecified means the drawable's authored colours must remain unchanged.
+        // Constructing ColorFilter.tint(Color.Unspecified) can suppress or corrupt rendering.
+        colorFilter = if (tint == Color.Unspecified) null else ColorFilter.tint(tint),
     )
 }
 
