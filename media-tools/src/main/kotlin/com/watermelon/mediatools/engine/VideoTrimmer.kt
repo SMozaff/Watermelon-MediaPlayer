@@ -17,7 +17,7 @@ import com.watermelon.mediatools.output.OutputFileStore
 import com.watermelon.mediatools.output.OutputNaming
 
 /**
- * Keyframe-snapped Media3 video trim.
+ * Media3 video trim with evidence-backed keyframe hints.
  *
  * Media3 1.11.0 documents
  * [MediaItem.ClippingConfiguration.Builder.setStartsAtKeyFrame] as a declaration that the supplied
