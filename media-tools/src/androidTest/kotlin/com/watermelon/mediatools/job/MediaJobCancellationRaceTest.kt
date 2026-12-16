@@ -141,6 +141,31 @@ class MediaJobCancellationRaceTest {
     }
 
     @Test
+    fun publicationFailure_afterSuccessfulProcessing_failsAndCleansStaging() {
+        val store = RecordingOutputStore { null }
+        val jobs = manager(store, ioDispatcher = Dispatchers.Unconfined)
+
+        jobs.registerCoroutineJob(
+            MediaJobType.EXTRACT_AUDIO,
+            "content://watermelon/source/original-publication-failure",
+            "/tmp/out-publication-failure.mp3",
+        ) { _ -> Unit }
+
+        val job = jobs.jobs.value.single()
+        assertTrue(job.state is MediaJobState.Failed)
+        assertEquals(
+            "Output could not be published",
+            (job.state as MediaJobState.Failed).reason,
+        )
+        assertEquals(
+            listOf("/tmp/out-publication-failure.mp3"),
+            store.deletedStaging.toList(),
+        )
+        assertTrue(store.rolledBack.isEmpty())
+        assertEquals(MediaJobTerminalState.FAILED, jobs.history.value.single().terminalState)
+    }
+
+    @Test
     fun lateTransformerCompletionCallbackAfterCancellation_cannotResurrectJob() {
         val store = RecordingOutputStore {
             throw AssertionError("a terminal cancelled job must never reach publication")
