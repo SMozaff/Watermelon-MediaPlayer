@@ -1,4 +1,4 @@
-package com.watermelon.mediatools.job
+package com.watermelon.mediatools.engine
 
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -21,8 +21,10 @@ enum class MediaConversionClassification {
 }
 
 /**
- * Captures the exact Media3 export evidence available at completion. This is diagnostic
- * Phase 0 state, not a Phase 1 engine contract.
+ * Captures the exact Media3 export evidence available at completion.
+ *
+ * The data class itself is backend-neutral (plain strings and Media3 enum-independent ints),
+ * so it travels in the shared engine result. Only the [from] factory touches Media3.
  */
 data class MediaTransformEvidence(
     val classification: MediaConversionClassification,

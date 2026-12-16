@@ -62,9 +62,9 @@ class AudioExtractor(
     }
 
     /**
-     * Suspend entry point for use with MediaJobManager.registerCoroutineJob. Runs the
-     * blocking [extract] work, checking real coroutine cancellation (so MediaJobManager.cancel()
-     * actually interrupts the decode loop, not just marks state as Cancelled).
+     * Suspend entry point used by [AndroidMediaEngine]. Runs the blocking [extract] work,
+     * checking real coroutine cancellation (so MediaJobManager.cancel() actually interrupts the
+     * decode loop, not just marks state as Cancelled).
      */
     suspend fun extractSuspending(
         inputPath: String,
