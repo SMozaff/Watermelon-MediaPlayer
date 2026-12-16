@@ -119,9 +119,16 @@ class Phase0MediaBenchmarkInstrumentedTest {
             applyBenchmarkTruth(codecProfile, records),
         )
         val (raw, summary) = writeBenchmarkEvidence(evidenceDirectory, records)
+        val publicEvidenceKey = commit ?: runId
+        val publicRelativePath = "Download/Watermelon/phase0-evidence/$publicEvidenceKey/"
+        publishEvidenceToDownloads(
+            files = listOf(raw, summary, capabilitiesFile),
+            relativePath = publicRelativePath,
+        )
         println("PHASE0_BENCHMARK_RAW=${raw.absolutePath}")
         println("PHASE0_BENCHMARK_SUMMARY=${summary.absolutePath}")
         println("PHASE0_CAPABILITIES=${capabilitiesFile.absolutePath}")
+        println("PHASE0_PUBLIC_EVIDENCE_DIR=/storage/emulated/0/$publicRelativePath")
         println("PHASE0_BENCHMARK_SUMMARY_JSON=${summary.readText()}")
 
         assertTrue(raw.isFile && raw.length() > 0L)
@@ -435,6 +442,49 @@ class Phase0MediaBenchmarkInstrumentedTest {
                         candidate.state is MediaJobState.Failed ||
                         candidate.state is MediaJobState.Cancelled
                 }
+        }
+    }
+
+    private fun publishEvidenceToDownloads(
+        files: List<File>,
+        relativePath: String,
+    ) {
+        // Hosted Phase 0 evidence runs on API 34. On pre-Q physical devices the raw files
+        // remain in the test app's external-files directory and must be collected during
+        // instrumentation; RELATIVE_PATH/Downloads publication is unavailable there.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+
+        val resolver = targetContext.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        files.forEach { file ->
+            resolver.delete(
+                collection,
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+                arrayOf(file.name, relativePath),
+            )
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = requireNotNull(resolver.insert(collection, values)) {
+                "Could not create public Phase 0 evidence row for ${file.name}"
+            }
+            try {
+                requireNotNull(resolver.openOutputStream(uri)).use { output ->
+                    file.inputStream().use { input -> input.copyTo(output) }
+                }
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                check(resolver.update(uri, values, null, null) > 0) {
+                    "Could not finalize public Phase 0 evidence ${file.name}"
+                }
+            } catch (failure: Throwable) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw failure
+            }
         }
     }
 
