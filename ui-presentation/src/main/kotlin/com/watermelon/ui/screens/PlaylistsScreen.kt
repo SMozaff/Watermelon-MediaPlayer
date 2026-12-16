@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -176,6 +181,15 @@ fun PlaylistsScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(3.dp)
+                                .background(
+                                    if (isUserPlaylist) WatermelonColors.Accent
+                                    else MaterialTheme.colorScheme.outlineVariant
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
                                 .combinedClickable(
                                     onClick = { onPlaylistClick(playlist) },
                                     onLongClick = { if (isUserPlaylist) menuTarget = playlist }
@@ -183,6 +197,15 @@ fun PlaylistsScreen(
                                 .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.sm)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            com.watermelon.ui.theme.WatermelonShapes.control
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                 WatermelonGlyph(
                                     icon = when (playlist.type) {
                                         PlaylistType.FAVOURITES -> WatermelonIcons.Star
@@ -192,14 +215,17 @@ fun PlaylistsScreen(
                                     },
                                     contentDescription = null,
                                     tint = WatermelonColors.Accent,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(26.dp)
                                 )
+                                }
                                 Spacer(Modifier.size(WatermelonSpacing.md))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = playlist.name,
-                                        style = WatermelonTypography.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        style = WatermelonTypography.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = stringResource(if (playlist.itemCount == 1) R.string.tv_video_count_one else R.string.tv_video_count_many, playlist.itemCount),
