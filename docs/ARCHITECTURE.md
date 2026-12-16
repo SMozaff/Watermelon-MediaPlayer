@@ -21,3 +21,7 @@ rust/crates/core contains parsing, bidi, hashing, activity, correlation, consens
 
 ## Improvement boundaries
 Split AppNavGraph into feature graphs; keep Android platform services outside core; replace direct UI/media-tools coupling with ports as appropriate. Define cancellation and lifecycle ownership explicitly. Pin Rust resolution and toolchain and generate bindings/native outputs as one verified bundle. Preserve current playback and database semantics during refactoring.
+
+## Proposed adaptive media-processing architecture (not implemented)
+
+The approved **historical** D-7/D-8 Rust-only decision applies solely to the migrated subtitle/synchronization computational ports listed above; it does not prevent a **new** two-backend design for video processing. The proposed [Adaptive Media Engine plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md) defines a Kotlin/Media3 system media-processing adapter, a new Rust native media-processing adapter, and a capability-based router with user preferences. The existing `MediaJobManager`, output publication and Kotlin/Compose phone/TV shell remain shared. This is a future implementation roadmap, **not an existing runtime feature**. Native video playback is an independent experimental phase and does not replace ExoPlayer by default.

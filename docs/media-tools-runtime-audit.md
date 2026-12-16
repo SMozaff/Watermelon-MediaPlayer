@@ -16,3 +16,7 @@ No Android device execution was performed. build-judge/CodeQL and actual emulato
 
 ## Potential follow-up
 Stream publication/cancellation race, multichannel audio downmix, unsupported formats, MediaStore permission variations, and actual target-size quality require device testing and further design, not speculative guarantees.
+
+## Future work: adaptive dual-engine roadmap
+
+See [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md) for a **proposed**, stage-gated second Rust processing backend alongside the current Android Media3/Java MP3 implementation. This audit describes fixed code paths and outstanding runtime validation only; it is not evidence that a Rust MP3, trimming or compression engine has been implemented or exercised on physical devices.
