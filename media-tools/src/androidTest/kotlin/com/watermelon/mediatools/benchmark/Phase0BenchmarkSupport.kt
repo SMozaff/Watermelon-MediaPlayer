@@ -449,7 +449,9 @@ internal fun summarize(records: List<Phase0BenchmarkRecord>): List<OperationSumm
             successCount = measured.count { it.result.status == BenchmarkStatus.PASS },
             failureCount = measured.count { it.result.status == BenchmarkStatus.FAIL },
             cancelledCount = measured.count { it.result.status == BenchmarkStatus.CANCELLED },
-            statisticallyLimited = measured.size < 3,
+            // Performance statistics are derived only from successful measured runs.
+            // Three attempts with one success are not statistically meaningful for timing.
+            statisticallyLimited = successDurations.size < 3,
             successfulTotalDuration = durationStatistics(successDurations),
         )
     }
