@@ -182,23 +182,23 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         // preset's target. If the source is already <= target, skip the resolution effect
         // entirely (bitrate/audio settings still apply as normal) -- per product decision.
         val sourceShortSide = sourceInfo.shortSidePx
-        val videoEffects: List<Effect> = when {
-            sourceShortSide != null && sourceShortSide <= plan.targetShortSidePx -> {
-                FileLogger.i(TAG, "source shortSide=$sourceShortSide <= target=${plan.targetShortSidePx}, skipping resolution effect")
+        val videoEffects: List<Effect> =
+            if (shouldDownscale(sourceShortSide, plan.targetShortSidePx)) {
+                listOf(Presentation.createForShortSide(plan.targetShortSidePx))
+            } else {
+                if (sourceShortSide == null) {
+                    FileLogger.e(
+                        TAG,
+                        "source resolution unknown; skipping resolution effect to prevent unverified upscaling",
+                    )
+                } else {
+                    FileLogger.i(
+                        TAG,
+                        "source shortSide=$sourceShortSide <= target=${plan.targetShortSidePx}, skipping resolution effect",
+                    )
+                }
                 emptyList()
             }
-            sourceShortSide == null -> {
-                // Metadata read failed -- can't confirm source is smaller, so this could
-                // still upscale in the rare case it actually is. Chose to apply the effect
-                // anyway (fail-open) rather than silently skip compression's resolution
-                // step entirely on every metadata-read failure; if this turns out wrong in
-                // practice, flipping to fail-safe (skip the effect when unknown) is a
-                // one-line change here.
-                FileLogger.e(TAG, "source resolution unknown, applying resolution effect anyway (may upscale in rare cases)")
-                listOf(Presentation.createForShortSide(plan.targetShortSidePx))
-            }
-            else -> listOf(Presentation.createForShortSide(plan.targetShortSidePx))
-        }
 
         val editedMediaItem = EditedMediaItem.Builder(mediaItem)
             .setEffects(Effects(/* audioProcessors= */ emptyList(), videoEffects))
@@ -267,6 +267,14 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         }
         return jobId
     }
+
+    /**
+     * Resolution effects are allowed only when metadata proves they downscale.
+     * Unknown dimensions are fail-safe: bitrate compression still proceeds, but the code
+     * never asks Media3 to force a target dimension that could be larger than the source.
+     */
+    internal fun shouldDownscale(sourceShortSidePx: Int?, targetShortSidePx: Int): Boolean =
+        sourceShortSidePx != null && sourceShortSidePx > targetShortSidePx
 
     fun estimateTargetSizeBytes(inputUri: Uri, preset: Preset): Long? {
         val sourceInfo = readSourceInfo(inputUri)
