@@ -348,6 +348,7 @@ jobs:
           '
           mkdir -p media-tools/src/androidTest/assets/media
           cp testdata/media/generated/* media-tools/src/androidTest/assets/media/
+          cp testdata/media/manifest.json media-tools/src/androidTest/assets/media/manifest.json
 
       - name: Compile media-tools instrumentation sources
         run: ./gradlew :media-tools:compileDebugAndroidTestKotlin --stacktrace
