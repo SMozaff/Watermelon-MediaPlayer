@@ -59,7 +59,10 @@ class Phase0MediaBenchmarkInstrumentedTest {
         assertEquals(1, summary.failureCount)
         assertEquals(1, summary.cancelledCount)
         assertEquals(15.0, summary.successfulTotalDuration!!.meanMs, 0.0001)
-        assertTrue(summary.statisticallyLimited.not())
+        assertTrue(
+            "one successful timing sample must remain statistically limited",
+            summary.statisticallyLimited,
+        )
     }
 
     /**
