@@ -28,7 +28,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -72,10 +71,11 @@ class Phase0MediaBenchmarkInstrumentedTest {
      */
     @Test
     fun phase0CurrentEngineBaseline() {
-        assumeTrue(
-            "Phase 0 performance evidence is opt-in",
-            arguments.getString("runPhase0Benchmarks") == "true",
-        )
+        // The merge-blocking instrumentation lane compiles and loads this test but
+        // does not run expensive performance repetitions. AndroidJUnitRunner reports JUnit
+        // assumptions as failures in this configuration, so make the opt-out an ordinary
+        // successful smoke return. The dedicated evidence workflow passes "true".
+        if (arguments.getString("runPhase0Benchmarks") != "true") return
 
         val repetitions = maxOf(3, arguments.getString("phase0Repetitions")?.toIntOrNull() ?: 3)
         val commit = arguments.getString("phase0Commit")
