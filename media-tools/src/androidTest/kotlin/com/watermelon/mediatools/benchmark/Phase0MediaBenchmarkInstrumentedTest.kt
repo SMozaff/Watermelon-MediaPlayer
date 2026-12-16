@@ -83,7 +83,8 @@ class Phase0MediaBenchmarkInstrumentedTest {
 
         val profiler = DeviceMediaCapabilityProfiler(targetContext)
         val codecProfile = profiler.profile()
-        profiler.exportJson(File(evidenceDirectory, "device-capabilities.json"))
+        val capabilitiesFile = File(evidenceDirectory, "device-capabilities.json")
+        profiler.exportJson(capabilitiesFile, codecProfile)
 
         val fixtureCatalog = FixtureCatalog(instrumentationContext)
         val (fixtureFile, fixtureEvidence) = fixtureCatalog.copyVerified(
@@ -110,10 +111,15 @@ class Phase0MediaBenchmarkInstrumentedTest {
             fixtureFile.delete()
         }
 
+        profiler.exportJson(
+            capabilitiesFile,
+            applyBenchmarkTruth(codecProfile, records),
+        )
         val (raw, summary) = writeBenchmarkEvidence(evidenceDirectory, records)
         println("PHASE0_BENCHMARK_RAW=${raw.absolutePath}")
         println("PHASE0_BENCHMARK_SUMMARY=${summary.absolutePath}")
-        println("PHASE0_CAPABILITIES=${File(evidenceDirectory, "device-capabilities.json").absolutePath}")
+        println("PHASE0_CAPABILITIES=${capabilitiesFile.absolutePath}")
+        println("PHASE0_BENCHMARK_SUMMARY_JSON=${summary.readText()}")
 
         assertTrue(raw.isFile && raw.length() > 0L)
         assertTrue(summary.isFile && summary.length() > 0L)
@@ -219,7 +225,7 @@ class Phase0MediaBenchmarkInstrumentedTest {
             repetition = repetition,
             timing = timing,
             memorySampler = memorySampler,
-            codecResolver = ::transformCodecEvidence,
+            codecResolver = { job -> transformCodecEvidence(job, codecProfile) },
         ) {
             timing.markInvocation()
             var id: String? = null
@@ -272,7 +278,7 @@ class Phase0MediaBenchmarkInstrumentedTest {
             repetition = repetition,
             timing = timing,
             memorySampler = memorySampler,
-            codecResolver = ::transformCodecEvidence,
+            codecResolver = { job -> transformCodecEvidence(job, codecProfile) },
         ) {
             timing.markInvocation()
             var id: String? = null
@@ -380,6 +386,7 @@ class Phase0MediaBenchmarkInstrumentedTest {
                 environmentStart = environmentStart,
                 environmentEnd = environmentEnd,
                 codec = codec.first,
+                codecComponents = codecComponentNames(codec.first),
                 codecPath = codec.second,
                 conversionClassification = codec.third,
                 failureCategory = failureCategory,
@@ -390,6 +397,7 @@ class Phase0MediaBenchmarkInstrumentedTest {
 
     private fun transformCodecEvidence(
         job: MediaJob,
+        codecProfile: com.watermelon.mediatools.diagnostics.DeviceCapabilityProfile,
     ): Triple<String?, String, MediaConversionClassification?> {
         val completed = job.state as? MediaJobState.Completed
             ?: return Triple(null, "UNKNOWN", null)
@@ -403,11 +411,10 @@ class Phase0MediaBenchmarkInstrumentedTest {
             evidence.audioMimeType?.let { add("audioMime=$it") }
         }.joinToString(";").takeIf { it.isNotBlank() }
 
-        val profile = DeviceMediaCapabilityProfiler(targetContext).profile()
         return Triple(
             codecText,
             classifyCodecPath(
-                codecProfile = profile,
+                codecProfile = codecProfile,
                 encoderNames = names,
                 conversionClassification = evidence.classification,
             ),
@@ -509,6 +516,7 @@ class Phase0MediaBenchmarkInstrumentedTest {
             environmentStart = env,
             environmentEnd = env,
             codec = null,
+            codecComponents = emptyList(),
             codecPath = "UNKNOWN",
             conversionClassification = null,
             failureCategory =
