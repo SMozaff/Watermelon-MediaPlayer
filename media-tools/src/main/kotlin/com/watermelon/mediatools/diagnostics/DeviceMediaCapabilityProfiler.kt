@@ -209,9 +209,14 @@ class DeviceMediaCapabilityProfiler(
             complexityRange = encoder?.complexityRange?.let {
                 NumericRangeRecord(it.lower.toLong(), it.upper.toLong())
             },
-            qualityRange = encoder?.qualityRange?.let {
-                NumericRangeRecord(it.lower.toLong(), it.upper.toLong())
-            },
+            qualityRange =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    encoder?.qualityRange?.let {
+                        NumericRangeRecord(it.lower.toLong(), it.upper.toLong())
+                    }
+                } else {
+                    null
+                },
             supportedBitrateModes = encoder?.let(::supportedBitrateModes).orEmpty(),
             truth = CapabilityTruth(
                 advertised = true,
