@@ -75,6 +75,13 @@ def main() -> None:
     if actual_version != generator["version"]:
         fail(f"expected ffmpeg {generator['version']}, got {actual_version}")
 
+    sha_lock = ROOT / "testdata/media/SHA256SUMS"
+    expected_lock = "".join(
+        f"{fixture['sha256']}  {fixture['file']}\\n" for fixture in manifest["fixtures"]
+    )
+    if sha_lock.read_text() != expected_lock:
+        fail("SHA256SUMS no longer matches manifest")
+
     fixture_root = ROOT / generator["outputDirectory"]
     expected_names = {fixture["file"] for fixture in manifest["fixtures"]}
     actual_names = {path.name for path in fixture_root.iterdir() if path.is_file()} if fixture_root.exists() else set()
