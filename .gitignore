@@ -64,3 +64,6 @@ test_push*.txt
 # Agent session transcripts (generated locally, never source)
 session-*.json
 session-*.md
+
+# Phase 0 media fixtures are regenerated from the pinned FFmpeg script
+/testdata/media/generated/
