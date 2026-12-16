@@ -97,12 +97,15 @@ class MediaJobCancellationRaceTest {
         val allowCommitAttempt = CountDownLatch(1)
         val publishedUri = Uri.parse("content://watermelon/phase0/published-b")
         val store = RecordingOutputStore { publishedUri }
-        val jobs = manager(store) {
-            beforeCommitEntered.countDown()
-            check(allowCommitAttempt.await(5, TimeUnit.SECONDS)) {
-                "test did not release terminal completion barrier"
-            }
-        }
+        val jobs = manager(
+            store,
+            beforeTerminalCompletionCommit = {
+                beforeCommitEntered.countDown()
+                check(allowCommitAttempt.await(5, TimeUnit.SECONDS)) {
+                    "test did not release terminal completion barrier"
+                }
+            },
+        )
 
         val id = jobs.registerCoroutineJob(
             MediaJobType.EXTRACT_AUDIO,
