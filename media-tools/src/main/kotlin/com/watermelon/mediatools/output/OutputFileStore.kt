@@ -86,11 +86,12 @@ class OutputFileStore(
 
         val validation = mediaOutputInspector.validate(type, stagingPath)
         if (!validation.isValid) {
+            val reason = validation.reason ?: "Unknown output validation failure"
             FileLogger.e(
                 TAG,
-                "refusing to publish invalid output type=$type path=$stagingPath reason=${validation.reason}",
+                "refusing to publish invalid output type=$type path=$stagingPath reason=$reason",
             )
-            return null
+            throw MediaOutputValidationException(reason)
         }
 
         val (collection, mimeType, relativePath) = when (type) {
