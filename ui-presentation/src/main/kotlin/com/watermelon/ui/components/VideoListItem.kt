@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -361,25 +362,38 @@ private fun VideoPreview(
     isScrollingFast: Boolean,
     modifier: Modifier = Modifier
 ) {
-    if (showThumbnails) {
-        VelocityGuardImage(
-            uri = item.uri,
-            durationMs = item.durationMs,
-            isScrollingFast = isScrollingFast,
-            modifier = modifier
-        )
-    } else {
-        Box(
-            modifier = modifier.background(WatermelonGlass.cardSurface()),
-            contentAlignment = Alignment.Center
-        ) {
-            WatermelonGlyph(
-                icon = WatermelonIcons.VideoUnavailable,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(32.dp)
+    Box(
+        modifier = modifier
+            .clip(WatermelonShapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(WatermelonSpacing.hairline, MaterialTheme.colorScheme.outlineVariant, WatermelonShapes.small)
+    ) {
+        if (showThumbnails) {
+            VelocityGuardImage(
+                uri = item.uri,
+                durationMs = item.durationMs,
+                isScrollingFast = isScrollingFast,
+                modifier = Modifier.fillMaxSize()
             )
+        } else {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WatermelonGlyph(
+                    icon = WatermelonIcons.VideoUnavailable,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
         }
+        // Editorial film-frame stripe. It deliberately sits above the thumbnail but never
+        // intercepts play/menu/selection actions owned by the parent card.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(WatermelonColors.Accent)
+        )
     }
 }
 

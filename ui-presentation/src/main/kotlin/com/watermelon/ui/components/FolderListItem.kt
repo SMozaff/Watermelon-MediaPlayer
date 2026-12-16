@@ -3,6 +3,7 @@ package com.watermelon.ui.components
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import com.watermelon.ui.theme.WatermelonColors
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -164,6 +165,8 @@ fun FolderListItem(
             modifier = clickMod.fillMaxWidth().heightIn(min = WatermelonSpacing.minTouchTarget).padding(hPad, vPad),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(Modifier.width(3.dp).height(iconDp).background(WatermelonColors.Accent, WatermelonShapes.small))
+            Spacer(Modifier.width(WatermelonSpacing.sm))
             FolderIcon(size = iconDp, isPlaylist = folder.isPlaylist)
             Spacer(Modifier.width(hPad))
             Column(modifier = Modifier.weight(1f)) {

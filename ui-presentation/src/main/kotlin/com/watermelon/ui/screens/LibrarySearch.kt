@@ -11,6 +11,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Brush
+import com.watermelon.ui.theme.WatermelonColors
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -60,6 +64,13 @@ internal fun LibrarySearchField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.sm)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, WatermelonShapes.card)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, WatermelonShapes.card)
+    ) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -86,9 +97,16 @@ internal fun LibrarySearchField(
                 }
             }
         } else null,
-        modifier = modifier.fillMaxWidth()
-            .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.sm)
+        modifier = Modifier.fillMaxWidth()
     )
+    Box(
+        modifier = Modifier.fillMaxWidth().height(2.dp)
+            .background(Brush.horizontalGradient(listOf(
+                WatermelonColors.Accent,
+                WatermelonColors.Accent.copy(alpha = 0.06f)
+            )))
+    )
+    }
 }
 
 @Composable
