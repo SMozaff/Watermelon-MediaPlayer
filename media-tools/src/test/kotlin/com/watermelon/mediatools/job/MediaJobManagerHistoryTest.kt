@@ -26,6 +26,7 @@ class MediaJobManagerHistoryTest {
             stagingPath: String,
             displayName: String,
         ) = null // deliberately: publishing failure is itself a real terminal path
+        override fun rollbackPublished(uri: android.net.Uri) = Unit
         override fun deleteStaging(stagingPath: String) = Unit
     }
 
@@ -128,6 +129,20 @@ class MediaJobManagerHistoryTest {
         )
         jobs.dismiss("stale")
         assertTrue(history.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `cancelling an already failed job preserves its terminal result`() = runBlocking {
+        val history = MediaJobHistory()
+        val jobs = manager(history)
+        val id = jobs.registerCoroutineJob(MediaJobType.EXTRACT_AUDIO, "input", "/tmp/out.mp3") {
+            throw IllegalStateException("encoder unavailable")
+        }
+        awaitRecord(history)
+        jobs.cancel(id)
+        jobs.cancel(id)
+        assertTrue(jobs.jobs.value.single().state is MediaJobState.Failed)
+        assertEquals(MediaJobTerminalState.FAILED, history.entries.value.single().terminalState)
     }
 
     @Test

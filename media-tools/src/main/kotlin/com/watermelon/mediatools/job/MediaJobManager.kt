@@ -137,18 +137,18 @@ class MediaJobManager(
                 completeJob(id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 failCleanup(id)
-                setState(id, MediaJobState.Cancelled)
+                setStateIfNotTerminal(id, MediaJobState.Cancelled)
                 FileLogger.i(TAG, "coroutine job cancelled id=$id")
                 throw e
             } catch (e: Exception) {
                 failCleanup(id)
-                setState(id, MediaJobState.Failed(e.message ?: "Unknown error"))
+                setStateIfNotTerminal(id, MediaJobState.Failed(e.message ?: "Unknown error"))
                 FileLogger.e(TAG, "coroutine job failed id=$id", e)
             } catch (e: LinkageError) {
                 // A third-party codec/encoder class failing to link must fail this job, not
                 // take down the process. Deliberately do not catch VirtualMachineError.
                 failCleanup(id)
-                setState(id, MediaJobState.Failed("Audio encoder is unavailable on this device"))
+                setStateIfNotTerminal(id, MediaJobState.Failed("Audio encoder is unavailable on this device"))
                 FileLogger.e(TAG, "coroutine job encoder linkage failed id=$id", e)
             }
         }
@@ -203,7 +203,7 @@ class MediaJobManager(
             // worth of keyframe drift, but never publish a full-length/unclipped copy as
             // "trimmed"; that is the user-visible bug this guard prevents.
             val maxExpectedDurationMs = requestedDurationMs + 5_000L
-            if (actualDurationMs == null || actualDurationMs > maxExpectedDurationMs) {
+            if (actualDurationMs == null || actualDurationMs <= 0L || actualDurationMs > maxExpectedDurationMs) {
                 failCleanup(id)
                 setStateIfNotTerminal(
                     id,
@@ -234,6 +234,8 @@ class MediaJobManager(
             )
             if (applied) {
                 FileLogger.i(TAG, "job completed id=$id uri=$publishedUri awaitingDecision=$awaitingDecision actualTrimRangeMs=$actualTrimRangeMs")
+            } else {
+                outputFileStore.rollbackPublished(publishedUri)
             }
         } else {
             // publish() deliberately leaves the staging file behind on failure, so the
@@ -253,9 +255,10 @@ class MediaJobManager(
      * cancelled the job, and the user's cancellation must win over a late "completed".
      * Returns true when [state] was actually applied.
      */
+    @Synchronized
     private fun setStateIfNotTerminal(id: String, state: MediaJobState): Boolean {
         val current = _jobs.value.firstOrNull { it.id == id }?.state
-        if (current != null && isTerminal(current)) {
+        if (current == null || isTerminal(current)) {
             FileLogger.w(TAG, "job id=$id already terminal ($current) -- not overwriting with $state")
             return false
         }
@@ -352,7 +355,7 @@ class MediaJobManager(
             exportResult.fileSizeBytes >= sourceSizeBytes
         ) {
             failCleanup(id)
-            setState(
+            setStateIfNotTerminal(
                 id,
                 MediaJobState.Failed(
                     "Compression produced a file (${exportResult.fileSizeBytes} bytes) that " +
@@ -373,7 +376,7 @@ class MediaJobManager(
             exportResult.fileSizeBytes > (targetSizeBytes * 1.05).toLong()
         ) {
             failCleanup(id)
-            setState(
+            setStateIfNotTerminal(
                 id,
                 MediaJobState.Failed(
                     "Compression finished above the requested target size. Try a smaller " +
@@ -409,7 +412,7 @@ class MediaJobManager(
     fun onError(id: String, exportException: ExportException) {
         stopPolling(id)
         failCleanup(id)
-        setState(id, MediaJobState.Failed(exportException.message ?: "Unknown export error"))
+        setStateIfNotTerminal(id, MediaJobState.Failed(exportException.message ?: "Unknown export error"))
         FileLogger.e(TAG, "job failed id=$id", exportException)
         transformers.remove(id)
     }
@@ -454,11 +457,11 @@ class MediaJobManager(
     }
 
     fun cancel(id: String) {
+        if (!setStateIfNotTerminal(id, MediaJobState.Cancelled)) return
         transformers[id]?.cancel()
         transformers.remove(id)
         progressPollers.remove(id)?.cancel() // for coroutine jobs, this cancels `work` itself
         _jobs.value.find { it.id == id }?.let { outputFileStore.deleteStaging(it.outputPath) }
-        setState(id, MediaJobState.Cancelled)
         FileLogger.i(TAG, "job cancelled id=$id")
     }
 
@@ -528,6 +531,7 @@ class MediaJobManager(
         }
     }
 
+    @Synchronized
     private fun setState(id: String, state: MediaJobState) {
         _jobs.update { list -> list.map { if (it.id == id) it.copy(state = state) else it } }
         // Single ingest point for durable history: active states are ignored by the history,

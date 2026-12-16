@@ -26,6 +26,9 @@ interface MediaJobOutputStore {
      */
     fun publish(type: MediaJobType, stagingPath: String, displayName: String): Uri?
 
+    /** Remove an output owned by this job if cancellation won during publication. */
+    fun rollbackPublished(uri: Uri)
+
     /** Deletes an orphaned staging file after a failed or cancelled job. */
     fun deleteStaging(stagingPath: String)
 }
