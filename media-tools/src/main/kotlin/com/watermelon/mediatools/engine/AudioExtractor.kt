@@ -46,6 +46,7 @@ class AudioExtractor(
     class Phase0Hooks(
         val afterInputQueued: () -> Unit = {},
         val beforeEncodeChunk: () -> Unit = {},
+        val onDecoderCreated: (codecName: String) -> Unit = {},
     )
 
     class Result(val outputPath: String, val durationUs: Long)
@@ -119,6 +120,7 @@ class AudioExtractor(
                 format.getLong(MediaFormat.KEY_DURATION) else 0L
 
             codec = MediaCodec.createDecoderByType(mime)
+            phase0Hooks.onDecoderCreated(codec.name)
             codec.configure(format, null, null, 0)
             codec.start()
             codecStarted = true
