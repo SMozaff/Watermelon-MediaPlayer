@@ -10,6 +10,7 @@ import androidx.media3.transformer.TransformationRequest
 import androidx.media3.transformer.Transformer
 import com.watermelon.common.util.FileLogger
 import com.watermelon.mediatools.output.MediaJobOutputStore
+import com.watermelon.mediatools.output.MediaOutputValidationException
 import com.watermelon.mediatools.output.OutputNaming
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -189,13 +190,25 @@ class MediaJobManager(
                 throw e
             } catch (e: Exception) {
                 failCleanup(id)
-                setStateIfNotTerminal(id, MediaJobState.Failed(e.message ?: "Unknown error"))
+                setStateIfNotTerminal(
+                    id,
+                    MediaJobState.Failed(
+                        e.message ?: "Unknown error",
+                        (e as? MediaProcessingException)?.category ?: MediaFailureCategory.UNKNOWN,
+                    ),
+                )
                 FileLogger.e(TAG, "coroutine job failed id=$id", e)
             } catch (e: LinkageError) {
                 // A third-party codec/encoder class failing to link must fail this job, not
                 // take down the process. Deliberately do not catch VirtualMachineError.
                 failCleanup(id)
-                setStateIfNotTerminal(id, MediaJobState.Failed("Audio encoder is unavailable on this device"))
+                setStateIfNotTerminal(
+                    id,
+                    MediaJobState.Failed(
+                        "Audio encoder is unavailable on this device",
+                        MediaFailureCategory.ENCODER_FAILED,
+                    ),
+                )
                 FileLogger.e(TAG, "coroutine job encoder linkage failed id=$id", e)
             }
         }
@@ -255,7 +268,8 @@ class MediaJobManager(
                     id,
                     MediaJobState.Failed(
                         "Trim export did not produce the selected range. Nothing was saved; " +
-                            "please try a shorter range or a different video file."
+                            "please try a shorter range or a different video file.",
+                        MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
                     )
                 )
                 FileLogger.e(
@@ -271,8 +285,40 @@ class MediaJobManager(
         val transformEvidence = exportResult?.let(MediaTransformEvidence::from)
         val displayName = File(job.outputPath).name
         phase0Hooks.onPublicationStarted(id)
-        val publishedUri = outputFileStore.publish(job.type, job.outputPath, displayName)
-        phase0Hooks.onPublicationFinished(id, publishedUri != null)
+        val publishedUri = try {
+            outputFileStore.publish(job.type, job.outputPath, displayName).also { uri ->
+                phase0Hooks.onPublicationFinished(id, uri != null)
+            }
+        } catch (validation: MediaOutputValidationException) {
+            phase0Hooks.onPublicationFinished(id, false)
+            failCleanup(id)
+            setStateIfNotTerminal(
+                id,
+                MediaJobState.Failed(
+                    validation.message ?: "Output validation failed",
+                    MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
+                ),
+            )
+            FileLogger.e(TAG, "output validation failed before publication id=$id", validation)
+            return
+        } catch (failure: Exception) {
+            phase0Hooks.onPublicationFinished(id, false)
+            failCleanup(id)
+            val category = if (failure is SecurityException) {
+                MediaFailureCategory.PERMISSION_DENIED
+            } else {
+                MediaFailureCategory.OUTPUT_PUBLISH_FAILED
+            }
+            setStateIfNotTerminal(
+                id,
+                MediaJobState.Failed(
+                    failure.message ?: "Output publication failed",
+                    category,
+                ),
+            )
+            FileLogger.e(TAG, "output publication threw id=$id", failure)
+            return
+        }
         if (publishedUri != null) {
             val awaitingDecision = job.type == MediaJobType.TRIM || job.type == MediaJobType.COMPRESS
             beforeTerminalCompletionCommit()
@@ -297,7 +343,13 @@ class MediaJobManager(
             // publish() deliberately leaves the staging file behind on failure, so the
             // failure path is the one that removes it (same as every other failed job).
             failCleanup(id)
-            setStateIfNotTerminal(id, MediaJobState.Failed("Job finished but publishing the output file failed"))
+            setStateIfNotTerminal(
+                id,
+                MediaJobState.Failed(
+                    "Job finished but publishing the output file failed",
+                    MediaFailureCategory.OUTPUT_PUBLISH_FAILED,
+                ),
+            )
             FileLogger.e(TAG, "publish failed after job completed id=$id")
         }
     }
@@ -414,7 +466,8 @@ class MediaJobManager(
                         MediaJobState.Failed(
                             "Compression produced a file (${exportResult.fileSizeBytes} bytes) that " +
                                 "isn't smaller than the original (${job.sourceSizeBytes} bytes). Try a more " +
-                                "aggressive preset."
+                                "aggressive preset.",
+                            MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
                         )
                     )
                     FileLogger.e(
@@ -431,7 +484,8 @@ class MediaJobManager(
                         id,
                         MediaJobState.Failed(
                             "Compression finished above the requested target size. Try a smaller " +
-                                "target only if lower quality is acceptable."
+                                "target only if lower quality is acceptable.",
+                            MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
                         )
                     )
                     FileLogger.e(
@@ -460,14 +514,26 @@ class MediaJobManager(
         // start() threw before a running export existed; cancel() may itself reject that state.
         transformers.remove(id)
         failCleanup(id)
-        setStateIfNotTerminal(id, MediaJobState.Failed(failure.message ?: "Could not start media processing"))
+        setStateIfNotTerminal(
+            id,
+            MediaJobState.Failed(
+                failure.message ?: "Could not start media processing",
+                MediaFailureCategory.TRANSFORM_FAILED,
+            ),
+        )
         FileLogger.e(TAG, "transformer failed to start id=$id", failure)
     }
 
     fun onError(id: String, exportException: ExportException) {
         stopPolling(id)
         failCleanup(id)
-        setStateIfNotTerminal(id, MediaJobState.Failed(exportException.message ?: "Unknown export error"))
+        setStateIfNotTerminal(
+            id,
+            MediaJobState.Failed(
+                exportException.message ?: "Unknown export error",
+                MediaFailureCategory.TRANSFORM_FAILED,
+            ),
+        )
         FileLogger.e(TAG, "job failed id=$id", exportException)
         transformers.remove(id)
     }
