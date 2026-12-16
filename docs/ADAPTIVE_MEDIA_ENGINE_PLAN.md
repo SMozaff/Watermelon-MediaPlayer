@@ -1,6 +1,6 @@
 # Watermelon Adaptive Media Engine — Development Plan
 
-**Status:** Proposed architecture and implementation roadmap; **not implemented**.  
+**Status:** Phase 0 baseline/correctness execution active in PR #102; Phase 1+ production engine architecture remains **not implemented**.  
 **Prepared:** 2026-12-16.  
 **Repository:** [SMozaff/Watermelon-MediaPlayer](https://github.com/SMozaff/Watermelon-MediaPlayer).  
 **Verified planning baseline:** `main` at `05429b6f09eeb476836db6b790f17914527500d8` (build-judge, CodeQL and dependency-submission checks passed on that SHA).  
@@ -110,9 +110,15 @@ Phases are dependency ordered. Each stage is an independently reviewable PR or s
 
 ### Phase 0: mandatory fixture and benchmark baseline
 
+**Execution workspace:** restored branch `phase-0/media-baseline-and-hardware-compatibility`, continuation PR #102. PR #101 was merged before the Phase 0 gate was satisfied and is historical lineage, not acceptance.
+
+**Current evidence package:** [`docs/adaptive-media-engine/phase-0/`](adaptive-media-engine/phase-0/PHASE_0_REPORT.md), including the formal [acceptance gate](adaptive-media-engine/phase-0/PHASE_0_ACCEPTANCE.md).
+
 Use video/audio samples covering: H.264/AAC MP4; HEVC, MKV and other supported/unsupported containers; different keyframe intervals; VFR; portrait/rotation; multiple tracks; silent/no-audio clips; mono/stereo and multichannel; short and multi-hour files; broken metadata; interrupted/corrupt sources; free-space and permission errors. Use reusable, redistributable fixtures with checksums.
 
-For each device/fixture/operation record exact model, API level, ABI, available codecs, input SHA-256, engine and codec path, wall time, peak RSS/PSS/native heap, dropped frames where relevant, CPU/thermal impact, output SHA-256 and validation result. Compare on identical content; report uncertainty and repeat counts instead of claiming arbitrary percentage speedups.
+For each device/fixture/operation record exact model, API level, ABI, available codecs, input SHA-256, engine and actual codec path, monotonic processing/total time, max-observed PSS/Java/native heap, CPU/thermal state where available, output bytes/hash/validation result and structured failure reason. Preserve raw runs and repeat counts; label sampled memory as max-observed rather than exact peak. Compare on identical content instead of claiming arbitrary percentage speedups.
+
+Media3 conversion evidence must not be overstated: `TRANSMUXED` is recorded as `TRANSMUX`; `STREAM_COPY` remains reserved for stronger packet/sample proof.
 
 ### Phase 1: contract-first integration
 
