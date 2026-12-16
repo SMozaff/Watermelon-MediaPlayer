@@ -130,8 +130,10 @@ class DeviceMediaCapabilityProfiler(
         )
     }
 
-    fun exportJson(destination: File): File {
-        val profile = profile()
+    fun exportJson(
+        destination: File,
+        profile: DeviceCapabilityProfile = profile(),
+    ): File {
         destination.parentFile?.mkdirs()
         destination.writeText(profile.toJson().toString(2))
         return destination
