@@ -71,6 +71,7 @@ jobs:
           if [ -z "$REPETITIONS" ]; then REPETITIONS=3; fi
           EVIDENCE_COMMIT="${{ github.event.pull_request.head.sha }}"
           if [ -z "$EVIDENCE_COMMIT" ]; then EVIDENCE_COMMIT="$GITHUB_SHA"; fi
+          echo "PHASE0_EVIDENCE_COMMIT=$EVIDENCE_COMMIT" >> "$GITHUB_ENV"
           cat > media-tools/src/androidTest/kotlin/com/watermelon/mediatools/benchmark/Phase0BenchmarkExecutionConfig.kt <<EOF
           package com.watermelon.mediatools.benchmark
 
@@ -107,12 +108,13 @@ jobs:
           script: |
             ./gradlew :media-tools:connectedAndroidTest --stacktrace
             mkdir -p "$GITHUB_WORKSPACE/phase0-evidence"
-            adb exec-out run-as com.watermelon.mediatools.test cat /storage/emulated/0/Android/data/com.watermelon.mediatools.test/files/phase0-benchmarks/raw-results.json > "$GITHUB_WORKSPACE/phase0-evidence/raw-results.json"
-            adb exec-out run-as com.watermelon.mediatools.test cat /storage/emulated/0/Android/data/com.watermelon.mediatools.test/files/phase0-benchmarks/summary.json > "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
-            adb exec-out run-as com.watermelon.mediatools.test cat /storage/emulated/0/Android/data/com.watermelon.mediatools.test/files/phase0-benchmarks/device-capabilities.json > "$GITHUB_WORKSPACE/phase0-evidence/device-capabilities.json"
-            test -s "$GITHUB_WORKSPACE/phase0-evidence/raw-results.json"
-            test -s "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
-            test -s "$GITHUB_WORKSPACE/phase0-evidence/device-capabilities.json"
+            adb pull "/sdcard/Download/Watermelon/phase0-evidence/$PHASE0_EVIDENCE_COMMIT/raw-results.json" "$GITHUB_WORKSPACE/phase0-evidence/raw-results.json"
+            adb pull "/sdcard/Download/Watermelon/phase0-evidence/$PHASE0_EVIDENCE_COMMIT/summary.json" "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
+            adb pull "/sdcard/Download/Watermelon/phase0-evidence/$PHASE0_EVIDENCE_COMMIT/device-capabilities.json" "$GITHUB_WORKSPACE/phase0-evidence/device-capabilities.json"
+            python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$GITHUB_WORKSPACE/phase0-evidence/raw-results.json"
+            python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
+            python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$GITHUB_WORKSPACE/phase0-evidence/device-capabilities.json"
+            python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); expected=sys.argv[2]; commits={r.get("commit") for r in d.get("records",[])}; assert commits == {expected}, (commits, expected); assert len(d.get("records",[])) == 12, len(d.get("records",[]))' "$GITHUB_WORKSPACE/phase0-evidence/raw-results.json" "$PHASE0_EVIDENCE_COMMIT"
             echo "=== PHASE 0 BENCHMARK SUMMARY ==="
             cat "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
             echo "=== PHASE 0 DEVICE CAPABILITY TRUTH ==="
