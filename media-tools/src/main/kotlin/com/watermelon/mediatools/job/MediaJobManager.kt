@@ -30,6 +30,26 @@ import java.util.UUID
 private const val TAG = "MediaJobManager"
 private const val PROGRESS_POLL_MS = 250L
 
+internal fun classifyTransformerFailure(errorCode: Int): MediaFailureCategory =
+    when (errorCode) {
+        ExportException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
+            MediaFailureCategory.SOURCE_UNSUPPORTED
+        ExportException.ERROR_CODE_DECODER_INIT_FAILED,
+        ExportException.ERROR_CODE_ENCODER_INIT_FAILED ->
+            MediaFailureCategory.CODEC_INIT_FAILED
+        ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED ->
+            MediaFailureCategory.CODEC_UNAVAILABLE
+        ExportException.ERROR_CODE_ENCODING_FAILED ->
+            MediaFailureCategory.ENCODER_FAILED
+        ExportException.ERROR_CODE_MUXING_FAILED,
+        ExportException.ERROR_CODE_MUXING_TIMEOUT,
+        ExportException.ERROR_CODE_MUXING_APPEND ->
+            MediaFailureCategory.MUXER_FAILED
+        ExportException.ERROR_CODE_IO_NO_PERMISSION ->
+            MediaFailureCategory.PERMISSION_DENIED
+        else -> MediaFailureCategory.TRANSFORM_FAILED
+    }
+
 internal enum class CompressionOutputSizeDecision {
     ACCEPT,
     NOT_SMALLER_THAN_SOURCE,
@@ -531,7 +551,7 @@ class MediaJobManager(
             id,
             MediaJobState.Failed(
                 exportException.message ?: "Unknown export error",
-                MediaFailureCategory.TRANSFORM_FAILED,
+                classifyTransformerFailure(exportException.errorCode),
             ),
         )
         FileLogger.e(TAG, "job failed id=$id", exportException)
