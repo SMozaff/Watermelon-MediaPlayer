@@ -64,7 +64,14 @@ internal fun buildTargetSizePlan(targetSizeMb: Int, durationMs: Long?): Compress
         targetSizeMb <= 50 -> 96_000
         else -> 128_000
     }
-    val totalBitrateBps = ((targetSizeBytes * 8_000L) / durationMs).toInt()
+    val totalBitrateLong = if (targetSizeBytes > Long.MAX_VALUE / 8_000L) {
+        Long.MAX_VALUE
+    } else {
+        (targetSizeBytes * 8_000L) / durationMs
+    }
+    // VideoEncoderSettings uses Int bitrates. Saturate rather than letting an extreme
+    // target/very-short duration wrap negative and silently collapse to the 250 kbps floor.
+    val totalBitrateBps = totalBitrateLong.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     val videoBitrateBps = (totalBitrateBps - audioBitrateBps).coerceAtLeast(250_000)
     val targetShortSidePx = when {
         videoBitrateBps >= 4_000_000 -> 1080
