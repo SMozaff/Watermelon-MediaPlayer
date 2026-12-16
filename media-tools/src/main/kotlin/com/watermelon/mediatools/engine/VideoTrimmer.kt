@@ -98,7 +98,11 @@ class VideoTrimmer(private val context: Context, private val outputFileStore: Ou
             requestedStartMs = startMs,
             requestedEndMs = endMs,
         )
-        transformer.start(editedMediaItem, outputPath)
+        try {
+            transformer.start(editedMediaItem, outputPath)
+        } catch (e: Exception) {
+            jobManager.onStartFailure(jobId, e)
+        }
         return jobId
     }
 }

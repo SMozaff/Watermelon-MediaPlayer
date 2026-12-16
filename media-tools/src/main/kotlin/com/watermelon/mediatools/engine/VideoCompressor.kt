@@ -118,12 +118,13 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
 
         val sourceInfo = readSourceInfo(inputUri)
         val targetSizeBytes = targetSizeMb * 1024L * 1024L
-        val durationMs = sourceInfo.durationMs ?: run {
+        val durationMs = sourceInfo.durationMs?.takeIf { it > 0L } ?: run {
             FileLogger.e(TAG, "duration unknown for target-size compression; using conservative small-file plan")
             val fallbackPlan = CompressionPlan(
                 targetShortSidePx = 480,
                 videoBitrateBps = 1_000_000,
                 audioBitrateBps = 96_000,
+                targetSizeBytes = targetSizeBytes,
             )
             return compressWithPlan(jobManager, inputUri, fallbackPlan, originalDisplayName, sourceInfo)
         }
@@ -259,7 +260,11 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
             sourceSizeBytes = sourceSizeBytes,
             targetSizeBytes = plan.targetSizeBytes,
         )
-        transformer.start(editedMediaItem, outputPath)
+        try {
+            transformer.start(editedMediaItem, outputPath)
+        } catch (e: Exception) {
+            jobManager.onStartFailure(jobId, e)
+        }
         return jobId
     }
 

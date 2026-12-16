@@ -1,11 +1,13 @@
 package com.watermelon.mediatools.engine
 
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.content.Context
 import android.net.Uri
 import com.watermelon.common.util.FileLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import java.io.BufferedOutputStream
@@ -94,6 +96,9 @@ class AudioExtractor(private val context: Context) {
             ?: error("Audio track has no MIME type")
         val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         val channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        require(channelCount in 1..2) {
+            "MP3 export supports mono and stereo audio, but this source has $channelCount channels"
+        }
         val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION))
             format.getLong(MediaFormat.KEY_DURATION) else 0L
 
@@ -147,7 +152,7 @@ class AudioExtractor(private val context: Context) {
         while (!sawOutputEos) {
             if (isCancelled()) {
                 FileLogger.i(TAG, "extract cancelled mid-decode")
-                return
+                throw CancellationException("MP3 extraction cancelled")
             }
 
             // Feed input.
@@ -172,11 +177,15 @@ class AudioExtractor(private val context: Context) {
             if (outIndex >= 0) {
                 if (bufferInfo.size > 0) {
                     val outBuffer = codec.getOutputBuffer(outIndex)!!
-                    // Assumes the decoder emits standard 16-bit PCM (the common case for
-                    // AAC/MP3/etc. decode on Android), not float PCM. Not verified across
-                    // all device/codec combinations — if Mp3Encoder output sounds corrupted
-                    // on a real device, check KEY_PCM_ENCODING on the decoder's output
-                    // format first.
+                    // LAME consumes 16-bit interleaved PCM. Reject other codec output
+                    // encodings rather than writing distorted/corrupt MP3 audio.
+                    val outputFormat = codec.outputFormat
+                    val encoding = if (outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                        outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                    } else AudioFormat.ENCODING_PCM_16BIT
+                    check(encoding == AudioFormat.ENCODING_PCM_16BIT) {
+                        "Audio decoder produced unsupported PCM encoding: $encoding"
+                    }
                     val pcmBytes = ByteArray(bufferInfo.size)
                     outBuffer.position(bufferInfo.offset)
                     outBuffer.limit(bufferInfo.offset + bufferInfo.size)

@@ -78,8 +78,8 @@ class OutputFileStore(
      */
     override fun publish(type: MediaJobType, stagingPath: String, displayName: String): Uri? {
         val stagingFile = File(stagingPath)
-        if (!stagingFile.exists()) {
-            FileLogger.e(TAG, "publish called but staging file missing: $stagingPath")
+        if (!stagingFile.isFile || stagingFile.length() <= 0L) {
+            FileLogger.e(TAG, "publish called with missing or empty staging output: $stagingPath")
             return null
         }
 
@@ -148,7 +148,9 @@ class OutputFileStore(
             if (hasApi29) {
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                resolver.update(itemUri, values, null, null)
+                check(resolver.update(itemUri, values, null, null) > 0) {
+                    "MediaStore did not finalize pending output $itemUri"
+                }
             }
             if (!stagingFile.delete()) {
                 FileLogger.w(TAG, "staging file could not be deleted after publish: $stagingPath")

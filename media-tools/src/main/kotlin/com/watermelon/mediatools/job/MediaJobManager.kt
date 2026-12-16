@@ -392,6 +392,20 @@ class MediaJobManager(
         transformers.remove(id)
     }
 
+    /**
+     * Transformer.start can fail synchronously (invalid input, inaccessible destination,
+     * unsupported configuration). Convert that failure to a durable job outcome rather
+     * than letting it crash the Compose button handler and leave a stuck Running job.
+     */
+    fun onStartFailure(id: String, failure: Exception) {
+        stopPolling(id)
+        // start() threw before a running export existed; cancel() may itself reject that state.
+        transformers.remove(id)
+        failCleanup(id)
+        setStateIfNotTerminal(id, MediaJobState.Failed(failure.message ?: "Could not start media processing"))
+        FileLogger.e(TAG, "transformer failed to start id=$id", failure)
+    }
+
     fun onError(id: String, exportException: ExportException) {
         stopPolling(id)
         failCleanup(id)
@@ -471,7 +485,12 @@ class MediaJobManager(
             val holder = ProgressHolder()
             while (isActive) {
                 val progressState = transformer.getProgress(holder)
-                if (progressState == Transformer.PROGRESS_STATE_NOT_STARTED) break
+                // The poller is installed before transformer.start(), so NOT_STARTED is
+                // expected briefly. Breaking here permanently froze progress at zero.
+                if (progressState == Transformer.PROGRESS_STATE_NOT_STARTED) {
+                    delay(PROGRESS_POLL_MS)
+                    continue
+                }
                 _jobs.update { list ->
                     list.map { if (it.id == id) it.copy(progressPercent = holder.progress) else it }
                 }
