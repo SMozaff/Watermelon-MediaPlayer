@@ -153,10 +153,9 @@ class MediaJobCancellationRaceTest {
 
         val job = jobs.jobs.value.single()
         assertTrue(job.state is MediaJobState.Failed)
-        assertEquals(
-            "Output could not be published",
-            (job.state as MediaJobState.Failed).reason,
-        )
+        val failed = job.state as MediaJobState.Failed
+        assertEquals(MediaFailureCategory.OUTPUT_PUBLISH_FAILED, failed.category)
+        assertTrue("publication failure should retain a useful reason", failed.reason.isNotBlank())
         assertEquals(
             listOf("/tmp/out-publication-failure.mp3"),
             store.deletedStaging.toList(),
