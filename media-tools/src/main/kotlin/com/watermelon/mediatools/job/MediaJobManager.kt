@@ -84,6 +84,11 @@ class MediaJobManager(
      */
     private val jobHistory: MediaJobHistory = MediaJobHistory(),
     /**
+     * Phase 0 observation hooks. Defaults are no-ops and production behavior never depends
+     * on them; benchmark/instrumentation code uses them to measure real lifecycle boundaries.
+     */
+    private val phase0Hooks: Phase0Hooks = Phase0Hooks(),
+    /**
      * Blocking media I/O dispatcher. Default remains Dispatchers.IO; injected in tests so
      * callback ordering can be proven without sleeps or real thread scheduling.
      */
@@ -96,6 +101,13 @@ class MediaJobManager(
      */
     private val beforeTerminalCompletionCommit: () -> Unit = {},
 ) {
+    class Phase0Hooks(
+        val onCoroutineWorkStarted: (jobId: String) -> Unit = {},
+        val onProcessingFinished: (jobId: String) -> Unit = {},
+        val onPublicationStarted: (jobId: String) -> Unit = {},
+        val onPublicationFinished: (jobId: String, succeeded: Boolean) -> Unit = { _, _ -> },
+    )
+
     private val _jobs = MutableStateFlow<List<MediaJob>>(emptyList())
     val jobs: StateFlow<List<MediaJob>> = _jobs.asStateFlow()
 
@@ -162,11 +174,13 @@ class MediaJobManager(
 
         progressPollers[id] = scope.launch(ioDispatcher) {
             try {
+                phase0Hooks.onCoroutineWorkStarted(id)
                 work { pct ->
                     _jobs.update { list ->
                         list.map { if (it.id == id) it.copy(progressPercent = pct.coerceIn(0, 100)) else it }
                     }
                 }
+                phase0Hooks.onProcessingFinished(id)
                 completeJob(id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 failCleanup(id)
@@ -256,7 +270,9 @@ class MediaJobManager(
         val outputSizeBytes = if (job.type == MediaJobType.COMPRESS) File(job.outputPath).length() else null
         val transformEvidence = exportResult?.let(MediaTransformEvidence::from)
         val displayName = File(job.outputPath).name
+        phase0Hooks.onPublicationStarted(id)
         val publishedUri = outputFileStore.publish(job.type, job.outputPath, displayName)
+        phase0Hooks.onPublicationFinished(id, publishedUri != null)
         if (publishedUri != null) {
             val awaitingDecision = job.type == MediaJobType.TRIM || job.type == MediaJobType.COMPRESS
             beforeTerminalCompletionCommit()
@@ -379,6 +395,7 @@ class MediaJobManager(
 
     fun onCompleted(id: String, exportResult: ExportResult) {
         stopPolling(id)
+        phase0Hooks.onProcessingFinished(id)
         FileLogger.i(TAG, "transformer job export done id=$id sizeBytes=${exportResult.fileSizeBytes}")
 
         val job = _jobs.value.find { it.id == id }
