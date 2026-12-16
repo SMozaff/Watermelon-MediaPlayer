@@ -28,6 +28,14 @@ import com.watermelon.mediatools.output.OutputNaming
 private const val TAG = "VideoCompressor"
 
 /**
+ * Resolution effects are allowed only when metadata proves they downscale.
+ * Unknown dimensions are fail-safe: bitrate compression still proceeds, but the code never
+ * asks Media3 to force a target dimension that could be larger than the source.
+ */
+internal fun shouldDownscale(sourceShortSidePx: Int?, targetShortSidePx: Int): Boolean =
+    sourceShortSidePx != null && sourceShortSidePx > targetShortSidePx
+
+/**
  * Quick compressor: downscales resolution via [Presentation.createForShortSide] (confirmed
  * current API via docs this session) and re-encodes at a target audio/video bitrate.
  *
@@ -267,14 +275,6 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         }
         return jobId
     }
-
-    /**
-     * Resolution effects are allowed only when metadata proves they downscale.
-     * Unknown dimensions are fail-safe: bitrate compression still proceeds, but the code
-     * never asks Media3 to force a target dimension that could be larger than the source.
-     */
-    internal fun shouldDownscale(sourceShortSidePx: Int?, targetShortSidePx: Int): Boolean =
-        sourceShortSidePx != null && sourceShortSidePx > targetShortSidePx
 
     fun estimateTargetSizeBytes(inputUri: Uri, preset: Preset): Long? {
         val sourceInfo = readSourceInfo(inputUri)
