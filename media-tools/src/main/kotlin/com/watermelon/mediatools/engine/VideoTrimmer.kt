@@ -36,7 +36,14 @@ import com.watermelon.mediatools.output.OutputNaming
  * treated as verified behavior until output evidence proves it for a concrete export.
  */
 @OptIn(UnstableApi::class)
-class VideoTrimmer(private val context: Context, private val outputFileStore: OutputFileStore) {
+class VideoTrimmer(
+    private val context: Context,
+    private val outputFileStore: OutputFileStore,
+    private val phase0Hooks: Phase0Hooks = Phase0Hooks(),
+) {
+    class Phase0Hooks(
+        val afterTransformerStart: (jobId: String) -> Unit = {},
+    )
 
     /**
      * Starts a trim job. [originalDisplayName] is the source file's existing display name
@@ -102,6 +109,7 @@ class VideoTrimmer(private val context: Context, private val outputFileStore: Ou
         )
         try {
             transformer.start(editedMediaItem, outputPath)
+            phase0Hooks.afterTransformerStart(jobId)
         } catch (e: Exception) {
             jobManager.onStartFailure(jobId, e)
         }
