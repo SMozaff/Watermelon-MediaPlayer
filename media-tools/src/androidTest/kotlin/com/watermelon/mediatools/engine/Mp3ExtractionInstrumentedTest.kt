@@ -2,7 +2,9 @@ package com.watermelon.mediatools.engine
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.watermelon.mediatools.job.MediaFailureCategory
 import com.watermelon.mediatools.job.MediaJobType
+import com.watermelon.mediatools.job.MediaProcessingException
 import com.watermelon.mediatools.output.MediaOutputInspector
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -91,7 +93,11 @@ class Mp3ExtractionInstrumentedTest {
                 )
             }.exceptionOrNull()
 
-            assertTrue(error is IllegalArgumentException)
+            assertTrue(error is MediaProcessingException)
+            assertEquals(
+                MediaFailureCategory.UNSUPPORTED_CHANNEL_LAYOUT,
+                (error as MediaProcessingException).category,
+            )
             assertFalse(output.exists())
         }
 
@@ -106,7 +112,11 @@ class Mp3ExtractionInstrumentedTest {
                 )
             }.exceptionOrNull()
 
-            assertTrue(error is IllegalStateException)
+            assertTrue(error is MediaProcessingException)
+            assertEquals(
+                MediaFailureCategory.NO_AUDIO_TRACK,
+                (error as MediaProcessingException).category,
+            )
             assertFalse(output.exists())
         }
 
