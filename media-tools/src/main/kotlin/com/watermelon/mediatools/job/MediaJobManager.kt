@@ -29,6 +29,26 @@ import java.util.UUID
 private const val TAG = "MediaJobManager"
 private const val PROGRESS_POLL_MS = 250L
 
+internal enum class CompressionOutputSizeDecision {
+    ACCEPT,
+    NOT_SMALLER_THAN_SOURCE,
+    ABOVE_TARGET_TOLERANCE,
+}
+
+internal fun compressionOutputSizeDecision(
+    actualBytes: Long,
+    sourceBytes: Long?,
+    targetBytes: Long?,
+): CompressionOutputSizeDecision {
+    if (sourceBytes != null && actualBytes >= sourceBytes) {
+        return CompressionOutputSizeDecision.NOT_SMALLER_THAN_SOURCE
+    }
+    if (targetBytes != null && actualBytes > (targetBytes * 1.05).toLong()) {
+        return CompressionOutputSizeDecision.ABOVE_TARGET_TOLERANCE
+    }
+    return CompressionOutputSizeDecision.ACCEPT
+}
+
 /**
  * Single owner of media-processing job state, exposed as [StateFlow] — same shape as
  * [com.watermelon.playback.controller.PlaybackControllerImpl]'s `_playbackState`, not
@@ -361,53 +381,52 @@ class MediaJobManager(
         stopPolling(id)
         FileLogger.i(TAG, "transformer job export done id=$id sizeBytes=${exportResult.fileSizeBytes}")
 
-        // REAL BUG FIX (compress-oversized-output): reject as a hard failure any COMPRESS
-        // job whose real output size (exportResult.fileSizeBytes, confirmed real ExportResult
-        // field) isn't actually smaller than the source. Checked here in addition to
-        // VideoCompressor's setEnableFallback(false), since that only guards the
-        // encoder-settings fallback path, not other ways output could land >= source (e.g.
-        // container/mux overhead on an already near-minimal-bitrate source). Per product
-        // decision: never let oversized "compressed" output reach the user silently.
         val job = _jobs.value.find { it.id == id }
-        val sourceSizeBytes = job?.sourceSizeBytes
-        if (job?.type == MediaJobType.COMPRESS && sourceSizeBytes != null &&
-            exportResult.fileSizeBytes >= sourceSizeBytes
-        ) {
-            failCleanup(id)
-            setStateIfNotTerminal(
-                id,
-                MediaJobState.Failed(
-                    "Compression produced a file (${exportResult.fileSizeBytes} bytes) that " +
-                        "isn't smaller than the original ($sourceSizeBytes bytes). Try a more " +
-                        "aggressive preset."
+        if (job?.type == MediaJobType.COMPRESS) {
+            when (
+                compressionOutputSizeDecision(
+                    actualBytes = exportResult.fileSizeBytes,
+                    sourceBytes = job.sourceSizeBytes,
+                    targetBytes = job.targetSizeBytes,
                 )
-            )
-            FileLogger.e(
-                TAG,
-                "job id=$id rejected: compressed size=${exportResult.fileSizeBytes} >= source size=$sourceSizeBytes"
-            )
-            transformers.remove(id)
-            return
-        }
+            ) {
+                CompressionOutputSizeDecision.NOT_SMALLER_THAN_SOURCE -> {
+                    failCleanup(id)
+                    setStateIfNotTerminal(
+                        id,
+                        MediaJobState.Failed(
+                            "Compression produced a file (${exportResult.fileSizeBytes} bytes) that " +
+                                "isn't smaller than the original (${job.sourceSizeBytes} bytes). Try a more " +
+                                "aggressive preset."
+                        )
+                    )
+                    FileLogger.e(
+                        TAG,
+                        "job id=$id rejected: compressed size=${exportResult.fileSizeBytes} >= source size=${job.sourceSizeBytes}"
+                    )
+                    transformers.remove(id)
+                    return
+                }
 
-        val targetSizeBytes = job?.targetSizeBytes
-        if (job?.type == MediaJobType.COMPRESS && targetSizeBytes != null &&
-            exportResult.fileSizeBytes > (targetSizeBytes * 1.05).toLong()
-        ) {
-            failCleanup(id)
-            setStateIfNotTerminal(
-                id,
-                MediaJobState.Failed(
-                    "Compression finished above the requested target size. Try a smaller " +
-                        "target only if lower quality is acceptable."
-                )
-            )
-            FileLogger.e(
-                TAG,
-                "job id=$id rejected: compressed size=${exportResult.fileSizeBytes} > target=$targetSizeBytes"
-            )
-            transformers.remove(id)
-            return
+                CompressionOutputSizeDecision.ABOVE_TARGET_TOLERANCE -> {
+                    failCleanup(id)
+                    setStateIfNotTerminal(
+                        id,
+                        MediaJobState.Failed(
+                            "Compression finished above the requested target size. Try a smaller " +
+                                "target only if lower quality is acceptable."
+                        )
+                    )
+                    FileLogger.e(
+                        TAG,
+                        "job id=$id rejected: compressed size=${exportResult.fileSizeBytes} > target=${job.targetSizeBytes}"
+                    )
+                    transformers.remove(id)
+                    return
+                }
+
+                CompressionOutputSizeDecision.ACCEPT -> Unit
+            }
         }
 
         completeJob(id, exportResult)
