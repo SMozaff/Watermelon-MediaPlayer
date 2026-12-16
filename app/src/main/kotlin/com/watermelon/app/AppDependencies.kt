@@ -38,13 +38,6 @@ internal class AppDependencies(
     // destination currently shown in the Settings screen.
     val mediaJobManager by lazy { application.mediaJobManager }
     val outputFileStore by lazy { application.outputFileStore }
-    val audioExtractor by lazy { com.watermelon.mediatools.engine.AudioExtractor(appContext) }
-    val videoTrimmer by lazy {
-        com.watermelon.mediatools.engine.VideoTrimmer(appContext, outputFileStore)
-    }
-    val videoCompressor by lazy {
-        com.watermelon.mediatools.engine.VideoCompressor(appContext, outputFileStore)
-    }
     // Backs TrimScreen's redesigned UX (filmstrip + haptic keyframe snapping) --
     // see TrimViewModel's class doc.
     val keyframeIndexer by lazy { com.watermelon.mediatools.engine.KeyframeIndexer(appContext) }

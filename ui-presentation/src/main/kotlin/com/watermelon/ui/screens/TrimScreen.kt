@@ -171,7 +171,13 @@ fun TrimScreen(
                 // now per product decision; isPremiumUnlocked/onRequestUpsell stay wired
                 // through the call chain so re-enabling later is a one-line change here,
                 // not a re-plumbing job.
-                activeJobId = trimViewModel.startTrim(inputUri, originalDisplayName, startMs, endMs)
+                activeJobId = trimViewModel.startTrim(
+                    inputUri = inputUri,
+                    originalDisplayName = originalDisplayName,
+                    startMs = startMs,
+                    endMs = endMs,
+                    durationMs = durationMs,
+                )
             },
             enabled = hasSelectedCut && (endMs - startMs) >= MIN_TRIM_RANGE_MS,
             shape = WatermelonShapes.control,
