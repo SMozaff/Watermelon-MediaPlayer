@@ -86,6 +86,7 @@ internal data class BenchmarkResult(
     val environmentStart: EnvironmentSnapshot,
     val environmentEnd: EnvironmentSnapshot,
     val codec: String?,
+    val codecComponents: List<String>,
     val codecPath: String,
     val conversionClassification: MediaConversionClassification?,
     val failureCategory: MediaFailureCategory?,
@@ -320,6 +321,58 @@ private fun classifyCodec(codecs: List<CodecCapabilityRecord>, codecName: String
     return "UNKNOWN"
 }
 
+internal fun codecComponentNames(codecEvidence: String?): List<String> =
+    codecEvidence
+        .orEmpty()
+        .split(';')
+        .mapNotNull { field ->
+            val separator = field.indexOf('=')
+            if (separator <= 0 || separator == field.lastIndex) {
+                null
+            } else {
+                val key = field.substring(0, separator)
+                val value = field.substring(separator + 1)
+                if (key == "decoder" || key == "videoEncoder" || key == "audioEncoder") {
+                    value
+                } else {
+                    null
+                }
+            }
+        }
+        .distinct()
+
+/**
+ * Promotes only codec components proven by successful benchmark records.
+ *
+ * Warm-up success is sufficient for SUCCESSFULLY_PROCESSED; BENCHMARKED requires a successful
+ * measured (non-warm-up) repetition. Codec advertisement/initialization remain independent facts.
+ */
+internal fun applyBenchmarkTruth(
+    profile: DeviceCapabilityProfile,
+    records: List<Phase0BenchmarkRecord>,
+): DeviceCapabilityProfile {
+    val successfullyProcessed = records
+        .filter { it.result.status == BenchmarkStatus.PASS }
+        .flatMap { it.result.codecComponents }
+        .toSet()
+    val benchmarked = records
+        .filter { !it.warmup && it.result.status == BenchmarkStatus.PASS }
+        .flatMap { it.result.codecComponents }
+        .toSet()
+
+    return profile.copy(
+        codecs = profile.codecs.map { codec ->
+            codec.copy(
+                truth = codec.truth.copy(
+                    successfullyProcessed =
+                        codec.truth.successfullyProcessed || codec.name in successfullyProcessed,
+                    benchmarked = codec.truth.benchmarked || codec.name in benchmarked,
+                ),
+            )
+        },
+    )
+}
+
 internal class FixtureCatalog(private val instrumentationContext: Context) {
     private val manifest: JSONObject by lazy {
         val text = instrumentationContext.assets.open("media/manifest.json")
@@ -507,6 +560,7 @@ private fun BenchmarkResult.toJson(): JSONObject =
         .put("environmentStart", environmentStart.toJson())
         .put("environmentEnd", environmentEnd.toJson())
         .putNullable("codec", codec)
+        .put("codecComponents", JSONArray(codecComponents))
         .put("codecPath", codecPath)
         .putNullable("conversionClassification", conversionClassification?.name)
         .putNullable("failureCategory", failureCategory?.name)
