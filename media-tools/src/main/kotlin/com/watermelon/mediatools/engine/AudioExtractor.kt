@@ -34,7 +34,19 @@ private const val TIMEOUT_US = 10_000L
  * NOT tested on-device. MediaCodec's synchronous API shape here is the standard decode-loop
  * pattern, but this specific file has not been run against a real device/emulator.
  */
-class AudioExtractor(private val context: Context) {
+class AudioExtractor(
+    private val context: Context,
+    private val phase0Hooks: Phase0Hooks = Phase0Hooks(),
+) {
+
+    /**
+     * Narrow Phase 0 synchronization seam used to cancel at real decode/encode boundaries.
+     * Defaults are no-ops; no production behavior depends on these hooks.
+     */
+    class Phase0Hooks(
+        val afterInputQueued: () -> Unit = {},
+        val beforeEncodeChunk: () -> Unit = {},
+    )
 
     class Result(val outputPath: String, val durationUs: Long)
 
@@ -76,55 +88,71 @@ class AudioExtractor(private val context: Context) {
         onProgress: (Int) -> Unit = {},
     ): Result {
         val extractor = MediaExtractor()
-        // Video rows supply MediaStore content:// URIs. Treating one as a filesystem path
-        // makes MediaExtractor fail on scoped-storage devices before the job can report an
-        // error. Let ContentResolver open it for content/resource schemes instead.
-        val inputUri = Uri.parse(inputPath)
-        if (inputUri.scheme == "content" || inputUri.scheme == "android.resource") {
-            extractor.setDataSource(context, inputUri, null)
-        } else if (inputUri.scheme == "file") {
-            extractor.setDataSource(requireNotNull(inputUri.path))
-        } else {
-            extractor.setDataSource(inputPath)
-        }
-
-        val (trackIndex, format) = findAudioTrack(extractor)
-            ?: error("No audio track found in $inputPath")
-        extractor.selectTrack(trackIndex)
-
-        val mime = format.getString(MediaFormat.KEY_MIME)
-            ?: error("Audio track has no MIME type")
-        val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-        val channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-        require(channelCount in 1..2) {
-            "MP3 export supports mono and stereo audio, but this source has $channelCount channels"
-        }
-        val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION))
-            format.getLong(MediaFormat.KEY_DURATION) else 0L
-
-        val codec = MediaCodec.createDecoderByType(mime)
-        codec.configure(format, null, null, 0)
-        codec.start()
-
-        val encoder = Mp3Encoder(sampleRate, channelCount, bitrateKbps)
-
-        File(outputPath).parentFile?.mkdirs()
-        val out = BufferedOutputStream(FileOutputStream(outputPath))
-
+        var codec: MediaCodec? = null
+        var codecStarted = false
+        var encoder: Mp3Encoder? = null
         try {
-            runDecodeLoop(extractor, codec, encoder, out, durationUs, isCancelled, onProgress)
-            encoder.flush(out)
-        } finally {
-            out.flush()
-            out.close()
-            encoder.close()
-            codec.stop()
-            codec.release()
-            extractor.release()
-        }
+            // Video rows supply MediaStore content:// URIs. Treating one as a filesystem path
+            // makes MediaExtractor fail on scoped-storage devices before the job can report an
+            // error. Let ContentResolver open it for content/resource schemes instead.
+            val inputUri = Uri.parse(inputPath)
+            if (inputUri.scheme == "content" || inputUri.scheme == "android.resource") {
+                extractor.setDataSource(context, inputUri, null)
+            } else if (inputUri.scheme == "file") {
+                extractor.setDataSource(requireNotNull(inputUri.path))
+            } else {
+                extractor.setDataSource(inputPath)
+            }
 
-        FileLogger.i(TAG, "extract complete outputPath=$outputPath bitrateKbps=$bitrateKbps")
-        return Result(outputPath, durationUs)
+            val (trackIndex, format) = findAudioTrack(extractor)
+                ?: error("No audio track found in $inputPath")
+            extractor.selectTrack(trackIndex)
+
+            val mime = format.getString(MediaFormat.KEY_MIME)
+                ?: error("Audio track has no MIME type")
+            val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            val channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            require(channelCount in 1..2) {
+                "MP3 export supports mono and stereo audio, but this source has $channelCount channels"
+            }
+            val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION))
+                format.getLong(MediaFormat.KEY_DURATION) else 0L
+
+            codec = MediaCodec.createDecoderByType(mime)
+            codec.configure(format, null, null, 0)
+            codec.start()
+            codecStarted = true
+
+            encoder = Mp3Encoder(sampleRate, channelCount, bitrateKbps)
+            File(outputPath).parentFile?.mkdirs()
+
+            BufferedOutputStream(FileOutputStream(outputPath)).use { out ->
+                runDecodeLoop(extractor, codec, encoder, out, durationUs, isCancelled, onProgress)
+                // Flush only after a normal EOS. Cancellation/failure must not manufacture a
+                // seemingly complete MP3 from an incomplete decode.
+                encoder.flush(out)
+            }
+
+            FileLogger.i(TAG, "extract complete outputPath=$outputPath bitrateKbps=$bitrateKbps")
+            return Result(outputPath, durationUs)
+        } catch (e: Exception) {
+            File(outputPath).delete()
+            throw e
+        } catch (e: LinkageError) {
+            File(outputPath).delete()
+            throw e
+        } finally {
+            runCatching { encoder?.close() }
+                .onFailure { FileLogger.e(TAG, "MP3 encoder close failed", it) }
+            if (codecStarted) {
+                runCatching { codec?.stop() }
+                    .onFailure { FileLogger.e(TAG, "audio decoder stop failed", it) }
+            }
+            runCatching { codec?.release() }
+                .onFailure { FileLogger.e(TAG, "audio decoder release failed", it) }
+            runCatching { extractor.release() }
+                .onFailure { FileLogger.e(TAG, "MediaExtractor release failed", it) }
+        }
     }
 
     private fun findAudioTrack(extractor: MediaExtractor): Pair<Int, MediaFormat>? {
@@ -168,6 +196,11 @@ class AudioExtractor(private val context: Context) {
                         val presentationTimeUs = extractor.sampleTime
                         codec.queueInputBuffer(inIndex, 0, sampleSize, presentationTimeUs, 0)
                         extractor.advance()
+                        phase0Hooks.afterInputQueued()
+                        if (isCancelled()) {
+                            FileLogger.i(TAG, "extract cancelled after decoder input was queued")
+                            throw CancellationException("MP3 extraction cancelled during decode")
+                        }
                     }
                 }
             }
@@ -179,7 +212,7 @@ class AudioExtractor(private val context: Context) {
                     val outBuffer = codec.getOutputBuffer(outIndex)!!
                     // LAME consumes 16-bit interleaved PCM. Reject other codec output
                     // encodings rather than writing distorted/corrupt MP3 audio.
-                    val outputFormat = codec.outputFormat
+                    val outputFormat = codec.getOutputFormat(outIndex)
                     val encoding = if (outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
                         outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
                     } else AudioFormat.ENCODING_PCM_16BIT
@@ -190,6 +223,11 @@ class AudioExtractor(private val context: Context) {
                     outBuffer.position(bufferInfo.offset)
                     outBuffer.limit(bufferInfo.offset + bufferInfo.size)
                     outBuffer.get(pcmBytes)
+                    phase0Hooks.beforeEncodeChunk()
+                    if (isCancelled()) {
+                        FileLogger.i(TAG, "extract cancelled immediately before MP3 encoding")
+                        throw CancellationException("MP3 extraction cancelled during encoding")
+                    }
                     encoder.encodeChunk(pcmBytes, 0, pcmBytes.size, out)
                 }
                 codec.releaseOutputBuffer(outIndex, false)
