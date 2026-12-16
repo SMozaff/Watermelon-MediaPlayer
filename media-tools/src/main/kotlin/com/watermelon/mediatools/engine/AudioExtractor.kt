@@ -47,6 +47,7 @@ class AudioExtractor(
         val afterInputQueued: () -> Unit = {},
         val beforeEncodeChunk: () -> Unit = {},
         val onDecoderCreated: (codecName: String) -> Unit = {},
+        val onPipelineInitialized: () -> Unit = {},
     )
 
     class Result(val outputPath: String, val durationUs: Long)
@@ -126,6 +127,7 @@ class AudioExtractor(
             codecStarted = true
 
             encoder = Mp3Encoder(sampleRate, channelCount, bitrateKbps)
+            phase0Hooks.onPipelineInitialized()
             File(outputPath).parentFile?.mkdirs()
 
             BufferedOutputStream(FileOutputStream(outputPath)).use { out ->
