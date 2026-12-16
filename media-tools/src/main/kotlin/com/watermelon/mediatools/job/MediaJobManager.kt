@@ -196,11 +196,10 @@ class MediaJobManager(
             return
         }
 
-        // For TRIM jobs, read the staging file's REAL duration before publish() deletes it
-        // -- the requested cut may have shifted slightly due to keyframe snapping (see
-        // VideoTrimmer), and this is the only reliable way to know the actual result
-        // (ExportResult's own field for this wasn't confirmed via Context7 this session, so
-        // reading the real output file directly is the safer ground-truth approach).
+        // For TRIM jobs, read the staging file's real duration before publish() deletes it.
+        // This verifies the produced clip length. It does NOT prove that the source start
+        // moved: Media3's startsAtKeyFrame flag is only set when that exact start was already
+        // verified as a sync sample.
         val actualTrimRangeMs: Pair<Long, Long>? =
             if (job.type == MediaJobType.TRIM && job.requestedStartMs != null) {
                 readActualTrimRange(job.outputPath, job.requestedStartMs)
@@ -212,8 +211,8 @@ class MediaJobManager(
                 (actualEnd - actualStart).coerceAtLeast(0L)
             }
 
-            // A successful trim should be close to the selected range. Allow one generous GOP
-            // worth of keyframe drift, but never publish a full-length/unclipped copy as
+            // A successful trim should be close to the selected duration. Keep a generous
+            // container/export tolerance, but never publish a full-length/unclipped copy as
             // "trimmed"; that is the user-visible bug this guard prevents.
             val maxExpectedDurationMs = requestedDurationMs + 5_000L
             if (actualDurationMs == null || actualDurationMs <= 0L || actualDurationMs > maxExpectedDurationMs) {
@@ -291,9 +290,8 @@ class MediaJobManager(
      * Reads the trimmed staging file's real duration via MediaMetadataRetriever (same
      * confirmed-real API used in VideoCompressor for source-resolution detection) and
      * derives (actualStartMs, actualEndMs). The output file's own timeline always starts at
-     * 0, so we can't recover "where did the start land" from the file alone -- this assumes
-     * requestedStartMs is a close-enough proxy for the actual start (keyframe snapping
-     * typically lands within one GOP, usually well under a second), and reports
+     * 0, so we can't independently recover "which source timestamp became output time 0"
+     * from the file alone. We therefore retain the requested source start and report
      * actualEndMs = requestedStartMs + realDurationMs. If that assumption turns out wrong in
      * practice, this is the one place to revisit.
      */
