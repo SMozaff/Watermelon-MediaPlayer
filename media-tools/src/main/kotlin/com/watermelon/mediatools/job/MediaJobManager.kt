@@ -177,8 +177,8 @@ class MediaJobManager(
      * the history JSON write. Doing that on the main thread was an ANR on every trim/compress
      * of a large video.
      */
-    private fun completeJob(id: String) {
-        scope.launch(ioDispatcher) { finishJob(id) }
+    private fun completeJob(id: String, exportResult: ExportResult? = null) {
+        scope.launch(ioDispatcher) { finishJob(id, exportResult) }
     }
 
     /**
@@ -186,7 +186,7 @@ class MediaJobManager(
      * snapshot: the user may have cancelled or dismissed it while this was queued, and a
      * terminal job must never be repainted.
      */
-    private fun finishJob(id: String) {
+    private fun finishJob(id: String, exportResult: ExportResult?) {
         val job = _jobs.value.find { it.id == id } ?: run {
             FileLogger.e(TAG, "completeJob for unknown job id=$id")
             return
@@ -235,6 +235,7 @@ class MediaJobManager(
         }
 
         val outputSizeBytes = if (job.type == MediaJobType.COMPRESS) File(job.outputPath).length() else null
+        val transformEvidence = exportResult?.let(MediaTransformEvidence::from)
         val displayName = File(job.outputPath).name
         val publishedUri = outputFileStore.publish(job.type, job.outputPath, displayName)
         if (publishedUri != null) {
@@ -244,10 +245,16 @@ class MediaJobManager(
             // being copied must not be overwritten with Completed.
             val applied = setStateIfNotTerminal(
                 id,
-                MediaJobState.Completed(publishedUri.toString(), awaitingDecision, actualTrimRangeMs, outputSizeBytes)
+                MediaJobState.Completed(
+                    publishedUri.toString(),
+                    awaitingDecision,
+                    actualTrimRangeMs,
+                    outputSizeBytes,
+                    transformEvidence,
+                )
             )
             if (applied) {
-                FileLogger.i(TAG, "job completed id=$id uri=$publishedUri awaitingDecision=$awaitingDecision actualTrimRangeMs=$actualTrimRangeMs")
+                FileLogger.i(TAG, "job completed id=$id uri=$publishedUri awaitingDecision=$awaitingDecision actualTrimRangeMs=$actualTrimRangeMs conversion=${transformEvidence?.classification}")
             } else {
                 outputFileStore.rollbackPublished(publishedUri)
             }
@@ -405,7 +412,7 @@ class MediaJobManager(
             return
         }
 
-        completeJob(id)
+        completeJob(id, exportResult)
         transformers.remove(id)
     }
 
