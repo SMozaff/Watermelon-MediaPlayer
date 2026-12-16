@@ -104,7 +104,14 @@ internal fun buildTargetSizePlan(targetSizeMb: Int, durationMs: Long?): Compress
  * NOT run on-device.
  */
 @OptIn(UnstableApi::class)
-class VideoCompressor(private val context: Context, private val outputFileStore: OutputFileStore) {
+class VideoCompressor(
+    private val context: Context,
+    private val outputFileStore: OutputFileStore,
+    private val phase0Hooks: Phase0Hooks = Phase0Hooks(),
+) {
+    class Phase0Hooks(
+        val afterTransformerStart: (jobId: String) -> Unit = {},
+    )
 
     /**
      * Four tiers per product spec, distinct in *how* they shrink the file, not just how
@@ -282,6 +289,7 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         )
         try {
             transformer.start(editedMediaItem, outputPath)
+            phase0Hooks.afterTransformerStart(jobId)
         } catch (e: Exception) {
             jobManager.onStartFailure(jobId, e)
         }
