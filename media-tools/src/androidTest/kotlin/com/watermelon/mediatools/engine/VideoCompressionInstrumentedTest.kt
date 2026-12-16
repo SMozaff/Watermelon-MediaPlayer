@@ -150,6 +150,41 @@ class VideoCompressionInstrumentedTest {
             }
         }
 
+    @Test
+    fun c7_cancellationImmediatelyAfterTransformerStart_leavesNoCompleteOutput() =
+        withFixture("h264_aac_1080p_30.mp4") { source ->
+            val sourceHashBefore = sha256(source)
+            val store = RetainingOutputStore()
+            val stagingStore = OutputFileStore(targetContext)
+            val manager = MediaJobManager(outputFileStore = store, appContext = null)
+            val compressor = VideoCompressor(
+                targetContext,
+                stagingStore,
+                VideoCompressor.Phase0Hooks(
+                    afterTransformerStart = { id -> manager.cancel(id) },
+                ),
+            )
+            var jobId: String? = null
+
+            instrumentation.runOnMainSync {
+                jobId = compressor.compress(
+                    manager,
+                    Uri.fromFile(source),
+                    VideoCompressor.Preset.SMALL_FILE,
+                    "cancelled-compress.mp4",
+                )
+            }
+
+            val job = awaitTerminal(manager, requireNotNull(jobId))
+            assertTrue(job.state is MediaJobState.Cancelled)
+            assertTrue(store.published.isEmpty())
+            assertEquals(sourceHashBefore, sha256(source))
+            assertTrue(
+                "cancelled compression left a staging file: ${job.outputPath}",
+                !File(job.outputPath).exists(),
+            )
+        }
+
     private fun runPreset(source: File, preset: VideoCompressor.Preset): CompressionRun =
         runCompression(source) { manager, compressor, uri ->
             compressor.compress(manager, uri, preset, source.name)
