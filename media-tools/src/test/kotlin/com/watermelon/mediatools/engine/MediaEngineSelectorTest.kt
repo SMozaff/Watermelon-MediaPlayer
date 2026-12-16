@@ -1,0 +1,245 @@
+package com.watermelon.mediatools.engine
+
+import com.watermelon.mediatools.engine.MediaEngineSelection.Selected
+import com.watermelon.mediatools.engine.MediaEngineSelection.Unavailable
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Routing matrix for the deterministic Phase 1 selector.
+ *
+ * These tests define the seam Phase 6 builds on: explicit preferences are honored or explained
+ * (never silently substituted), AUTO walks the registry in construction order, UNKNOWN
+ * capability still gets an attempt, and UNSUPPORTED is a real rejection with evidence.
+ */
+class MediaEngineSelectorTest {
+
+    private fun request(
+        operation: MediaOperation = MediaOperation.EXTRACT_MP3,
+        parameters: MediaOperationParameters = MediaOperationParameters.ExtractMp3(128),
+        staging: String = "/tmp/selector.out",
+    ) = MediaWorkRequest(
+        jobId = "job",
+        operation = operation,
+        source = MediaWorkSource(uri = "content://watermelon/video/1"),
+        parameters = parameters,
+        stagingDestination = staging,
+    )
+
+    private fun engine(
+        id: MediaEngineId,
+        capability: EngineCapability = EngineCapability.supported(),
+        availability: MediaEngineAvailability = MediaEngineAvailability.AVAILABLE,
+    ) = TestMediaEngine(
+        id = id,
+        declaredCapability = capability,
+        declaredAvailability = availability,
+        executeBlock = { _, _ -> error("selector tests never execute an engine") },
+    )
+
+    private fun selector(vararg engines: MediaEngine) =
+        MediaEngineSelector(MediaEngineRegistry(engines.toList()))
+
+    @Test
+    fun invalidRequest_isRejectedBeforeAnyEngineIsConsulted() = runBlocking {
+        val android = engine(MediaEngineId.ANDROID_SYSTEM)
+        val selection = selector(android).select(
+            request(parameters = MediaOperationParameters.ExtractMp3(999)),
+        )
+
+        assertTrue(selection is Unavailable)
+        assertEquals(EngineSelectionReason.REQUEST_INVALID, (selection as Unavailable).reason)
+        assertTrue(android.evaluated.isEmpty())
+    }
+
+    @Test
+    fun auto_prefersTheAndroidSystemEngineByConstructionOrder() = runBlocking {
+        val android = engine(MediaEngineId.ANDROID_SYSTEM)
+        val rust = engine(MediaEngineId.RUST_NATIVE)
+
+        val selection = selector(android, rust).select(request())
+
+        assertTrue(selection is Selected)
+        selection as Selected
+        assertEquals(MediaEngineId.ANDROID_SYSTEM, selection.engine.id)
+        assertEquals(EngineSelectionReason.DEFAULT_ANDROID, selection.reason)
+        assertTrue(rust.evaluated.isEmpty())
+    }
+
+    @Test
+    fun autoWithOnlyRustEngine_recordsOnlyAvailableEngine() = runBlocking {
+        val selection = selector(engine(MediaEngineId.RUST_NATIVE)).select(request())
+
+        selection as Selected
+        assertEquals(EngineSelectionReason.ONLY_AVAILABLE_ENGINE, selection.reason)
+    }
+
+    @Test
+    fun unknownCapability_stillAllowsAnAttemptButIsRecorded() = runBlocking {
+        val android = engine(
+            MediaEngineId.ANDROID_SYSTEM,
+            capability = EngineCapability.unknown("metadata unavailable"),
+        )
+
+        val selection = selector(android).select(request())
+
+        selection as Selected
+        assertEquals(EngineSelectionReason.CAPABILITY_UNKNOWN_ACCEPTED, selection.reason)
+        assertTrue(selection.capability.isUnknown)
+    }
+
+    @Test
+    fun unsupportedEngine_isSkippedWithEvidence() = runBlocking {
+        val rust = engine(
+            MediaEngineId.RUST_NATIVE,
+            capability = EngineCapability.unsupported(EngineCapabilityReasonCode.NO_AUDIO_TRACK),
+            availability = MediaEngineAvailability.DISABLED,
+        )
+        val android = engine(MediaEngineId.ANDROID_SYSTEM)
+
+        val selection = selector(rust, android).select(request())
+
+        selection as Selected
+        assertEquals(MediaEngineId.ANDROID_SYSTEM, selection.engine.id)
+        assertEquals(EngineSelectionReason.DEFAULT_ANDROID, selection.reason)
+        assertEquals(1, selection.rejected.size)
+        assertEquals(MediaEngineId.RUST_NATIVE, selection.rejected.single().engineId)
+    }
+
+    @Test
+    fun unsupportedCapability_isRejectedWithoutEvaluatingTheNextEngine() = runBlocking {
+        val rust = engine(
+            MediaEngineId.RUST_NATIVE,
+            capability = EngineCapability.unsupported(EngineCapabilityReasonCode.SOURCE_CODEC_UNSUPPORTED),
+        )
+        val selection = selector(rust).select(request())
+
+        assertTrue(selection is Unavailable)
+        selection as Unavailable
+        assertEquals(EngineSelectionReason.NO_COMPATIBLE_ENGINE, selection.reason)
+        assertEquals(EngineCapabilityReasonCode.SOURCE_CODEC_UNSUPPORTED, selection.capability?.reasons?.single()?.code)
+        assertEquals(1, selection.rejected.size)
+    }
+
+    @Test
+    fun emptyRegistry_degradesToStructuredUnavailability() = runBlocking {
+        val selection = selector().select(request())
+
+        assertTrue(selection is Unavailable)
+        selection as Unavailable
+        assertEquals(EngineSelectionReason.NO_COMPATIBLE_ENGINE, selection.reason)
+    }
+
+    @Test
+    fun explicitPreference_consultsOnlyThatEngine() = runBlocking {
+        val android = engine(MediaEngineId.ANDROID_SYSTEM)
+        val rust = engine(MediaEngineId.RUST_NATIVE)
+
+        val selection = selector(android, rust).select(
+            request(),
+            preference = MediaEnginePreference.RUST,
+        )
+
+        selection as Selected
+        assertEquals(MediaEngineId.RUST_NATIVE, selection.engine.id)
+        assertEquals(EngineSelectionReason.EXPLICIT_PREFERENCE, selection.reason)
+        assertTrue(android.evaluated.isEmpty())
+    }
+
+    @Test
+    fun explicitPreferenceWithoutRegistration_neverSilentlyFallsBack() = runBlocking {
+        val android = engine(MediaEngineId.ANDROID_SYSTEM)
+
+        val selection = selector(android).select(
+            request(),
+            preference = MediaEnginePreference.RUST,
+        )
+
+        assertTrue(selection is Unavailable)
+        selection as Unavailable
+        assertEquals(EngineSelectionReason.ENGINE_NOT_REGISTERED, selection.reason)
+        assertEquals(
+            EngineCapabilityReasonCode.ENGINE_NOT_REGISTERED,
+            selection.capability?.reasons?.single()?.code,
+        )
+        assertTrue("an unregistered explicit engine must not probe another engine", android.evaluated.isEmpty())
+    }
+
+    @Test
+    fun explicitPreferenceThatIsUnsupported_explainsTheRejection() = runBlocking {
+        val rust = engine(
+            MediaEngineId.RUST_NATIVE,
+            capability = EngineCapability.unsupported(EngineCapabilityReasonCode.INVALID_PARAMETERS),
+        )
+
+        val selection = selector(rust).select(
+            request(),
+            preference = MediaEnginePreference.RUST,
+        )
+
+        assertTrue(selection is Unavailable)
+        assertEquals(EngineSelectionReason.NO_COMPATIBLE_ENGINE, (selection as Unavailable).reason)
+    }
+
+    @Test
+    fun unavailableEngine_isReportedAndSkipped() = runBlocking {
+        val unavailable = engine(
+            MediaEngineId.ANDROID_SYSTEM,
+            availability = MediaEngineAvailability.UNAVAILABLE,
+        )
+
+        val selection = selector(unavailable).select(request())
+
+        assertTrue(selection is Unavailable)
+        assertTrue(unavailable.evaluated.isEmpty())
+        assertTrue((selection as Unavailable).rejected.single().reason.contains("UNAVAILABLE"))
+    }
+
+    @Test
+    fun capabilityProbeThatThrows_isTreatedAsUnknown() = runBlocking {
+        val failing = object : MediaEngine {
+            override val id = MediaEngineId.ANDROID_SYSTEM
+            override suspend fun evaluate(request: MediaWorkRequest): EngineCapability =
+                throw IllegalStateException("probe crashed")
+            override suspend fun execute(
+                request: MediaWorkRequest,
+                events: MediaEngineEventSink,
+            ): MediaEngineResult = error("not executed")
+        }
+
+        val selection = selector(failing).select(request())
+
+        selection as Selected
+        assertEquals(EngineSelectionReason.CAPABILITY_UNKNOWN_ACCEPTED, selection.reason)
+        assertTrue(selection.capability.isUnknown)
+        assertTrue(selection.capability.reasons.single().detail!!.contains("probe crashed"))
+    }
+
+    @Test
+    fun duplicateEngineIdentities_areRejectedInsteadOfAmbiguous() {
+        try {
+            MediaEngineRegistry(
+                listOf(engine(MediaEngineId.ANDROID_SYSTEM), engine(MediaEngineId.ANDROID_SYSTEM)),
+            )
+            throw AssertionError("duplicate engine identities must fail registration")
+        } catch (expected: DuplicateMediaEngineIdException) {
+            assertTrue(expected.message!!.contains("android_system"))
+        }
+    }
+
+    @Test
+    fun registryLookup_isIdentityBased() {
+        val android = engine(MediaEngineId.ANDROID_SYSTEM)
+        val registry = MediaEngineRegistry(listOf(android))
+
+        assertFalse(registry.isEmpty)
+        assertEquals(android, registry.engine(MediaEngineId.ANDROID_SYSTEM))
+        assertNull(registry.engine(MediaEngineId.RUST_NATIVE))
+        assertFalse(registry.contains(MediaEngineId.RUST_NATIVE))
+        assertTrue(MediaEngineRegistry(emptyList()).isEmpty)
+    }
+}

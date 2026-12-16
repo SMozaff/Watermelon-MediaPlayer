@@ -8,9 +8,10 @@ import android.provider.OpenableColumns
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.watermelon.mediatools.diagnostics.DeviceMediaCapabilityProfiler
-import com.watermelon.mediatools.engine.AudioExtractor
-import com.watermelon.mediatools.engine.VideoCompressor
-import com.watermelon.mediatools.engine.VideoTrimmer
+import com.watermelon.mediatools.engine.AndroidMediaEngine
+import com.watermelon.mediatools.engine.CompressionPreset
+import com.watermelon.mediatools.engine.MediaEngineRegistry
+import com.watermelon.mediatools.engine.MediaEngineSelector
 import com.watermelon.mediatools.job.MediaConversionClassification
 import com.watermelon.mediatools.job.MediaFailureCategory
 import com.watermelon.mediatools.job.MediaJob
@@ -156,16 +157,11 @@ class Phase0MediaBenchmarkInstrumentedTest {
         val timing = BenchmarkTimingCapture(queueLatencyApplicable = true)
         val memorySampler = Phase0MemorySampler()
         val decoderName = AtomicReference<String?>(null)
-        val manager = MediaJobManager(
-            outputFileStore = OutputFileStore(targetContext),
-            appContext = null,
-            phase0Hooks = timing.managerHooks(),
-        )
-        val extractor = AudioExtractor(
-            targetContext,
-            AudioExtractor.Phase0Hooks(
-                onDecoderCreated = decoderName::set,
-                onPipelineInitialized = timing::markInitializationComplete,
+        val manager = benchmarkManager(
+            timing = timing,
+            hooks = AndroidMediaEngine.Hooks(
+                onAudioDecoderCreated = decoderName::set,
+                onAudioPipelineInitialized = timing::markInitializationComplete,
             ),
         )
 
@@ -196,8 +192,7 @@ class Phase0MediaBenchmarkInstrumentedTest {
         ) {
             timing.markInvocation()
             manager.extractAudio(
-                extractor = extractor,
-                inputPath = source.inputPath,
+                inputUri = source.inputPath,
                 originalDisplayName = fixture.file,
                 bitrateKbps = 128,
             ) to manager
@@ -215,15 +210,9 @@ class Phase0MediaBenchmarkInstrumentedTest {
     ): Phase0BenchmarkRecord {
         val timing = BenchmarkTimingCapture(queueLatencyApplicable = false)
         val memorySampler = Phase0MemorySampler()
-        val manager = MediaJobManager(
-            outputFileStore = OutputFileStore(targetContext),
-            appContext = null,
-            phase0Hooks = timing.managerHooks(),
-        )
-        val trimmer = VideoTrimmer(
-            targetContext,
-            OutputFileStore(targetContext),
-            VideoTrimmer.Phase0Hooks(
+        val manager = benchmarkManager(
+            timing = timing,
+            hooks = AndroidMediaEngine.Hooks(
                 afterTransformerStart = { timing.markProcessingStarted() },
             ),
         )
@@ -248,10 +237,9 @@ class Phase0MediaBenchmarkInstrumentedTest {
             timing.markInvocation()
             var id: String? = null
             instrumentation.runOnMainSync {
-                id = trimmer.trim(
-                    manager,
-                    source.uri,
-                    fixture.file,
+                id = manager.trim(
+                    inputUri = source.uri.toString(),
+                    originalDisplayName = fixture.file,
                     startMs = 0L,
                     endMs = 1_500L,
                     startIsVerifiedKeyframe = true,
@@ -272,15 +260,9 @@ class Phase0MediaBenchmarkInstrumentedTest {
     ): Phase0BenchmarkRecord {
         val timing = BenchmarkTimingCapture(queueLatencyApplicable = false)
         val memorySampler = Phase0MemorySampler()
-        val manager = MediaJobManager(
-            outputFileStore = OutputFileStore(targetContext),
-            appContext = null,
-            phase0Hooks = timing.managerHooks(),
-        )
-        val compressor = VideoCompressor(
-            targetContext,
-            OutputFileStore(targetContext),
-            VideoCompressor.Phase0Hooks(
+        val manager = benchmarkManager(
+            timing = timing,
+            hooks = AndroidMediaEngine.Hooks(
                 afterTransformerStart = { timing.markProcessingStarted() },
             ),
         )
@@ -291,7 +273,7 @@ class Phase0MediaBenchmarkInstrumentedTest {
             codecProfile = codecProfile,
             fixture = fixture,
             operation = BenchmarkOperation.COMPRESS,
-            parameters = mapOf("preset" to VideoCompressor.Preset.SMALL_FILE.name),
+            parameters = mapOf("preset" to CompressionPreset.SMALL_FILE.name),
             warmup = warmup,
             repetition = repetition,
             timing = timing,
@@ -301,15 +283,33 @@ class Phase0MediaBenchmarkInstrumentedTest {
             timing.markInvocation()
             var id: String? = null
             instrumentation.runOnMainSync {
-                id = compressor.compress(
-                    manager,
-                    source.uri,
-                    VideoCompressor.Preset.SMALL_FILE,
-                    fixture.file,
+                id = manager.compress(
+                    inputUri = source.uri.toString(),
+                    originalDisplayName = fixture.file,
+                    preset = CompressionPreset.SMALL_FILE,
                 )
             }
             requireNotNull(id) to manager
         }
+    }
+
+    /**
+     * Production composition for the benchmarked Android backend. The engine hooks remain the
+     * Phase 0 observation seam; the job manager still owns staging, validation and publication.
+     */
+    private fun benchmarkManager(
+        timing: BenchmarkTimingCapture,
+        hooks: AndroidMediaEngine.Hooks,
+    ): MediaJobManager {
+        val engine = AndroidMediaEngine(targetContext, hooks = hooks)
+        val registry = MediaEngineRegistry(listOf(engine))
+        return MediaJobManager(
+            outputFileStore = OutputFileStore(targetContext),
+            appContext = null,
+            phase0Hooks = timing.managerHooks(),
+            engineRegistry = registry,
+            engineSelector = MediaEngineSelector(registry),
+        )
     }
 
     private fun runMeasuredJob(

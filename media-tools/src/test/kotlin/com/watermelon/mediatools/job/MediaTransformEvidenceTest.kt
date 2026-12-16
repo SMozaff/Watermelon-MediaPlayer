@@ -3,6 +3,7 @@ package com.watermelon.mediatools.job
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.ExportResult
+import com.watermelon.mediatools.engine.classifyMedia3Conversion
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

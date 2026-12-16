@@ -12,7 +12,6 @@ import com.watermelon.mediatools.job.MediaJobType
 import com.watermelon.mediatools.output.MediaJobOutputStore
 import com.watermelon.mediatools.output.MediaOutputInspection
 import com.watermelon.mediatools.output.MediaOutputInspector
-import com.watermelon.mediatools.output.OutputFileStore
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
@@ -36,14 +35,17 @@ class VideoCompressionInstrumentedTest {
     private val inspector = MediaOutputInspector()
 
     private class RetainingOutputStore(
+        private val stagingRoot: File,
         private val retainDeletedStaging: Boolean = false,
     ) : MediaJobOutputStore {
         val published = CopyOnWriteArrayList<String>()
         val deletedStaging = CopyOnWriteArrayList<String>()
         val rolledBack = CopyOnWriteArrayList<Uri>()
 
-        override fun stagingPathFor(type: MediaJobType, displayName: String): String =
-            error("VideoCompressor owns staging allocation in these tests")
+        override fun stagingPathFor(type: MediaJobType, displayName: String): String {
+            stagingRoot.mkdirs()
+            return File(stagingRoot, "compress-$displayName").absolutePath
+        }
 
         override fun publish(
             type: MediaJobType,
@@ -79,7 +81,7 @@ class VideoCompressionInstrumentedTest {
             // bitrate, so C1 isolates resize behavior instead of intentionally triggering C9.
             val run = runPreset(
                 source,
-                VideoCompressor.Preset.SHARE_READY,
+                CompressionPreset.SHARE_READY,
                 retainRejectedOutput = true,
             )
             val completed = assertSizePolicyOutcome(
@@ -99,7 +101,7 @@ class VideoCompressionInstrumentedTest {
     @Test
     fun c2_1080pToSmallFile_downscalesShortSideTo480() =
         withFixture("h264_aac_1080p_30.mp4") { source ->
-            val run = runPreset(source, VideoCompressor.Preset.SMALL_FILE)
+            val run = runPreset(source, CompressionPreset.SMALL_FILE)
             val completed = assertCompleted(run.job)
             val output = requireNotNull(run.inspection)
             val video = output.videoTrack()
@@ -119,7 +121,7 @@ class VideoCompressionInstrumentedTest {
             // avoids intentionally tripping the separate C9 oversized-output policy.
             val run = runPreset(
                 source,
-                VideoCompressor.Preset.SHARE_READY,
+                CompressionPreset.SHARE_READY,
                 retainRejectedOutput = true,
             )
             val completed = assertSizePolicyOutcome(
@@ -172,7 +174,7 @@ class VideoCompressionInstrumentedTest {
         // so all four presets can exercise their codec/size contract without C9 rejecting
         // a legitimately non-reducing request before the preset itself is observed.
         withFixture("h264_aac_1080p_30.mp4") { source ->
-            VideoCompressor.Preset.entries.forEach { preset ->
+            CompressionPreset.entries.forEach { preset ->
                 val run = runPreset(source, preset)
                 val completed = assertCompleted(run.job)
                 val output = requireNotNull(run.inspection)
@@ -186,24 +188,29 @@ class VideoCompressionInstrumentedTest {
     fun c7_cancellationImmediatelyAfterTransformerStart_leavesNoCompleteOutput() =
         withFixture("h264_aac_1080p_30.mp4") { source ->
             val sourceHashBefore = sha256(source)
-            val store = RetainingOutputStore()
-            val stagingStore = OutputFileStore(targetContext)
-            val manager = MediaJobManager(outputFileStore = store, appContext = null)
-            val compressor = VideoCompressor(
+            val store = RetainingOutputStore(stagingRoot())
+            var managerRef: MediaJobManager? = null
+            val engine = AndroidMediaEngine(
                 targetContext,
-                stagingStore,
-                VideoCompressor.Phase0Hooks(
-                    afterTransformerStart = { id -> manager.cancel(id) },
+                hooks = AndroidMediaEngine.Hooks(
+                    afterTransformerStart = { id -> managerRef?.cancel(id) },
                 ),
             )
+            val registry = com.watermelon.mediatools.engine.MediaEngineRegistry(listOf(engine))
+            val manager = MediaJobManager(
+                outputFileStore = store,
+                appContext = null,
+                engineRegistry = registry,
+                engineSelector = com.watermelon.mediatools.engine.MediaEngineSelector(registry),
+            )
+            managerRef = manager
             var jobId: String? = null
 
             instrumentation.runOnMainSync {
-                jobId = compressor.compress(
-                    manager,
-                    Uri.fromFile(source),
-                    VideoCompressor.Preset.SMALL_FILE,
-                    "cancelled-compress.mp4",
+                jobId = manager.compress(
+                    inputUri = Uri.fromFile(source).toString(),
+                    originalDisplayName = "cancelled-compress.mp4",
+                    preset = CompressionPreset.SMALL_FILE,
                 )
             }
 
@@ -217,13 +224,39 @@ class VideoCompressionInstrumentedTest {
             )
         }
 
+    private fun stagingRoot(): File {
+        val created = File.createTempFile("phase0-compress-staging-", "", targetContext.cacheDir)
+        created.delete()
+        created.mkdirs()
+        return created
+    }
+
+    /**
+     * Production composition for the Android backend. The manager owns publication; the
+     * engine only writes the staging file this test inspects afterwards.
+     */
+    private fun manager(store: MediaJobOutputStore): MediaJobManager {
+        val engine = AndroidMediaEngine(targetContext)
+        val registry = com.watermelon.mediatools.engine.MediaEngineRegistry(listOf(engine))
+        return MediaJobManager(
+            outputFileStore = store,
+            appContext = null,
+            engineRegistry = registry,
+            engineSelector = com.watermelon.mediatools.engine.MediaEngineSelector(registry),
+        )
+    }
+
     private fun runPreset(
         source: File,
-        preset: VideoCompressor.Preset,
+        preset: CompressionPreset,
         retainRejectedOutput: Boolean = false,
     ): CompressionRun =
-        runCompression(source, retainRejectedOutput) { manager, compressor, uri ->
-            compressor.compress(manager, uri, preset, source.name)
+        runCompression(source, retainRejectedOutput) { manager, uri ->
+            manager.compress(
+                inputUri = uri.toString(),
+                originalDisplayName = source.name,
+                preset = preset,
+            )
         }
 
     private fun runTargetSize(
@@ -231,24 +264,26 @@ class VideoCompressionInstrumentedTest {
         targetSizeMb: Int,
         retainRejectedOutput: Boolean = false,
     ): CompressionRun =
-        runCompression(source, retainRejectedOutput) { manager, compressor, uri ->
-            compressor.compressToTargetSize(manager, uri, targetSizeMb, source.name)
+        runCompression(source, retainRejectedOutput) { manager, uri ->
+            manager.compressToTargetSize(
+                inputUri = uri.toString(),
+                originalDisplayName = source.name,
+                targetSizeMb = targetSizeMb,
+            )
         }
 
     private fun runCompression(
         source: File,
         retainRejectedOutput: Boolean = false,
-        starter: (MediaJobManager, VideoCompressor, Uri) -> String,
+        starter: (MediaJobManager, Uri) -> String,
     ): CompressionRun {
         val sourceHashBefore = sha256(source)
-        val store = RetainingOutputStore(retainDeletedStaging = retainRejectedOutput)
-        val stagingStore = OutputFileStore(targetContext)
-        val manager = MediaJobManager(outputFileStore = store, appContext = null)
-        val compressor = VideoCompressor(targetContext, stagingStore)
+        val store = RetainingOutputStore(stagingRoot(), retainDeletedStaging = retainRejectedOutput)
+        val manager = manager(store)
         var jobId: String? = null
 
         instrumentation.runOnMainSync {
-            jobId = starter(manager, compressor, Uri.fromFile(source))
+            jobId = starter(manager, Uri.fromFile(source))
         }
 
         val job = awaitTerminal(manager, requireNotNull(jobId))

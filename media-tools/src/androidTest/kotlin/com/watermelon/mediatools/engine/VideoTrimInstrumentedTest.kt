@@ -11,7 +11,6 @@ import com.watermelon.mediatools.job.MediaJobType
 import com.watermelon.mediatools.output.MediaJobOutputStore
 import com.watermelon.mediatools.output.MediaOutputInspection
 import com.watermelon.mediatools.output.MediaOutputInspector
-import com.watermelon.mediatools.output.OutputFileStore
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
@@ -35,13 +34,17 @@ class VideoTrimInstrumentedTest {
     private val targetContext = instrumentation.targetContext
     private val inspector = MediaOutputInspector()
 
-    private class RetainingOutputStore : MediaJobOutputStore {
+    private class RetainingOutputStore(
+        private val stagingRoot: File,
+    ) : MediaJobOutputStore {
         val published = CopyOnWriteArrayList<String>()
         val deletedStaging = CopyOnWriteArrayList<String>()
         val rolledBack = CopyOnWriteArrayList<Uri>()
 
-        override fun stagingPathFor(type: MediaJobType, displayName: String): String =
-            error("VideoTrimmer owns staging allocation in these tests")
+        override fun stagingPathFor(type: MediaJobType, displayName: String): String {
+            stagingRoot.mkdirs()
+            return File(stagingRoot, "trim-$displayName").absolutePath
+        }
 
         override fun publish(
             type: MediaJobType,
@@ -209,20 +212,17 @@ class VideoTrimInstrumentedTest {
     @Test
     fun t8_corruptSource_failsSafelyWithoutPublishedOutput() =
         withFixture("corrupt_header.mp4") { source ->
-            val store = RetainingOutputStore()
-            val stagingStore = OutputFileStore(targetContext)
-            val manager = MediaJobManager(outputFileStore = store, appContext = null)
-            val trimmer = VideoTrimmer(targetContext, stagingStore)
+            val store = RetainingOutputStore(stagingRoot())
+            val manager = manager(store)
             val sourceHashBefore = sha256(source)
             var jobId: String? = null
 
             instrumentation.runOnMainSync {
-                jobId = trimmer.trim(
-                    manager,
-                    Uri.fromFile(source),
-                    "corrupt.mp4",
-                    0L,
-                    500L,
+                jobId = manager.trim(
+                    inputUri = Uri.fromFile(source).toString(),
+                    originalDisplayName = "corrupt.mp4",
+                    startMs = 0L,
+                    endMs = 500L,
                     startIsVerifiedKeyframe = false,
                 )
             }
@@ -238,25 +238,30 @@ class VideoTrimInstrumentedTest {
     fun cancellationImmediatelyAfterTransformerStart_leavesNoSuccessfulOutput() =
         withFixture("h264_aac_1080p_30.mp4") { source ->
             val sourceHashBefore = sha256(source)
-            val store = RetainingOutputStore()
-            val stagingStore = OutputFileStore(targetContext)
-            val manager = MediaJobManager(outputFileStore = store, appContext = null)
-            val trimmer = VideoTrimmer(
+            val store = RetainingOutputStore(stagingRoot())
+            var managerRef: MediaJobManager? = null
+            val engine = AndroidMediaEngine(
                 targetContext,
-                stagingStore,
-                VideoTrimmer.Phase0Hooks(
-                    afterTransformerStart = { id -> manager.cancel(id) },
+                hooks = AndroidMediaEngine.Hooks(
+                    afterTransformerStart = { id -> managerRef?.cancel(id) },
                 ),
             )
+            val registry = com.watermelon.mediatools.engine.MediaEngineRegistry(listOf(engine))
+            val manager = MediaJobManager(
+                outputFileStore = store,
+                appContext = null,
+                engineRegistry = registry,
+                engineSelector = com.watermelon.mediatools.engine.MediaEngineSelector(registry),
+            )
+            managerRef = manager
             var jobId: String? = null
 
             instrumentation.runOnMainSync {
-                jobId = trimmer.trim(
-                    manager,
-                    Uri.fromFile(source),
-                    "cancelled.mp4",
-                    0L,
-                    800L,
+                jobId = manager.trim(
+                    inputUri = Uri.fromFile(source).toString(),
+                    originalDisplayName = "cancelled.mp4",
+                    startMs = 0L,
+                    endMs = 800L,
                     startIsVerifiedKeyframe = true,
                 )
             }
@@ -268,6 +273,32 @@ class VideoTrimInstrumentedTest {
             assertFalse(File(job.outputPath).exists())
         }
 
+    private fun stagingRoot(): File {
+        val created = File.createTempFile("phase0-trim-staging-", "", targetContext.cacheDir)
+        created.delete()
+        created.mkdirs()
+        return created
+    }
+
+    /**
+     * Production composition for the Android backend, with an injectable Phase 0 observation
+     * seam. The job manager keeps publication ownership; the engine only writes staging.
+     */
+    private fun manager(
+        store: MediaJobOutputStore,
+        hooks: AndroidMediaEngine.Hooks = AndroidMediaEngine.Hooks(),
+    ): MediaJobManager {
+        val engine = AndroidMediaEngine(targetContext, hooks = hooks)
+        val registry = com.watermelon.mediatools.engine.MediaEngineRegistry(listOf(engine))
+        return MediaJobManager(
+            outputFileStore = store,
+            appContext = null,
+            engineRegistry = registry,
+            engineSelector = com.watermelon.mediatools.engine.MediaEngineSelector(registry),
+            outputDurationReader = com.watermelon.mediatools.job.AndroidMediaOutputDurationReader(),
+        )
+    }
+
     private fun runTrim(
         source: File,
         originalDisplayName: String,
@@ -276,20 +307,17 @@ class VideoTrimInstrumentedTest {
         startIsVerifiedKeyframe: Boolean,
     ): TrimRun {
         val sourceHashBefore = sha256(source)
-        val store = RetainingOutputStore()
-        val stagingStore = OutputFileStore(targetContext)
-        val manager = MediaJobManager(outputFileStore = store, appContext = null)
-        val trimmer = VideoTrimmer(targetContext, stagingStore)
+        val store = RetainingOutputStore(stagingRoot())
+        val manager = manager(store)
         var jobId: String? = null
 
         instrumentation.runOnMainSync {
-            jobId = trimmer.trim(
-                manager,
-                Uri.fromFile(source),
-                originalDisplayName,
-                startMs,
-                endMs,
-                startIsVerifiedKeyframe,
+            jobId = manager.trim(
+                inputUri = Uri.fromFile(source).toString(),
+                originalDisplayName = originalDisplayName,
+                startMs = startMs,
+                endMs = endMs,
+                startIsVerifiedKeyframe = startIsVerifiedKeyframe,
             )
         }
 
