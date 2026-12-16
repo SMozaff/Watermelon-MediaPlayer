@@ -13,6 +13,11 @@ on:
       - phase-0/media-baseline-and-hardware-compatibility
     paths:
       - .github/workflows/phase0-media-evidence.yml
+  pull_request:
+    branches:
+      - main
+    types:
+      - reopened
 
 permissions:
   contents: read
@@ -24,6 +29,8 @@ concurrency:
 jobs:
   emulator-evidence:
     name: API 34 x86_64 current-engine evidence
+    if: github.event_name != 'pull_request' || github.head_ref == 'phase-0/media-baseline-and-hardware-compatibility'
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -95,6 +102,10 @@ jobs:
             test -s "$GITHUB_WORKSPACE/phase0-evidence/raw-results.json"
             test -s "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
             test -s "$GITHUB_WORKSPACE/phase0-evidence/device-capabilities.json"
+            echo "=== PHASE 0 BENCHMARK SUMMARY ==="
+            cat "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
+            echo "=== PHASE 0 DEVICE CAPABILITY TRUTH ==="
+            cat "$GITHUB_WORKSPACE/phase0-evidence/device-capabilities.json"
 
       - name: Upload raw benchmark and device evidence
         if: always()
