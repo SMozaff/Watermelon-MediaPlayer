@@ -36,6 +36,8 @@ data class MediaOutputValidation(
     val inspection: MediaOutputInspection?,
 )
 
+class MediaOutputValidationException(message: String) : IllegalStateException(message)
+
 /**
  * Reusable Phase 0 inspection/validation layer for staged output files.
  *
