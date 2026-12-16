@@ -314,7 +314,7 @@ class VideoCompressor(
     private fun queryFileSizeBytes(uri: Uri): Long? {
         if (uri.scheme == "file") {
             return uri.path
-                ?.let(::java.io.File)
+                ?.let { path -> java.io.File(path) }
                 ?.takeIf { it.isFile }
                 ?.length()
                 ?.takeIf { it > 0L }
