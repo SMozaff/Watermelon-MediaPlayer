@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
@@ -81,16 +85,25 @@ fun MiniPlayerBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = WatermelonShapes.Radius.card, bottomEnd = WatermelonShapes.Radius.card))
-                    .background(WatermelonGlass.controlSurface())
+                    .clip(WatermelonShapes.card)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .border(
                         1.dp,
                         WatermelonGlass.borderColor(),
-                        RoundedCornerShape(bottomStart = WatermelonShapes.Radius.card, bottomEnd = WatermelonShapes.Radius.card)
+                        WatermelonShapes.card
                     )
                     .semantics { contentDescription = openFullPlayerDescription }
                     .clickable(onClick = onRestore),
             ) {
+                // A red studio status rail provides a clear visual landmark above the transport.
+                Box(
+                    Modifier.fillMaxWidth().height(3.dp).background(
+                        Brush.horizontalGradient(listOf(
+                            WatermelonColors.Accent,
+                            WatermelonColors.Accent.copy(alpha = 0.14f)
+                        ))
+                    )
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -103,7 +116,8 @@ fun MiniPlayerBar(
                             .height(MiniPlayerHeight)
                             .padding(vertical = WatermelonSpacing.xs)
                             .aspectRatio(16f / 9f)
-                            .clip(WatermelonShapes.card),
+                            .clip(WatermelonShapes.control)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, WatermelonShapes.control),
                     ) {
                         videoSurface(Modifier.fillMaxSize())
                     }
@@ -129,10 +143,15 @@ fun MiniPlayerBar(
                             )
                         }
                     }
-                    IconButton(onClick = onPlayPause) {
+                    IconButton(
+                        onClick = onPlayPause,
+                        modifier = Modifier.size(WatermelonSpacing.minTouchTarget)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    ) {
                         WatermelonGlyph(
                             if (isPlaying) WatermelonIcons.Pause else WatermelonIcons.Play,
                             contentDescription = if (isPlaying) stringResource(R.string.cd_pause) else stringResource(R.string.cd_play),
+                            tint = MaterialTheme.colorScheme.onPrimary
                         )
                     }
                     if (!compact) {
@@ -160,9 +179,9 @@ fun MiniPlayerBar(
                     progress = { progressFraction.coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp),
+                        .height(3.dp),
                     color = MaterialTheme.colorScheme.primary,
-                    trackColor = WatermelonGlass.surfaceFor(WatermelonGlass.Role.Card),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 )
             }
         }
