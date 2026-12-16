@@ -439,10 +439,9 @@ class MediaJobManager(
     }
 
     /**
-     * Transformer silently falls back to a slower re-encode path when the fast/lossless
-     * path isn't achievable for the input (see blueprint §2). We only log for now —
-     * surfacing this into MediaJob's state (e.g. a wasFallback flag) is a Phase 3 UI
-     * decision, not something to guess at here.
+     * Records Media3 fallback requests without guessing the resulting conversion path.
+     * The authoritative per-track outcome is captured from ExportResult on completion in
+     * [MediaTransformEvidence].
      */
     fun onFallbackApplied(
         id: String,
