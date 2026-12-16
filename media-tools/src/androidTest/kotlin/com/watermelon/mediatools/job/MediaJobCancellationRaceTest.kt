@@ -2,10 +2,13 @@ package com.watermelon.mediatools.job
 
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
 import com.watermelon.mediatools.output.MediaJobOutputStore
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,10 +50,12 @@ class MediaJobCancellationRaceTest {
     private fun manager(
         store: RecordingOutputStore,
         beforeTerminalCompletionCommit: () -> Unit = {},
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) = MediaJobManager(
         outputFileStore = store,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         appContext = null,
+        ioDispatcher = ioDispatcher,
         beforeTerminalCompletionCommit = beforeTerminalCompletionCommit,
     )
 
@@ -130,6 +135,46 @@ class MediaJobCancellationRaceTest {
 
         jobs.cancel(id)
         jobs.onStartFailure(id, IllegalStateException("late failure"))
+
+        assertTrue(jobs.jobs.value.single().state is MediaJobState.Cancelled)
+        assertEquals(MediaJobTerminalState.CANCELLED, jobs.history.value.single().terminalState)
+    }
+
+    @Test
+    fun lateTransformerCompletionCallbackAfterCancellation_cannotResurrectJob() {
+        val store = RecordingOutputStore {
+            throw AssertionError("a terminal cancelled job must never reach publication")
+        }
+        val jobs = manager(store, ioDispatcher = Dispatchers.Unconfined)
+        val id = jobs.registerCoroutineJob(
+            MediaJobType.TRIM,
+            "content://watermelon/source/original-d",
+            "/tmp/out-d.mp4",
+        ) { _ -> awaitCancellation() }
+
+        jobs.cancel(id)
+        jobs.onCompleted(id, ExportResult.Builder().build())
+
+        assertTrue(jobs.jobs.value.single().state is MediaJobState.Cancelled)
+        assertEquals(MediaJobTerminalState.CANCELLED, jobs.history.value.single().terminalState)
+        assertTrue(store.rolledBack.isEmpty())
+    }
+
+    @Test
+    fun lateTransformerErrorCallbackAfterCancellation_cannotRewriteTerminalState() {
+        val store = RecordingOutputStore { null }
+        val jobs = manager(store, ioDispatcher = Dispatchers.Unconfined)
+        val id = jobs.registerCoroutineJob(
+            MediaJobType.TRIM,
+            "content://watermelon/source/original-e",
+            "/tmp/out-e.mp4",
+        ) { _ -> awaitCancellation() }
+
+        jobs.cancel(id)
+        jobs.onError(
+            id,
+            ExportException.createForUnexpected(IllegalStateException("late transformer failure")),
+        )
 
         assertTrue(jobs.jobs.value.single().state is MediaJobState.Cancelled)
         assertEquals(MediaJobTerminalState.CANCELLED, jobs.history.value.single().terminalState)
