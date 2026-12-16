@@ -312,6 +312,13 @@ class VideoCompressor(
      * throws) -- callers must treat null as "can't verify," not "size is zero."
      */
     private fun queryFileSizeBytes(uri: Uri): Long? {
+        if (uri.scheme == "file") {
+            return uri.path
+                ?.let(::java.io.File)
+                ?.takeIf { it.isFile }
+                ?.length()
+                ?.takeIf { it > 0L }
+        }
         return try {
             context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
                 val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
