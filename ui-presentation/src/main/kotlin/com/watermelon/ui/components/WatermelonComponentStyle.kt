@@ -38,8 +38,11 @@ internal fun Modifier.mediaCardSurface(
     focused: Boolean = false
 ): Modifier {
     val role = if (selected) WatermelonGlass.Role.Selected else WatermelonGlass.Role.Card
-    return background(WatermelonGlass.surfaceFor(role), shape)
-        .border(
+    return background(
+        if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape
+    ).border(
             width = if (selected || focused) 2.dp else WatermelonSpacing.hairline,
             color = componentBorder(role, focused),
             shape = shape

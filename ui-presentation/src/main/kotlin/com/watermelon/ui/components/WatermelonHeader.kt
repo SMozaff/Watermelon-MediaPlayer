@@ -1,33 +1,35 @@
 package com.watermelon.ui.components
 
-import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.watermelon.ui.R
 import com.watermelon.ui.WatermelonIcons
+import com.watermelon.ui.theme.WatermelonColors
 import com.watermelon.ui.theme.WatermelonSpacing
-import com.watermelon.ui.theme.WatermelonGlass
-import com.watermelon.ui.theme.WatermelonShapes
 import com.watermelon.ui.theme.WatermelonTypography
 
 /**
- * Watermelon MediaPlayer header with logo and branding.
+ * Studio toolbar: flat elevated ink, a strong brand/title lockup and a thin accent baseline.
+ * Existing navigation actions remain 48dp touch targets with unchanged callbacks.
  */
 @Composable
 fun WatermelonHeader(
@@ -42,23 +44,12 @@ fun WatermelonHeader(
     showJobsButton: Boolean = false,
     onJobsClick: () -> Unit = {}
 ) {
-    WatermelonGlassSurface(
-        // heightIn, not height: at large font scales a titleMedium header is taller than
-        // 64dp, and the old fixed height clipped it (the title could also wrap to two lines).
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp),
-        elevated = true,
-        shape = WatermelonShapes.sheet
-    ) {
+    Column(modifier = modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // Vertical padding, not just the surface's 64dp minimum: the content Row is
-                // top-aligned in the surface's Column, so a 48dp icon/title row left all the
-                // slack below it. 48 + 2×8 = 64 keeps the content centred and stays symmetric
-                // when a large font scale makes the row taller.
-                .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.md),
+                .heightIn(min = 72.dp)
+                .padding(horizontal = WatermelonSpacing.md, vertical = WatermelonSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -69,42 +60,37 @@ fun WatermelonHeader(
                     contentDescription = stringResource(R.string.cd_back),
                     modifier = Modifier.size(WatermelonSpacing.minTouchTarget)
                 )
-            } else {
-                Box(modifier = Modifier.size(WatermelonSpacing.minTouchTarget))
             }
-
             Row(
+                modifier = Modifier.weight(1f).padding(start = if (showBackButton) WatermelonSpacing.sm else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.spacedBy(WatermelonSpacing.sm)
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_watermelon_logo),
-                    contentDescription = null, // Decorative brand mark next to the screen title.
-                    tint = androidx.compose.ui.graphics.Color.Unspecified,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .padding(end = WatermelonSpacing.sm)
-                )
+                Box(
+                    modifier = Modifier.size(40.dp).background(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        com.watermelon.ui.theme.WatermelonShapes.control
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_watermelon_logo),
+                        contentDescription = null,
+                        tint = androidx.compose.ui.graphics.Color.Unspecified,
+                        modifier = Modifier.size(27.dp)
+                    )
+                }
                 Text(
                     text = title,
                     style = WatermelonTypography.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
-                    // Long folder names used to wrap and be clipped by the fixed header
-                    // height; ellipsize instead so the trailing actions stay on one row.
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showJobsButton) {
-                    // Labelled Jobs entry point (WM-403): reachable whether or not any job is
-                    // running, and announced to TalkBack through its contentDescription.
                     WatermelonGlassIconButton(
                         onClick = onJobsClick,
                         icon = WatermelonIcons.Jobs,
@@ -130,5 +116,15 @@ fun WatermelonHeader(
                 }
             }
         }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(WatermelonColors.Accent, WatermelonColors.Accent.copy(alpha = 0.12f))
+                    )
+                )
+        )
     }
 }
