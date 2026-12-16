@@ -62,6 +62,13 @@ class MediaJobManager(
      * so recent outcomes survive a restart.
      */
     private val jobHistory: MediaJobHistory = MediaJobHistory(),
+    /**
+     * Phase 0 deterministic-test seam: invoked only after publication has returned a URI and
+     * immediately before the manager attempts the terminal Completed transition. Production
+     * uses the no-op default. Tests can block here to prove cancel-vs-completion ordering
+     * without sleeps or scheduler timing assumptions.
+     */
+    private val beforeTerminalCompletionCommit: () -> Unit = {},
 ) {
     private val _jobs = MutableStateFlow<List<MediaJob>>(emptyList())
     val jobs: StateFlow<List<MediaJob>> = _jobs.asStateFlow()
@@ -226,6 +233,7 @@ class MediaJobManager(
         val publishedUri = outputFileStore.publish(job.type, job.outputPath, displayName)
         if (publishedUri != null) {
             val awaitingDecision = job.type == MediaJobType.TRIM || job.type == MediaJobType.COMPRESS
+            beforeTerminalCompletionCommit()
             // Re-checked after the (slow) publish: a cancel that arrived while the file was
             // being copied must not be overwritten with Completed.
             val applied = setStateIfNotTerminal(
