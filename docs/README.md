@@ -3,7 +3,8 @@
 Current source snapshot: 7451ba2a88018953ba9924ef53ca9dab0f50c999, 2026-12-10. Source and exact-commit CI evidence supersede historical status reports.
 
 
-- [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md): **proposed** Kotlin/Media3 + Rust dual media-processing backend, automatic/manual routing, stages, CI and physical-device gates. Separate from the completed Rust-only subtitle migration.
+- [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md): Phase 0 baseline/correctness execution is active; the future Kotlin/Media3 + Rust dual media-processing backend remains unimplemented.
+- [Adaptive Media Engine Phase 0 evidence](adaptive-media-engine/phase-0/PHASE_0_REPORT.md): current Android pipeline inventory, deterministic fixtures, correctness tests, device profiler, benchmark methodology, acceptance gate and Phase 1 handoff.
 
 - [Architecture](ARCHITECTURE.md): module boundaries, native integration and persistence.
 - [Product and UI](PRODUCT.md): implemented features and acceptance gaps.
