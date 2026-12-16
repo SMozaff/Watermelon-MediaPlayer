@@ -35,6 +35,51 @@ private const val TAG = "VideoCompressor"
 internal fun shouldDownscale(sourceShortSidePx: Int?, targetShortSidePx: Int): Boolean =
     sourceShortSidePx != null && sourceShortSidePx > targetShortSidePx
 
+internal data class CompressionPlan(
+    val targetShortSidePx: Int,
+    val videoBitrateBps: Int,
+    val audioBitrateBps: Int,
+    val targetSizeBytes: Long? = null,
+)
+
+/**
+ * Pure target-size planning used by production and Phase 0 tests. Unknown duration keeps the
+ * historical conservative 480p/1 Mbps/96 kbps fallback, but still records the requested byte
+ * target so completion can reject an overshoot rather than silently pretending it was met.
+ */
+internal fun buildTargetSizePlan(targetSizeMb: Int, durationMs: Long?): CompressionPlan {
+    require(targetSizeMb > 0) { "targetSizeMb must be positive" }
+    val targetSizeBytes = targetSizeMb * 1024L * 1024L
+    if (durationMs == null || durationMs <= 0L) {
+        return CompressionPlan(
+            targetShortSidePx = 480,
+            videoBitrateBps = 1_000_000,
+            audioBitrateBps = 96_000,
+            targetSizeBytes = targetSizeBytes,
+        )
+    }
+
+    val audioBitrateBps = when {
+        targetSizeMb <= 12 -> 64_000
+        targetSizeMb <= 50 -> 96_000
+        else -> 128_000
+    }
+    val totalBitrateBps = ((targetSizeBytes * 8_000L) / durationMs).toInt()
+    val videoBitrateBps = (totalBitrateBps - audioBitrateBps).coerceAtLeast(250_000)
+    val targetShortSidePx = when {
+        videoBitrateBps >= 4_000_000 -> 1080
+        videoBitrateBps >= 1_500_000 -> 720
+        videoBitrateBps >= 600_000 -> 480
+        else -> 360
+    }
+    return CompressionPlan(
+        targetShortSidePx = targetShortSidePx,
+        videoBitrateBps = videoBitrateBps,
+        audioBitrateBps = audioBitrateBps,
+        targetSizeBytes = targetSizeBytes,
+    )
+}
+
 /**
  * Quick compressor: downscales resolution via [Presentation.createForShortSide] (confirmed
  * current API via docs this session) and re-encodes at a target audio/video bitrate.
@@ -94,13 +139,6 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         val sizeBytes: Long?,
     )
 
-    private data class CompressionPlan(
-        val targetShortSidePx: Int,
-        val videoBitrateBps: Int,
-        val audioBitrateBps: Int,
-        val targetSizeBytes: Long? = null,
-    )
-
     fun compress(
         jobManager: MediaJobManager,
         inputUri: Uri,
@@ -122,40 +160,14 @@ class VideoCompressor(private val context: Context, private val outputFileStore:
         targetSizeMb: Int,
         originalDisplayName: String,
     ): String {
-        require(targetSizeMb > 0) { "targetSizeMb must be positive" }
-
         val sourceInfo = readSourceInfo(inputUri)
-        val targetSizeBytes = targetSizeMb * 1024L * 1024L
-        val durationMs = sourceInfo.durationMs?.takeIf { it > 0L } ?: run {
-            FileLogger.e(TAG, "duration unknown for target-size compression; using conservative small-file plan")
-            val fallbackPlan = CompressionPlan(
-                targetShortSidePx = 480,
-                videoBitrateBps = 1_000_000,
-                audioBitrateBps = 96_000,
-                targetSizeBytes = targetSizeBytes,
+        val plan = buildTargetSizePlan(targetSizeMb, sourceInfo.durationMs)
+        if (sourceInfo.durationMs == null || sourceInfo.durationMs <= 0L) {
+            FileLogger.e(
+                TAG,
+                "duration unknown for target-size compression; using conservative small-file plan",
             )
-            return compressWithPlan(jobManager, inputUri, fallbackPlan, originalDisplayName, sourceInfo)
         }
-        val audioBitrateBps = when {
-            targetSizeMb <= 12 -> 64_000
-            targetSizeMb <= 50 -> 96_000
-            else -> 128_000
-        }
-        val totalBitrateBps = ((targetSizeBytes * 8_000L) / durationMs).toInt()
-        val videoBitrateBps = (totalBitrateBps - audioBitrateBps).coerceAtLeast(250_000)
-        val targetShortSidePx = when {
-            videoBitrateBps >= 4_000_000 -> 1080
-            videoBitrateBps >= 1_500_000 -> 720
-            videoBitrateBps >= 600_000 -> 480
-            else -> 360
-        }
-
-        val plan = CompressionPlan(
-            targetShortSidePx = targetShortSidePx,
-            videoBitrateBps = videoBitrateBps,
-            audioBitrateBps = audioBitrateBps,
-            targetSizeBytes = targetSizeBytes,
-        )
         return compressWithPlan(jobManager, inputUri, plan, originalDisplayName, sourceInfo)
     }
 
