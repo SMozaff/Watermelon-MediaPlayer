@@ -125,7 +125,7 @@ No existing gate has been intentionally disabled.
 
 ## Recovery / rollback
 
-Phase 0 changes are isolated on `phase-0/media-baseline-and-hardware-compatibility` / PR #102.
+Phase 0 acceptance continuation is isolated on `phase-0/media-baseline-and-hardware-compatibility` / draft PR #103. PRs #101 and #102 are merged historical lineage, not acceptance.
 
 If a Phase 0 change causes a regression:
 - revert the smallest offending commit;
