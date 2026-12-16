@@ -52,6 +52,7 @@ internal fun classifyTransformerFailure(errorCode: Int): MediaFailureCategory =
 
 internal enum class CompressionOutputSizeDecision {
     ACCEPT,
+    INVALID_OUTPUT_SIZE,
     NOT_SMALLER_THAN_SOURCE,
     ABOVE_TARGET_TOLERANCE,
 }
@@ -61,6 +62,9 @@ internal fun compressionOutputSizeDecision(
     sourceBytes: Long?,
     targetBytes: Long?,
 ): CompressionOutputSizeDecision {
+    if (actualBytes <= 0L) {
+        return CompressionOutputSizeDecision.INVALID_OUTPUT_SIZE
+    }
     if (sourceBytes != null && actualBytes >= sourceBytes) {
         return CompressionOutputSizeDecision.NOT_SMALLER_THAN_SOURCE
     }
@@ -472,13 +476,38 @@ class MediaJobManager(
 
         val job = _jobs.value.find { it.id == id }
         if (job?.type == MediaJobType.COMPRESS) {
+            // Media3 explicitly allows ExportResult.fileSizeBytes == C.LENGTH_UNSET. The
+            // staging file is local and complete at this callback boundary, so use its real
+            // length for correctness gates instead of treating an unset metric as a valid size.
+            val actualOutputSizeBytes = File(job.outputPath)
+                .takeIf { it.isFile }
+                ?.length()
+                ?: 0L
             when (
                 compressionOutputSizeDecision(
-                    actualBytes = exportResult.fileSizeBytes,
+                    actualBytes = actualOutputSizeBytes,
                     sourceBytes = job.sourceSizeBytes,
                     targetBytes = job.targetSizeBytes,
                 )
             ) {
+                CompressionOutputSizeDecision.INVALID_OUTPUT_SIZE -> {
+                    failCleanup(id)
+                    setStateIfNotTerminal(
+                        id,
+                        MediaJobState.Failed(
+                            "Compression did not produce a non-empty output file.",
+                            MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
+                        )
+                    )
+                    FileLogger.e(
+                        TAG,
+                        "job id=$id rejected: invalid compressed staging size=$actualOutputSizeBytes " +
+                            "exportResult.fileSizeBytes=${exportResult.fileSizeBytes}"
+                    )
+                    transformers.remove(id)
+                    return
+                }
+
                 CompressionOutputSizeDecision.NOT_SMALLER_THAN_SOURCE -> {
                     failCleanup(id)
                     setStateIfNotTerminal(
@@ -492,7 +521,7 @@ class MediaJobManager(
                     )
                     FileLogger.e(
                         TAG,
-                        "job id=$id rejected: compressed size=${exportResult.fileSizeBytes} >= source size=${job.sourceSizeBytes}"
+                        "job id=$id rejected: compressed size=$actualOutputSizeBytes >= source size=${job.sourceSizeBytes}"
                     )
                     transformers.remove(id)
                     return
@@ -510,7 +539,7 @@ class MediaJobManager(
                     )
                     FileLogger.e(
                         TAG,
-                        "job id=$id rejected: compressed size=${exportResult.fileSizeBytes} > target=${job.targetSizeBytes}"
+                        "job id=$id rejected: compressed size=$actualOutputSizeBytes > target=${job.targetSizeBytes}"
                     )
                     transformers.remove(id)
                     return
