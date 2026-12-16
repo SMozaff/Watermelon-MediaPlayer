@@ -102,7 +102,10 @@ class VideoCompressionInstrumentedTest {
     fun c3_portraitSource_preservesPortraitOrientation() =
         withFixture("h264_aac_portrait_360x640.mp4") { source ->
             val sourceInspection = inspector.inspect(source.absolutePath)
-            val run = runPreset(source, VideoCompressor.Preset.BALANCED)
+            // SHARE_READY keeps this test focused on portrait/orientation semantics:
+            // the source is already only 360 px on its short side, and the lower bitrate
+            // avoids intentionally tripping the separate C9 oversized-output policy.
+            val run = runPreset(source, VideoCompressor.Preset.SHARE_READY)
             val completed = assertCompleted(run.job)
             val output = requireNotNull(run.inspection)
 
@@ -141,7 +144,10 @@ class VideoCompressionInstrumentedTest {
 
     @Test
     fun everyDeclaredPreset_producesInspectableH264AacOutputOnSupportedEmulator() =
-        withFixture("h264_aac_720p_30.mp4") { source ->
+        // This 1080p synthetic source is intentionally higher bitrate than BEST_QUALITY,
+        // so all four presets can exercise their codec/size contract without C9 rejecting
+        // a legitimately non-reducing request before the preset itself is observed.
+        withFixture("h264_aac_1080p_30.mp4") { source ->
             VideoCompressor.Preset.entries.forEach { preset ->
                 val run = runPreset(source, preset)
                 val completed = assertCompleted(run.job)
