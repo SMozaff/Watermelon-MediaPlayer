@@ -1,55 +1,42 @@
 package com.watermelon.mediatools.job
 
-import androidx.annotation.OptIn
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.transformer.Composition
-import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.ProgressHolder
-import androidx.media3.transformer.TransformationRequest
-import androidx.media3.transformer.Transformer
 import com.watermelon.common.util.FileLogger
+import com.watermelon.mediatools.engine.CompressionPreset
+import com.watermelon.mediatools.engine.EngineSelectionReason
+import com.watermelon.mediatools.engine.MediaEngine
+import com.watermelon.mediatools.engine.MediaEngineEvent
+import com.watermelon.mediatools.engine.MediaEnginePreference
+import com.watermelon.mediatools.engine.MediaEngineRegistry
+import com.watermelon.mediatools.engine.MediaEngineResult
+import com.watermelon.mediatools.engine.MediaEngineSelector
+import com.watermelon.mediatools.engine.MediaEngineSelection
+import com.watermelon.mediatools.engine.MediaFailureCategory
+import com.watermelon.mediatools.engine.MediaOperation
+import com.watermelon.mediatools.engine.MediaOperationParameters
+import com.watermelon.mediatools.engine.MediaProcessingException
+import com.watermelon.mediatools.engine.MediaRequestValidation
+import com.watermelon.mediatools.engine.MediaWorkRequest
+import com.watermelon.mediatools.engine.MediaWorkSource
+import com.watermelon.mediatools.engine.validate
 import com.watermelon.mediatools.output.MediaJobOutputStore
 import com.watermelon.mediatools.output.MediaOutputValidationException
 import com.watermelon.mediatools.output.OutputNaming
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
 private const val TAG = "MediaJobManager"
-private const val PROGRESS_POLL_MS = 250L
-
-@OptIn(UnstableApi::class)
-internal fun classifyTransformerFailure(errorCode: Int): MediaFailureCategory =
-    when (errorCode) {
-        ExportException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
-            MediaFailureCategory.SOURCE_UNSUPPORTED
-        ExportException.ERROR_CODE_DECODER_INIT_FAILED,
-        ExportException.ERROR_CODE_ENCODER_INIT_FAILED ->
-            MediaFailureCategory.CODEC_INIT_FAILED
-        ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED ->
-            MediaFailureCategory.CODEC_UNAVAILABLE
-        ExportException.ERROR_CODE_ENCODING_FAILED ->
-            MediaFailureCategory.ENCODER_FAILED
-        ExportException.ERROR_CODE_MUXING_FAILED,
-        ExportException.ERROR_CODE_MUXING_TIMEOUT,
-        ExportException.ERROR_CODE_MUXING_APPEND ->
-            MediaFailureCategory.MUXER_FAILED
-        ExportException.ERROR_CODE_IO_NO_PERMISSION ->
-            MediaFailureCategory.PERMISSION_DENIED
-        else -> MediaFailureCategory.TRANSFORM_FAILED
-    }
 
 internal enum class CompressionOutputSizeDecision {
     ACCEPT,
@@ -81,16 +68,19 @@ internal fun compressionOutputSizeDecision(
  * [com.watermelon.playback.service.PlaybackConnection] (that class only holds a
  * MediaController reference; it doesn't own or publish state).
  *
- * Two registration paths, since not all engines use Transformer:
- * - [register]: Transformer-backed jobs (VideoTrimmer, VideoCompressor). Caller builds a
- *   Transformer + EditedMediaItem, registers it here, then calls `transformer.start(...)`
- *   itself; progress comes from polling `Transformer.getProgress()`.
- * - [registerCoroutineJob]: non-Transformer jobs (AudioExtractor — see its class doc for
- *   why it bypasses Transformer). Caller supplies a suspend block; this class runs it on
- *   Dispatchers.IO and reports progress via callback.
- * Neither engine talks to UI directly — both push through this manager's [jobs] StateFlow.
+ * Phase 1: this class no longer knows which decoder/encoder/Transformer performs a job. A
+ * validated [MediaWorkRequest] is routed through [MediaEngineSelector] to a registered
+ * [MediaEngine], and the manager keeps the authoritative lifecycle:
+ *
+ * ```
+ * validate request -> select engine -> execute engine -> validate output -> publish -> one terminal state
+ * ```
+ *
+ * Engines report *processing* completion only. A job becomes [MediaJobState.Completed] solely
+ * after the output was validated and published through [MediaJobOutputStore]. Cancellation is
+ * cooperative: cancelling a job cancels its execution coroutine, which makes the engine
+ * release platform/native resources before [CancellationException] escapes.
  */
-@OptIn(UnstableApi::class)
 class MediaJobManager(
     private val outputFileStore: MediaJobOutputStore,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
@@ -126,6 +116,15 @@ class MediaJobManager(
      * without sleeps or scheduler timing assumptions.
      */
     private val beforeTerminalCompletionCommit: () -> Unit = {},
+    /**
+     * Immutable engine registry built by the composition root. The default is empty so the
+     * manager degrades to a structured `ENGINE_UNAVAILABLE` failure instead of crashing;
+     * production always supplies the Android engine.
+     */
+    private val engineRegistry: MediaEngineRegistry = MediaEngineRegistry(emptyList()),
+    private val engineSelector: MediaEngineSelector = MediaEngineSelector(engineRegistry),
+    /** Output duration probe used by trim validation; injectable for deterministic tests. */
+    private val outputDurationReader: MediaOutputDurationReader = AndroidMediaOutputDurationReader(),
 ) {
     class Phase0Hooks(
         val onCoroutineWorkStarted: (jobId: String) -> Unit = {},
@@ -140,242 +139,435 @@ class MediaJobManager(
     /** Terminal outcomes recorded so far, newest first, bounded. See [MediaJobHistory]. */
     val history: StateFlow<List<MediaJobHistoryEntry>> = jobHistory.entries
 
-    private val transformers = mutableMapOf<String, Transformer>()
-    private val progressPollers = mutableMapOf<String, Job>()
+    /** One execution coroutine per in-flight job; cancelling it is the cancellation signal. */
+    private val executions = java.util.concurrent.ConcurrentHashMap<String, Job>()
 
     /**
-     * Registers a new job and starts polling its progress. The caller (an engine class)
-     * is responsible for building the [Transformer] with a listener that calls
-     * [onCompleted]/[onError]/[onFallbackApplied] below, and for calling `transformer.start(...)`.
+     * Submits a backend-independent request. The job id is returned immediately; the selected
+     * engine runs on [scope].
+     *
+     * Invalid requests become a terminal [MediaJobState.Failed] with
+     * [MediaFailureCategory.INVALID_REQUEST] without invoking any engine.
      */
-    fun register(
-        type: MediaJobType,
-        inputUri: String,
-        outputPath: String,
-        transformer: Transformer,
-        requestedStartMs: Long? = null,
-        requestedEndMs: Long? = null,
-        sourceSizeBytes: Long? = null,
-        targetSizeBytes: Long? = null,
+    fun submit(
+        source: MediaWorkSource,
+        parameters: MediaOperationParameters,
+        outputDisplayName: String,
+        preference: MediaEnginePreference = MediaEnginePreference.AUTO,
     ): String {
         val id = UUID.randomUUID().toString()
-        transformers[id] = transformer
-        _jobs.update {
-            it + MediaJob(
-                id = id,
-                type = type,
-                inputUri = inputUri,
-                outputPath = outputPath,
-                state = MediaJobState.Queued,
-                requestedStartMs = requestedStartMs,
-                requestedEndMs = requestedEndMs,
-                sourceSizeBytes = sourceSizeBytes,
-                targetSizeBytes = targetSizeBytes,
-            )
+        val operation = operationFor(parameters)
+        val type = operation.toJobType()
+        val outputName = outputNameFor(operation, parameters, outputDisplayName)
+        val stagingPath = outputFileStore.stagingPathFor(type, outputName)
+        val request = MediaWorkRequest(
+            jobId = id,
+            operation = operation,
+            source = source,
+            parameters = parameters,
+            stagingDestination = stagingPath,
+        )
+
+        val job = MediaJob(
+            id = id,
+            type = type,
+            inputUri = source.uri,
+            outputPath = stagingPath,
+            state = MediaJobState.Queued,
+            requestedStartMs = (parameters as? MediaOperationParameters.Trim)?.startMs,
+            requestedEndMs = (parameters as? MediaOperationParameters.Trim)?.endMs,
+            sourceSizeBytes = source.sizeBytes,
+            targetSizeBytes = (parameters as? MediaOperationParameters.Compress.TargetSize)
+                ?.let { it.targetSizeMb * 1024L * 1024L },
+            requestedEnginePreference = preference,
+        )
+        _jobs.update { it + job }
+        FileLogger.i(TAG, "job submitted id=$id type=$type operation=$operation")
+
+        val validation = request.validate()
+        if (validation is MediaRequestValidation.Invalid) {
+            setState(id, MediaJobState.Failed(validation.reason, MediaFailureCategory.INVALID_REQUEST))
+            FileLogger.e(TAG, "job id=$id rejected before engine selection: ${validation.reason}")
+            return id
         }
+
         setState(id, MediaJobState.Running)
-        pollProgress(id, transformer)
         startJobServiceIfNeeded()
-        FileLogger.i(TAG, "job registered id=$id type=$type")
+        executions[id] = scope.launch { runJob(request, preference) }
         return id
     }
 
-    /**
-     * Registers a job for engines that don't use Transformer (currently: AudioExtractor,
-     * which decodes via plain MediaCodec — see its class doc for why). The caller runs its
-     * own work on [scope] via [work], reporting progress through the given callback and
-     * returning the finished output path on success (must throw on failure/let CancellationException propagate).
-     */
-    fun registerCoroutineJob(
-        type: MediaJobType,
+    /** Convenience entry point for "Extract Audio" (MP3). */
+    fun extractAudio(
         inputUri: String,
-        outputPath: String,
-        work: suspend (onProgress: (Int) -> Unit) -> Unit,
-    ): String {
-        val id = UUID.randomUUID().toString()
-        _jobs.update { it + MediaJob(id, type, inputUri, outputPath, MediaJobState.Queued) }
-        setState(id, MediaJobState.Running)
-        startJobServiceIfNeeded()
-        FileLogger.i(TAG, "coroutine job registered id=$id type=$type")
+        originalDisplayName: String,
+        bitrateKbps: Int = 128,
+        durationMs: Long? = null,
+        sizeBytes: Long? = null,
+        preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+    ): String = submit(
+        source = MediaWorkSource(
+            uri = inputUri,
+            displayName = originalDisplayName,
+            sizeBytes = sizeBytes,
+            durationMs = durationMs,
+        ),
+        parameters = MediaOperationParameters.ExtractMp3(bitrateKbps),
+        outputDisplayName = originalDisplayName,
+        preference = preference,
+    )
 
-        progressPollers[id] = scope.launch(ioDispatcher) {
-            try {
-                phase0Hooks.onCoroutineWorkStarted(id)
-                work { pct ->
-                    _jobs.update { list ->
-                        list.map { if (it.id == id) it.copy(progressPercent = pct.coerceIn(0, 100)) else it }
-                    }
+    /** Convenience entry point for trimming. */
+    fun trim(
+        inputUri: String,
+        originalDisplayName: String,
+        startMs: Long,
+        endMs: Long,
+        startIsVerifiedKeyframe: Boolean = false,
+        durationMs: Long? = null,
+        sizeBytes: Long? = null,
+        preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+    ): String = submit(
+        source = MediaWorkSource(
+            uri = inputUri,
+            displayName = originalDisplayName,
+            sizeBytes = sizeBytes,
+            durationMs = durationMs,
+        ),
+        parameters = MediaOperationParameters.Trim(startMs, endMs, startIsVerifiedKeyframe),
+        outputDisplayName = originalDisplayName,
+        preference = preference,
+    )
+
+    /** Convenience entry point for preset compression. */
+    fun compress(
+        inputUri: String,
+        originalDisplayName: String,
+        preset: CompressionPreset,
+        durationMs: Long? = null,
+        sizeBytes: Long? = null,
+        preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+    ): String = submit(
+        source = MediaWorkSource(
+            uri = inputUri,
+            displayName = originalDisplayName,
+            sizeBytes = sizeBytes,
+            durationMs = durationMs,
+        ),
+        parameters = MediaOperationParameters.Compress.Preset(preset),
+        outputDisplayName = originalDisplayName,
+        preference = preference,
+    )
+
+    /** Convenience entry point for target-size compression. */
+    fun compressToTargetSize(
+        inputUri: String,
+        originalDisplayName: String,
+        targetSizeMb: Int,
+        durationMs: Long? = null,
+        sizeBytes: Long? = null,
+        preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+    ): String = submit(
+        source = MediaWorkSource(
+            uri = inputUri,
+            displayName = originalDisplayName,
+            sizeBytes = sizeBytes,
+            durationMs = durationMs,
+        ),
+        parameters = MediaOperationParameters.Compress.TargetSize(targetSizeMb),
+        outputDisplayName = originalDisplayName,
+        preference = preference,
+    )
+
+    /**
+     * Runs one job to exactly one terminal outcome. Any exception that is not a cancellation
+     * is normalized into a structured [MediaJobState.Failed]; `CancellationException` is
+     * always rethrown so structured concurrency keeps working.
+     */
+    private suspend fun runJob(
+        request: MediaWorkRequest,
+        preference: MediaEnginePreference,
+    ) {
+        val id = request.jobId
+        try {
+            val selection = engineSelector.select(request, preference)
+            if (selection is MediaEngineSelection.Unavailable) {
+                updateJob(id) { it.copy(selectionReason = selection.reason) }
+                failJob(id, categoryFor(selection.reason), selection.message)
+                FileLogger.e(TAG, "job id=$id has no engine: ${selection.reason} ${selection.message}")
+                return
+            }
+            selection as MediaEngineSelection.Selected
+
+            val engine = selection.engine
+            updateJob(id) {
+                it.copy(
+                    effectiveEngineId = engine.id,
+                    selectionReason = selection.reason,
+                )
+            }
+
+            // Phase 0 seam: marks the boundary where actual processing starts for every
+            // operation, after selection/capability probing. Benchmark timing therefore
+            // starts at the same pipeline stage it did before the engine refactor.
+            phase0Hooks.onCoroutineWorkStarted(id)
+
+            val result = engine.execute(request) { event -> onEngineEvent(id, event) }
+            phase0Hooks.onProcessingFinished(id)
+
+            if (result.engineId != engine.id) {
+                FileLogger.w(
+                    TAG,
+                    "engine id mismatch for job id=$id selected=${engine.id} reported=${result.engineId}",
+                )
+            }
+            updateJob(id) {
+                it.copy(
+                    effectiveEngineId = result.engineId,
+                    processingPath = result.processingPath,
+                    codecInfo = result.codecInfo,
+                )
+            }
+            finishJob(request, result)
+        } catch (cancellation: CancellationException) {
+            failCleanup(id)
+            setStateIfNotTerminal(id, MediaJobState.Cancelled)
+            FileLogger.i(TAG, "job cancelled id=$id")
+            throw cancellation
+        } catch (failure: MediaProcessingException) {
+            failJob(id, failure.category, failure.message ?: "Media processing failed")
+            FileLogger.e(TAG, "job failed id=$id category=${failure.category}", failure)
+        } catch (failure: LinkageError) {
+            // A third-party codec/encoder class failing to link must fail this job, not take
+            // down the process. Deliberately do not catch VirtualMachineError.
+            failJob(id, MediaFailureCategory.ENCODER_FAILED, "Media encoder is unavailable on this device")
+            FileLogger.e(TAG, "job id=$id encoder linkage failed", failure)
+        } catch (failure: Exception) {
+            failJob(id, MediaFailureCategory.UNKNOWN, failure.message ?: "Media processing failed")
+            FileLogger.e(TAG, "job failed id=$id", failure)
+        } finally {
+            executions.remove(id)
+        }
+    }
+
+    /** Marks the job failed and removes its staging output. Safe after cancellation. */
+    private fun failJob(id: String, category: MediaFailureCategory, reason: String) {
+        failCleanup(id)
+        setStateIfNotTerminal(id, MediaJobState.Failed(reason, category))
+    }
+
+    private fun categoryFor(reason: EngineSelectionReason): MediaFailureCategory = when (reason) {
+        EngineSelectionReason.ENGINE_NOT_REGISTERED,
+        EngineSelectionReason.NO_COMPATIBLE_ENGINE,
+        -> MediaFailureCategory.ENGINE_UNAVAILABLE
+
+        EngineSelectionReason.REQUEST_INVALID -> MediaFailureCategory.INVALID_REQUEST
+        else -> MediaFailureCategory.ENGINE_UNAVAILABLE
+    }
+
+    /**
+     * Normalizes engine progress into job state. Terminal jobs are never repainted, unknown
+     * percentages stay unknown (no fabricated value), and identical values are dropped to
+     * avoid flooding the UI flow.
+     */
+    private fun onEngineEvent(id: String, event: MediaEngineEvent) {
+        if (event !is MediaEngineEvent.Progress) return
+        val percent = event.percent ?: return
+        val coerced = percent.coerceIn(0, 100)
+        _jobs.update { list ->
+            list.map { job ->
+                if (job.id == id && job.state is MediaJobState.Running && job.progressPercent != coerced) {
+                    job.copy(progressPercent = coerced)
+                } else {
+                    job
                 }
-                phase0Hooks.onProcessingFinished(id)
-                completeJob(id)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                failCleanup(id)
-                setStateIfNotTerminal(id, MediaJobState.Cancelled)
-                FileLogger.i(TAG, "coroutine job cancelled id=$id")
-                throw e
-            } catch (e: Exception) {
-                failCleanup(id)
-                setStateIfNotTerminal(
-                    id,
-                    MediaJobState.Failed(
-                        e.message ?: "Unknown error",
-                        (e as? MediaProcessingException)?.category ?: MediaFailureCategory.UNKNOWN,
-                    ),
-                )
-                FileLogger.e(TAG, "coroutine job failed id=$id", e)
-            } catch (e: LinkageError) {
-                // A third-party codec/encoder class failing to link must fail this job, not
-                // take down the process. Deliberately do not catch VirtualMachineError.
-                failCleanup(id)
-                setStateIfNotTerminal(
-                    id,
-                    MediaJobState.Failed(
-                        "Audio encoder is unavailable on this device",
-                        MediaFailureCategory.ENCODER_FAILED,
-                    ),
-                )
-                FileLogger.e(TAG, "coroutine job encoder linkage failed id=$id", e)
             }
         }
-        return id
     }
 
     /**
-     * Hands the finished job to [finishJob] on [Dispatchers.IO].
-     *
-     * Called from the Transformer listener (which Media3 invokes on the application looper --
-     * the main thread here) and from the coroutine-job path. Everything finishJob does touches
-     * disk: MediaMetadataRetriever reads, a full byte copy of the output into MediaStore, and
-     * the history JSON write. Doing that on the main thread was an ANR on every trim/compress
-     * of a large video.
+     * The disk-touching half of a successful engine execution: validate the staging output,
+     * publish exactly once, and commit exactly one terminal outcome.
      */
-    private fun completeJob(id: String, exportResult: ExportResult? = null) {
-        scope.launch(ioDispatcher) { finishJob(id, exportResult) }
-    }
-
-    /**
-     * The disk-touching half of [completeJob]. Re-reads the job by id rather than trusting a
-     * snapshot: the user may have cancelled or dismissed it while this was queued, and a
-     * terminal job must never be repainted.
-     */
-    private fun finishJob(id: String, exportResult: ExportResult?) {
+    private suspend fun finishJob(
+        request: MediaWorkRequest,
+        result: MediaEngineResult,
+    ) = withContext(ioDispatcher) {
+        val id = request.jobId
         val job = _jobs.value.find { it.id == id } ?: run {
-            FileLogger.e(TAG, "completeJob for unknown job id=$id")
-            return
+            FileLogger.e(TAG, "finishJob for unknown job id=$id")
+            outputFileStore.deleteStaging(result.stagingOutput.path)
+            return@withContext
         }
         if (isTerminal(job.state)) {
-            FileLogger.w(TAG, "completeJob for already-terminal job id=$id state=${job.state} -- ignoring")
-            return
+            // Cancellation (or an earlier failure) already won. Nothing may be published, and
+            // any staging bytes the engine produced after that decision are removed.
+            FileLogger.w(TAG, "finishJob for already-terminal job id=$id state=${job.state} -- ignoring")
+            outputFileStore.deleteStaging(result.stagingOutput.path)
+            return@withContext
+        }
+
+        val stagingPath = result.stagingOutput.path
+
+        if (result.stagingOutput.sizeBytes <= 0L || !File(stagingPath).isFile) {
+            failJob(id, MediaFailureCategory.OUTPUT_VALIDATION_FAILED, "Processing did not produce an output file.")
+            FileLogger.e(TAG, "job id=$id rejected: zero/absent staging output at $stagingPath")
+            return@withContext
         }
 
         // For TRIM jobs, read the staging file's real duration before publish() deletes it.
         // This verifies the produced clip length. It does NOT prove that the source start
         // moved: Media3's startsAtKeyFrame flag is only set when that exact start was already
         // verified as a sync sample.
-        val actualTrimRangeMs: Pair<Long, Long>? =
-            if (job.type == MediaJobType.TRIM && job.requestedStartMs != null) {
-                readActualTrimRange(job.outputPath, job.requestedStartMs)
-            } else null
+        var actualTrimRangeMs: Pair<Long, Long>? = null
+        val trimParameters = request.parameters as? MediaOperationParameters.Trim
+        if (request.operation == MediaOperation.TRIM && trimParameters != null) {
+            actualTrimRangeMs = outputDurationReader.readDurationMs(stagingPath)
+                ?.let { durationMs -> trimParameters.startMs to (trimParameters.startMs + durationMs) }
 
-        if (job.type == MediaJobType.TRIM && job.requestedStartMs != null && job.requestedEndMs != null) {
-            val requestedDurationMs = (job.requestedEndMs - job.requestedStartMs).coerceAtLeast(0L)
+            val requestedDurationMs = (trimParameters.endMs - trimParameters.startMs).coerceAtLeast(0L)
             val actualDurationMs = actualTrimRangeMs?.let { (actualStart, actualEnd) ->
                 (actualEnd - actualStart).coerceAtLeast(0L)
             }
-
             // A successful trim should be close to the selected duration. Keep a generous
             // container/export tolerance, but never publish a full-length/unclipped copy as
             // "trimmed"; that is the user-visible bug this guard prevents.
             val maxExpectedDurationMs = requestedDurationMs + 5_000L
             if (actualDurationMs == null || actualDurationMs <= 0L || actualDurationMs > maxExpectedDurationMs) {
-                failCleanup(id)
-                setStateIfNotTerminal(
+                failJob(
                     id,
-                    MediaJobState.Failed(
-                        "Trim export did not produce the selected range. Nothing was saved; " +
-                            "please try a shorter range or a different video file.",
-                        MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
-                    )
+                    MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
+                    "Trim export did not produce the selected range. Nothing was saved; " +
+                        "please try a shorter range or a different video file.",
                 )
                 FileLogger.e(
                     TAG,
-                    "trim rejected id=$id requested=${job.requestedStartMs}-${job.requestedEndMs} " +
-                        "requestedDurationMs=$requestedDurationMs actualDurationMs=$actualDurationMs"
+                    "trim rejected id=$id requested=${trimParameters.startMs}-${trimParameters.endMs} " +
+                        "requestedDurationMs=$requestedDurationMs actualDurationMs=$actualDurationMs",
                 )
-                return
+                return@withContext
             }
         }
 
-        val outputSizeBytes = if (job.type == MediaJobType.COMPRESS) File(job.outputPath).length() else null
-        val transformEvidence = exportResult?.let(MediaTransformEvidence::from)
-        val displayName = File(job.outputPath).name
+        val actualOutputBytes = File(stagingPath).length()
+        val outputSizeBytes = if (job.type == MediaJobType.COMPRESS) actualOutputBytes else null
+
+        if (job.type == MediaJobType.COMPRESS) {
+            // Media3 explicitly allows ExportResult.fileSizeBytes == C.LENGTH_UNSET; use the
+            // real staged file length instead of treating an unset metric as a valid size.
+            val sourceBytes = result.sourceSizeBytes ?: job.sourceSizeBytes
+            when (
+                compressionOutputSizeDecision(
+                    actualBytes = actualOutputBytes,
+                    sourceBytes = sourceBytes,
+                    targetBytes = job.targetSizeBytes,
+                )
+            ) {
+                CompressionOutputSizeDecision.INVALID_OUTPUT_SIZE -> {
+                    failJob(
+                        id,
+                        MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
+                        "Compression did not produce a non-empty output file.",
+                    )
+                    FileLogger.e(TAG, "job id=$id rejected: invalid compressed staging size=$actualOutputBytes")
+                    return@withContext
+                }
+
+                CompressionOutputSizeDecision.NOT_SMALLER_THAN_SOURCE -> {
+                    failJob(
+                        id,
+                        MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
+                        "Compression produced a file ($actualOutputBytes bytes) that " +
+                            "isn't smaller than the original ($sourceBytes bytes). Try a more " +
+                            "aggressive preset.",
+                    )
+                    FileLogger.e(
+                        TAG,
+                        "job id=$id rejected: compressed size=$actualOutputBytes >= source size=$sourceBytes",
+                    )
+                    return@withContext
+                }
+
+                CompressionOutputSizeDecision.ABOVE_TARGET_TOLERANCE -> {
+                    failJob(
+                        id,
+                        MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
+                        "Compression finished above the requested target size. Try a smaller " +
+                            "target only if lower quality is acceptable.",
+                    )
+                    FileLogger.e(
+                        TAG,
+                        "job id=$id rejected: compressed size=$actualOutputBytes > target=${job.targetSizeBytes}",
+                    )
+                    return@withContext
+                }
+
+                CompressionOutputSizeDecision.ACCEPT -> Unit
+            }
+        }
+
+        val displayName = File(stagingPath).name
         phase0Hooks.onPublicationStarted(id)
         val publishedUri = try {
-            outputFileStore.publish(job.type, job.outputPath, displayName).also { uri ->
+            outputFileStore.publish(job.type, stagingPath, displayName).also { uri ->
                 phase0Hooks.onPublicationFinished(id, uri != null)
             }
         } catch (validation: MediaOutputValidationException) {
             phase0Hooks.onPublicationFinished(id, false)
-            failCleanup(id)
-            setStateIfNotTerminal(
+            failJob(
                 id,
-                MediaJobState.Failed(
-                    validation.message ?: "Output validation failed",
-                    MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
-                ),
+                MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
+                validation.message ?: "Output validation failed",
             )
             FileLogger.e(TAG, "output validation failed before publication id=$id", validation)
-            return
+            return@withContext
         } catch (failure: Exception) {
             phase0Hooks.onPublicationFinished(id, false)
-            failCleanup(id)
             val category = if (failure is SecurityException) {
                 MediaFailureCategory.PERMISSION_DENIED
             } else {
                 MediaFailureCategory.OUTPUT_PUBLISH_FAILED
             }
-            setStateIfNotTerminal(
-                id,
-                MediaJobState.Failed(
-                    failure.message ?: "Output publication failed",
-                    category,
-                ),
-            )
+            failJob(id, category, failure.message ?: "Output publication failed")
             FileLogger.e(TAG, "output publication threw id=$id", failure)
-            return
+            return@withContext
         }
-        if (publishedUri != null) {
-            val awaitingDecision = job.type == MediaJobType.TRIM || job.type == MediaJobType.COMPRESS
-            beforeTerminalCompletionCommit()
-            // Re-checked after the (slow) publish: a cancel that arrived while the file was
-            // being copied must not be overwritten with Completed.
-            val applied = setStateIfNotTerminal(
-                id,
-                MediaJobState.Completed(
-                    publishedUri.toString(),
-                    awaitingDecision,
-                    actualTrimRangeMs,
-                    outputSizeBytes,
-                    transformEvidence,
-                )
-            )
-            if (applied) {
-                FileLogger.i(TAG, "job completed id=$id uri=$publishedUri awaitingDecision=$awaitingDecision actualTrimRangeMs=$actualTrimRangeMs conversion=${transformEvidence?.classification}")
-            } else {
-                outputFileStore.rollbackPublished(publishedUri)
-            }
-        } else {
+
+        if (publishedUri == null) {
             // publish() deliberately leaves the staging file behind on failure, so the
             // failure path is the one that removes it (same as every other failed job).
-            failCleanup(id)
-            setStateIfNotTerminal(
+            failJob(
                 id,
-                MediaJobState.Failed(
-                    "Job finished but publishing the output file failed",
-                    MediaFailureCategory.OUTPUT_PUBLISH_FAILED,
-                ),
+                MediaFailureCategory.OUTPUT_PUBLISH_FAILED,
+                "Job finished but publishing the output file failed",
             )
             FileLogger.e(TAG, "publish failed after job completed id=$id")
+            return@withContext
+        }
+
+        val awaitingDecision = job.type == MediaJobType.TRIM || job.type == MediaJobType.COMPRESS
+        beforeTerminalCompletionCommit()
+        // Re-checked after the (slow) publish: a cancel that arrived while the file was
+        // being copied must not be overwritten with Completed.
+        val applied = setStateIfNotTerminal(
+            id,
+            MediaJobState.Completed(
+                publishedUri.toString(),
+                awaitingDecision,
+                actualTrimRangeMs,
+                outputSizeBytes,
+                result.transformEvidence,
+            ),
+        )
+        if (applied) {
+            FileLogger.i(
+                TAG,
+                "job completed id=$id uri=$publishedUri awaitingDecision=$awaitingDecision " +
+                    "actualTrimRangeMs=$actualTrimRangeMs conversion=${result.transformEvidence?.classification}",
+            )
+        } else {
+            outputFileStore.rollbackPublished(publishedUri)
+            FileLogger.w(TAG, "job id=$id became terminal during publication -- rolled back $publishedUri")
         }
     }
 
@@ -399,33 +591,12 @@ class MediaJobManager(
         return true
     }
 
-    /**
-     * Reads the trimmed staging file's real duration via MediaMetadataRetriever (same
-     * confirmed-real API used in VideoCompressor for source-resolution detection) and
-     * derives (actualStartMs, actualEndMs). The output file's own timeline always starts at
-     * 0, so we can't independently recover "which source timestamp became output time 0"
-     * from the file alone. We therefore retain the requested source start and report
-     * actualEndMs = requestedStartMs + realDurationMs. If that assumption turns out wrong in
-     * practice, this is the one place to revisit.
-     */
-    private fun readActualTrimRange(stagingPath: String, requestedStartMs: Long): Pair<Long, Long>? {
-        val retriever = android.media.MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(stagingPath)
-            val durationMs = retriever.extractMetadata(
-                android.media.MediaMetadataRetriever.METADATA_KEY_DURATION
-            )?.toLongOrNull()
-            if (durationMs == null) {
-                FileLogger.e(TAG, "could not read output duration for $stagingPath")
-                null
-            } else {
-                requestedStartMs to (requestedStartMs + durationMs)
+    /** Applies [transform] when the job still exists and is not terminal. */
+    private fun updateJob(id: String, transform: (MediaJob) -> MediaJob) {
+        _jobs.update { list ->
+            list.map { job ->
+                if (job.id == id && !isTerminal(job.state)) transform(job) else job
             }
-        } catch (e: Exception) {
-            FileLogger.e(TAG, "readActualTrimRange failed for $stagingPath", e)
-            null
-        } finally {
-            retriever.release()
         }
     }
 
@@ -470,137 +641,6 @@ class MediaJobManager(
         _jobs.value.find { it.id == id }?.let { outputFileStore.deleteStaging(it.outputPath) }
     }
 
-    fun onCompleted(id: String, exportResult: ExportResult) {
-        stopPolling(id)
-        phase0Hooks.onProcessingFinished(id)
-        FileLogger.i(TAG, "transformer job export done id=$id sizeBytes=${exportResult.fileSizeBytes}")
-
-        val job = _jobs.value.find { it.id == id }
-        if (job?.type == MediaJobType.COMPRESS) {
-            // Media3 explicitly allows ExportResult.fileSizeBytes == C.LENGTH_UNSET. The
-            // staging file is local and complete at this callback boundary, so use its real
-            // length for correctness gates instead of treating an unset metric as a valid size.
-            val actualOutputSizeBytes = File(job.outputPath)
-                .takeIf { it.isFile }
-                ?.length()
-                ?: 0L
-            when (
-                compressionOutputSizeDecision(
-                    actualBytes = actualOutputSizeBytes,
-                    sourceBytes = job.sourceSizeBytes,
-                    targetBytes = job.targetSizeBytes,
-                )
-            ) {
-                CompressionOutputSizeDecision.INVALID_OUTPUT_SIZE -> {
-                    failCleanup(id)
-                    setStateIfNotTerminal(
-                        id,
-                        MediaJobState.Failed(
-                            "Compression did not produce a non-empty output file.",
-                            MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
-                        )
-                    )
-                    FileLogger.e(
-                        TAG,
-                        "job id=$id rejected: invalid compressed staging size=$actualOutputSizeBytes " +
-                            "exportResult.fileSizeBytes=${exportResult.fileSizeBytes}"
-                    )
-                    transformers.remove(id)
-                    return
-                }
-
-                CompressionOutputSizeDecision.NOT_SMALLER_THAN_SOURCE -> {
-                    failCleanup(id)
-                    setStateIfNotTerminal(
-                        id,
-                        MediaJobState.Failed(
-                            "Compression produced a file ($actualOutputSizeBytes bytes) that " +
-                                "isn't smaller than the original (${job.sourceSizeBytes} bytes). Try a more " +
-                                "aggressive preset.",
-                            MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
-                        )
-                    )
-                    FileLogger.e(
-                        TAG,
-                        "job id=$id rejected: compressed size=$actualOutputSizeBytes >= source size=${job.sourceSizeBytes}"
-                    )
-                    transformers.remove(id)
-                    return
-                }
-
-                CompressionOutputSizeDecision.ABOVE_TARGET_TOLERANCE -> {
-                    failCleanup(id)
-                    setStateIfNotTerminal(
-                        id,
-                        MediaJobState.Failed(
-                            "Compression finished above the requested target size. Try a smaller " +
-                                "target only if lower quality is acceptable.",
-                            MediaFailureCategory.OUTPUT_VALIDATION_FAILED,
-                        )
-                    )
-                    FileLogger.e(
-                        TAG,
-                        "job id=$id rejected: compressed size=$actualOutputSizeBytes > target=${job.targetSizeBytes}"
-                    )
-                    transformers.remove(id)
-                    return
-                }
-
-                CompressionOutputSizeDecision.ACCEPT -> Unit
-            }
-        }
-
-        completeJob(id, exportResult)
-        transformers.remove(id)
-    }
-
-    /**
-     * Transformer.start can fail synchronously (invalid input, inaccessible destination,
-     * unsupported configuration). Convert that failure to a durable job outcome rather
-     * than letting it crash the Compose button handler and leave a stuck Running job.
-     */
-    fun onStartFailure(id: String, failure: Exception) {
-        stopPolling(id)
-        // start() threw before a running export existed; cancel() may itself reject that state.
-        transformers.remove(id)
-        failCleanup(id)
-        setStateIfNotTerminal(
-            id,
-            MediaJobState.Failed(
-                failure.message ?: "Could not start media processing",
-                MediaFailureCategory.TRANSFORM_FAILED,
-            ),
-        )
-        FileLogger.e(TAG, "transformer failed to start id=$id", failure)
-    }
-
-    fun onError(id: String, exportException: ExportException) {
-        stopPolling(id)
-        failCleanup(id)
-        setStateIfNotTerminal(
-            id,
-            MediaJobState.Failed(
-                exportException.message ?: "Unknown export error",
-                classifyTransformerFailure(exportException.errorCode),
-            ),
-        )
-        FileLogger.e(TAG, "job failed id=$id", exportException)
-        transformers.remove(id)
-    }
-
-    /**
-     * Records Media3 fallback requests without guessing the resulting conversion path.
-     * The authoritative per-track outcome is captured from ExportResult on completion in
-     * [MediaTransformEvidence].
-     */
-    fun onFallbackApplied(
-        id: String,
-        originalRequest: TransformationRequest,
-        fallbackRequest: TransformationRequest,
-    ) {
-        FileLogger.w(TAG, "job id=$id fell back: $originalRequest -> $fallbackRequest")
-    }
-
     /**
      * Removes a terminal job after its outcome has been reviewed or dismissed. Also drops the
      * job's durable history record, so the Jobs destination's Recent section and the in-memory
@@ -626,54 +666,34 @@ class MediaJobManager(
         FileLogger.i(TAG, "job history cleared")
     }
 
+    /**
+     * Cancels a live job. Cancellation wins over any late engine completion, cleans staging,
+     * and cancels the execution coroutine so the engine can release resources.
+     */
     fun cancel(id: String) {
         if (!setStateIfNotTerminal(id, MediaJobState.Cancelled)) return
-        transformers[id]?.cancel()
-        transformers.remove(id)
-        progressPollers.remove(id)?.cancel() // for coroutine jobs, this cancels `work` itself
+        executions.remove(id)?.cancel()
         _jobs.value.find { it.id == id }?.let { outputFileStore.deleteStaging(it.outputPath) }
         FileLogger.i(TAG, "job cancelled id=$id")
     }
 
-    /**
-     * Convenience entry point for "Extract Audio": stages an .mp3 output path via
-     * [outputFileStore], then runs [AudioExtractor] as a coroutine job. This is what the
-     * video-list/player overflow action (blueprint §3 UI) should call.
-     */
-    fun extractAudio(
-        extractor: com.watermelon.mediatools.engine.AudioExtractor,
-        inputPath: String,
+    private fun operationFor(parameters: MediaOperationParameters): MediaOperation = when (parameters) {
+        is MediaOperationParameters.ExtractMp3 -> MediaOperation.EXTRACT_MP3
+        is MediaOperationParameters.Trim -> MediaOperation.TRIM
+        is MediaOperationParameters.Compress -> MediaOperation.COMPRESS
+    }
+
+    private fun outputNameFor(
+        operation: MediaOperation,
+        parameters: MediaOperationParameters,
         originalDisplayName: String,
-        bitrateKbps: Int = com.watermelon.mediatools.engine.AudioExtractor.BitratePreset.STANDARD.kbps,
-    ): String {
-        val outputName = OutputNaming.extractedAudioName(originalDisplayName)
-        val stagingPath = outputFileStore.stagingPathFor(MediaJobType.EXTRACT_AUDIO, outputName)
-        return registerCoroutineJob(MediaJobType.EXTRACT_AUDIO, inputPath, stagingPath) { onProgress ->
-            extractor.extractSuspending(inputPath, stagingPath, bitrateKbps, onProgress = onProgress)
+    ): String = when (operation) {
+        MediaOperation.EXTRACT_MP3 -> OutputNaming.extractedAudioName(originalDisplayName)
+        MediaOperation.TRIM -> {
+            val trim = parameters as MediaOperationParameters.Trim
+            OutputNaming.trimmedName(originalDisplayName, trim.startMs, trim.endMs)
         }
-    }
-
-    private fun pollProgress(id: String, transformer: Transformer) {
-        progressPollers[id] = scope.launch {
-            val holder = ProgressHolder()
-            while (isActive) {
-                val progressState = transformer.getProgress(holder)
-                // The poller is installed before transformer.start(), so NOT_STARTED is
-                // expected briefly. Breaking here permanently froze progress at zero.
-                if (progressState == Transformer.PROGRESS_STATE_NOT_STARTED) {
-                    delay(PROGRESS_POLL_MS)
-                    continue
-                }
-                _jobs.update { list ->
-                    list.map { if (it.id == id) it.copy(progressPercent = holder.progress) else it }
-                }
-                delay(PROGRESS_POLL_MS)
-            }
-        }
-    }
-
-    private fun stopPolling(id: String) {
-        progressPollers.remove(id)?.cancel()
+        MediaOperation.COMPRESS -> OutputNaming.compressedName(originalDisplayName)
     }
 
     /**
@@ -717,6 +737,39 @@ class MediaJobManager(
             }
             FileLogger.diagnostic(TAG, "job_${job.type.name}_$stage")
             jobHistory.onJobUpdated(job)
+        }
+    }
+}
+
+private fun MediaOperation.toJobType(): MediaJobType = when (this) {
+    MediaOperation.EXTRACT_MP3 -> MediaJobType.EXTRACT_AUDIO
+    MediaOperation.TRIM -> MediaJobType.TRIM
+    MediaOperation.COMPRESS -> MediaJobType.COMPRESS
+}
+
+/** Supplies the measured duration of a staging output for trim validation. */
+fun interface MediaOutputDurationReader {
+    fun readDurationMs(path: String): Long?
+}
+
+/**
+ * Android implementation, preserving the Phase 0 measurement approach. The output file's own
+ * timeline always starts at 0, so the manager cannot independently recover which source
+ * timestamp became output time 0; it combines the requested start with this duration.
+ */
+class AndroidMediaOutputDurationReader : MediaOutputDurationReader {
+    override fun readDurationMs(path: String): Long? {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(path)
+            retriever.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_DURATION,
+            )?.toLongOrNull()
+        } catch (failure: Exception) {
+            FileLogger.e(TAG, "could not read output duration for $path", failure)
+            null
+        } finally {
+            retriever.release()
         }
     }
 }

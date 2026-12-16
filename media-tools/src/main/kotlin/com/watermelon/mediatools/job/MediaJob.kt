@@ -1,12 +1,18 @@
 package com.watermelon.mediatools.job
 
+import com.watermelon.mediatools.engine.EngineSelectionReason
+import com.watermelon.mediatools.engine.MediaCodecInfo
+import com.watermelon.mediatools.engine.MediaEngineId
+import com.watermelon.mediatools.engine.MediaEnginePreference
+import com.watermelon.mediatools.engine.MediaProcessingPath
 import kotlinx.serialization.Serializable
 
 /**
  * One in-flight or finished media processing job (extract audio / trim / compress).
  *
- * [progressPercent] comes from polling `Transformer.getProgress()` on a timer while
- * [state] is [MediaJobState.Running] — Transformer has no push-based progress stream.
+ * [progressPercent] is a normalized 0-100 value reported by the selected engine. Engines that
+ * cannot estimate progress emit an indeterminate event; the last known determinate value is
+ * retained rather than fabricating one.
  *
  * [requestedStartMs] / [requestedEndMs]: TRIM-only, null for other job types. The range the
  * user actually asked for. MediaJobManager combines the requested start with the measured
@@ -14,12 +20,14 @@ import kotlinx.serialization.Serializable
  * reject broken exports that silently publish a full-length copy instead of a trimmed file.
  *
  * [sourceSizeBytes]: COMPRESS-only, null for other job types. The source file's size at job
- * start, used by MediaJobManager.onCompleted to reject any output that isn't actually
- * smaller than the source (see VideoCompressor's class doc for why this check exists in
- * addition to setEnableFallback(false)).
+ * start, used to reject any output that isn't actually smaller than the source.
  *
  * [targetSizeBytes]: COMPRESS-only for custom-size jobs. When present, completion rejects
  * output that misses the user's requested size by more than a small muxing tolerance.
+ *
+ * Phase 1 engine provenance ([requestedEnginePreference], [effectiveEngineId],
+ * [processingPath], [selectionReason], [codecInfo]) is filled by the job manager as the
+ * selection and execution progress. Unknown values stay null instead of being invented.
  */
 data class MediaJob(
     val id: String,
@@ -32,6 +40,11 @@ data class MediaJob(
     val requestedEndMs: Long? = null,
     val sourceSizeBytes: Long? = null,
     val targetSizeBytes: Long? = null,
+    val requestedEnginePreference: MediaEnginePreference? = null,
+    val effectiveEngineId: MediaEngineId? = null,
+    val processingPath: MediaProcessingPath? = null,
+    val selectionReason: EngineSelectionReason? = null,
+    val codecInfo: MediaCodecInfo? = null,
 )
 
 /**
@@ -40,35 +53,6 @@ data class MediaJob(
  */
 @Serializable
 enum class MediaJobType { EXTRACT_AUDIO, TRIM, COMPRESS }
-
-/** Phase 0 structured failure taxonomy. New categories may be added without changing job flow. */
-@Serializable
-enum class MediaFailureCategory {
-    SOURCE_NOT_FOUND,
-    SOURCE_UNREADABLE,
-    SOURCE_UNSUPPORTED,
-    SOURCE_CORRUPT,
-    NO_AUDIO_TRACK,
-    UNSUPPORTED_PCM_FORMAT,
-    UNSUPPORTED_CHANNEL_LAYOUT,
-    CODEC_UNAVAILABLE,
-    CODEC_INIT_FAILED,
-    TRANSFORM_FAILED,
-    ENCODER_FAILED,
-    MUXER_FAILED,
-    OUTPUT_VALIDATION_FAILED,
-    OUTPUT_PUBLISH_FAILED,
-    PERMISSION_DENIED,
-    STORAGE_FULL,
-    CANCELLED,
-    UNKNOWN,
-}
-
-class MediaProcessingException(
-    val category: MediaFailureCategory,
-    message: String,
-    cause: Throwable? = null,
-) : IllegalStateException(message, cause)
 
 sealed class MediaJobState {
     data object Queued : MediaJobState()
@@ -83,7 +67,7 @@ sealed class MediaJobState {
      * [actualTrimRangeMs]: TRIM-only, null for other job types. The start is the requested
      * source start and the end is derived from the measured output duration. It is useful
      * evidence for duration drift, but it does not independently prove a different source
-     * start timestamp. Phase 0 records this limitation rather than calling it keyframe snap.
+     * start timestamp.
      *
      * [outputSizeBytes]: COMPRESS-only for now, used by UI to show before/after size and
      * saved percentage in the original-file decision dialog.
@@ -99,9 +83,11 @@ sealed class MediaJobState {
         val outputSizeBytes: Long? = null,
         val transformEvidence: MediaTransformEvidence? = null,
     ) : MediaJobState()
+
     data class Failed(
         val reason: String,
         val category: MediaFailureCategory = MediaFailureCategory.UNKNOWN,
     ) : MediaJobState()
+
     data object Cancelled : MediaJobState()
 }
