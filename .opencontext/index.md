@@ -3,8 +3,8 @@
 
 Available context topics in this project:
 
-- **migration-architecture** (`migration-architecture.md`) - Updated: 2026-11-22 (1.4 KB)
-  > Kotlin-to-Rust migration architecture (2026-11-23)
+- **migration-architecture** (`migration-architecture.md`) - Updated: 2026-12-16 (536 B)
+  > Watermelon current architecture context
 
 ---
 *To read a specific context topic, call `read_context` with the topic name.*

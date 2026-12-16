@@ -1,20 +1,12 @@
 package com.watermelon.mediatools.engine
 
-import androidx.annotation.OptIn
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.TransformationRequest
 import androidx.media3.transformer.Transformer
-import com.watermelon.mediatools.job.MediaJobManager
-import com.watermelon.mediatools.job.MediaJobType
-import com.watermelon.mediatools.output.OutputFileStore
-import com.watermelon.mediatools.output.OutputNaming
 
 /**
  * Media3 video trim with evidence-backed keyframe hints.
@@ -23,50 +15,36 @@ import com.watermelon.mediatools.output.OutputNaming
  * [MediaItem.ClippingConfiguration.Builder.setStartsAtKeyFrame] as a declaration that the supplied
  * start point is already guaranteed to be a key frame; it does not perform snapping. This class
  * therefore sets it to true only when [startIsVerifiedKeyframe] is true. Arbitrary start positions
- * remain arbitrary and may require transcoding. The pinned Media3 [ExportResult] reports the actual
- * audio/video
- * conversion process at completion; [MediaJobManager] preserves that evidence and classifies it
- * without calling TRANSMUXED "stream copy".
+ * remain arbitrary and may require transcoding.
  *
- * MediaJobManager validates the output duration before publication so a broken full-length copy
- * cannot be presented as a successful trim. Phase 0 instrumentation measures the actual output
- * timing and codec behavior for deterministic fixtures.
- *
- * Historical documentation may describe a stream-copy-only product intent. That intent is not
- * treated as verified behavior until output evidence proves it for a concrete export.
+ * Phase 1: this is the Android implementation detail behind [AndroidMediaEngine]. It no longer
+ * owns staging allocation, job registration or terminal publication — the adapter supplies the
+ * validated staging path and a [Transformer.Listener], and the manager remains the single owner
+ * of the job lifecycle.
  */
 @OptIn(UnstableApi::class)
-class VideoTrimmer(
-    private val context: Context,
-    private val outputFileStore: OutputFileStore,
-    private val phase0Hooks: Phase0Hooks = Phase0Hooks(),
-) {
-    class Phase0Hooks(
-        val afterTransformerStart: (jobId: String) -> Unit = {},
-    )
+class VideoTrimmer(private val context: Context) {
 
     /**
-     * Starts a trim job. [originalDisplayName] is the source file's existing display name
-     * (e.g. "vacation.mp4") -- output is named per [OutputNaming.trimmedName], not a caller-
-     * chosen name, per product requirement (original name + "_trimmed_<start>_<end>").
+     * Builds the Transformer for a trim and starts it on the caller's thread (the adapter calls
+     * this on the application looper, preserving Media3's thread confinement).
+     *
+     * @return the started Transformer so the adapter can cancel it.
      */
-    fun trim(
-        jobManager: MediaJobManager,
+    fun start(
         inputUri: Uri,
-        originalDisplayName: String,
+        outputPath: String,
         startMs: Long,
         endMs: Long,
-        startIsVerifiedKeyframe: Boolean = false,
-    ): String {
+        startIsVerifiedKeyframe: Boolean,
+        listener: Transformer.Listener,
+    ): Transformer {
         require(endMs > startMs) { "endMs ($endMs) must be greater than startMs ($startMs)" }
-
-        val outputName = OutputNaming.trimmedName(originalDisplayName, startMs, endMs)
-        val outputPath = outputFileStore.stagingPathFor(MediaJobType.TRIM, outputName)
 
         val clipping = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(startMs)
             .setEndPositionMs(endMs)
-            .setStartsAtKeyFrame(startIsVerifiedKeyframe) // true only when the caller verified this exact timestamp
+            .setStartsAtKeyFrame(startIsVerifiedKeyframe)
             .build()
         val mediaItem = MediaItem.Builder()
             .setUri(inputUri)
@@ -74,45 +52,10 @@ class VideoTrimmer(
             .build()
         val editedMediaItem = EditedMediaItem.Builder(mediaItem).build()
 
-        lateinit var jobId: String
         val transformer = Transformer.Builder(context)
-            .addListener(object : Transformer.Listener {
-                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                    jobManager.onCompleted(jobId, exportResult)
-                }
-                override fun onError(
-                    composition: Composition,
-                    exportResult: ExportResult,
-                    exportException: ExportException,
-                ) {
-                    jobManager.onError(jobId, exportException)
-                }
-                override fun onFallbackApplied(
-                    composition: Composition,
-                    originalRequest: TransformationRequest,
-                    fallbackRequest: TransformationRequest,
-                ) {
-                    // Fallback itself is not treated as failure. The completed ExportResult
-                    // records whether each output track was transmuxed, transcoded or mixed.
-                    jobManager.onFallbackApplied(jobId, originalRequest, fallbackRequest)
-                }
-            })
+            .addListener(listener)
             .build()
-
-        jobId = jobManager.register(
-            MediaJobType.TRIM,
-            inputUri.toString(),
-            outputPath,
-            transformer,
-            requestedStartMs = startMs,
-            requestedEndMs = endMs,
-        )
-        try {
-            transformer.start(editedMediaItem, outputPath)
-            phase0Hooks.afterTransformerStart(jobId)
-        } catch (e: Exception) {
-            jobManager.onStartFailure(jobId, e)
-        }
-        return jobId
+        transformer.start(editedMediaItem, outputPath)
+        return transformer
     }
 }

@@ -21,8 +21,8 @@ private const val TAG = "KeyframeIndexer"
  * sync/keyframe sample; walking the track with
  * `seekTo(sampleTime + 1, MediaExtractor.SEEK_TO_NEXT_SYNC)` from each found keyframe is the
  * standard way to collect every one without decoding actual frame data. This is plain
- * platform I/O, not Media3 -- same tier as [VideoCompressor.detectShortSidePx]'s use of
- * MediaMetadataRetriever elsewhere in this module.
+ * platform I/O, not Media3 -- same tier as VideoCompressor's MediaMetadataRetriever source
+ * probing elsewhere in this module.
  *
  * NOT run on-device.
  */

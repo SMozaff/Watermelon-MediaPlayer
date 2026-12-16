@@ -667,7 +667,7 @@ internal fun AppNavGraph(
                 LaunchedEffect(mediaUri) { playerVm.onIntent(UserIntent.Play(mediaUri)) }
                 val trimVm = remember {
                     com.watermelon.ui.viewmodel.TrimViewModel(
-                        deps.mediaJobManager, deps.videoTrimmer, deps.keyframeIndexer, deps.filmstripExtractor
+                        deps.mediaJobManager, deps.keyframeIndexer, deps.filmstripExtractor
                     )
                 }
 
@@ -708,7 +708,7 @@ internal fun AppNavGraph(
             val mediaUri = Uri.decode(backStackEntry.arguments?.getString("uri").orEmpty())
             val displayName = Uri.decode(backStackEntry.arguments?.getString("displayName").orEmpty())
             val compressVm = remember {
-                com.watermelon.ui.viewmodel.CompressViewModel(deps.mediaJobManager, deps.videoCompressor)
+                com.watermelon.ui.viewmodel.CompressViewModel(deps.mediaJobManager)
             }
 
             com.watermelon.ui.screens.CompressScreen(
@@ -795,7 +795,7 @@ internal fun AppNavGraph(
     pendingExtractAudio?.let { (uri, displayName) ->
         com.watermelon.ui.components.Mp3BitrateDialog(
             onSelect = { preset ->
-                deps.mediaJobManager.extractAudio(deps.audioExtractor, uri, displayName, preset.kbps)
+                deps.mediaJobManager.extractAudio(uri.toString(), displayName, preset.kbps)
                 pendingExtractAudio = null
             },
             onDismiss = { pendingExtractAudio = null }

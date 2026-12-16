@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
-import com.watermelon.mediatools.engine.VideoCompressor
+import com.watermelon.mediatools.engine.CompressionPreset
 import com.watermelon.mediatools.job.MediaJob
 import com.watermelon.mediatools.job.MediaJobState
 import com.watermelon.ui.R
@@ -71,7 +71,7 @@ fun CompressScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selectedPreset by remember { mutableStateOf<VideoCompressor.Preset?>(null) }
+    var selectedPreset by remember { mutableStateOf<CompressionPreset?>(null) }
     var customTargetMb by remember { mutableStateOf("") }
     var activeJobId by remember { mutableStateOf<String?>(null) }
     var pendingDeleteConsent by remember { mutableStateOf(false) }
@@ -136,7 +136,7 @@ fun CompressScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        VideoCompressor.Preset.entries.forEach { preset ->
+        CompressionPreset.entries.forEach { preset ->
             PresetCard(
                 preset = preset,
                 isSelected = selectedPreset == preset,
@@ -149,7 +149,12 @@ fun CompressScreen(
             onClick = {
                 val preset = selectedPreset ?: return@Button
                 // Premium gating temporarily disabled -- see TrimScreen's identical note.
-                activeJobId = compressViewModel.startCompress(inputUri, originalDisplayName, preset)
+                activeJobId = compressViewModel.startCompress(
+                    inputUri = inputUri,
+                    originalDisplayName = originalDisplayName,
+                    preset = preset,
+                    durationMs = sourceDurationMs,
+                )
             },
             enabled = selectedPreset != null,
             shape = WatermelonShapes.control,
@@ -188,7 +193,12 @@ fun CompressScreen(
         Button(
             onClick = {
                 val targetMb = parsedTargetMb ?: return@Button
-                activeJobId = compressViewModel.startTargetSizeCompress(inputUri, originalDisplayName, targetMb)
+                activeJobId = compressViewModel.startTargetSizeCompress(
+                    inputUri = inputUri,
+                    originalDisplayName = originalDisplayName,
+                    targetSizeMb = targetMb,
+                    durationMs = sourceDurationMs,
+                )
             },
             enabled = parsedTargetMb != null && parsedTargetMb > 0 && customTargetError == null,
             shape = WatermelonShapes.control,
@@ -308,15 +318,12 @@ fun CompressScreen(
     }
 }
 
-// @OptIn(UnstableApi::class) required: references VideoCompressor.Preset, a nested type inside the
-// @OptIn(UnstableApi::class)-annotated VideoCompressor class. CompressScreen's own @OptIn(UnstableApi::class) doesn't
-// propagate to this separate private function -- same class of issue caught earlier in
-// MediaJobService/MediaJobsViewModel, just discovered here via a real CI lint failure
-// instead of proactive audit.
-@OptIn(UnstableApi::class)
+// CompressionPreset is part of the shared engine contract (plain Kotlin), so no Media3
+// opt-in is needed for this private helper.
+
 @Composable
 private fun PresetCard(
-    preset: VideoCompressor.Preset,
+    preset: CompressionPreset,
     isSelected: Boolean,
     estimateMb: Double?,
     onClick: () -> Unit,
@@ -354,18 +361,18 @@ private fun PresetCard(
     }
 }
 
-private fun presetLabelRes(preset: VideoCompressor.Preset): Int = when (preset) {
-    VideoCompressor.Preset.BEST_QUALITY -> R.string.compress_preset_best_quality
-    VideoCompressor.Preset.BALANCED -> R.string.compress_preset_balanced
-    VideoCompressor.Preset.SMALL_FILE -> R.string.compress_preset_small_file
-    VideoCompressor.Preset.SHARE_READY -> R.string.compress_preset_share_ready
+private fun presetLabelRes(preset: CompressionPreset): Int = when (preset) {
+    CompressionPreset.BEST_QUALITY -> R.string.compress_preset_best_quality
+    CompressionPreset.BALANCED -> R.string.compress_preset_balanced
+    CompressionPreset.SMALL_FILE -> R.string.compress_preset_small_file
+    CompressionPreset.SHARE_READY -> R.string.compress_preset_share_ready
 }
 
-private fun presetDescriptionRes(preset: VideoCompressor.Preset): Int = when (preset) {
-    VideoCompressor.Preset.BEST_QUALITY -> R.string.compress_preset_best_quality_desc
-    VideoCompressor.Preset.BALANCED -> R.string.compress_preset_balanced_desc
-    VideoCompressor.Preset.SMALL_FILE -> R.string.compress_preset_small_file_desc
-    VideoCompressor.Preset.SHARE_READY -> R.string.compress_preset_share_ready_desc
+private fun presetDescriptionRes(preset: CompressionPreset): Int = when (preset) {
+    CompressionPreset.BEST_QUALITY -> R.string.compress_preset_best_quality_desc
+    CompressionPreset.BALANCED -> R.string.compress_preset_balanced_desc
+    CompressionPreset.SMALL_FILE -> R.string.compress_preset_small_file_desc
+    CompressionPreset.SHARE_READY -> R.string.compress_preset_share_ready_desc
 }
 
 private fun readDurationForEstimate(
@@ -387,7 +394,7 @@ private fun readDurationForEstimate(
 @OptIn(UnstableApi::class)
 private fun estimatedPresetOutputMb(
     durationMs: Long?,
-    preset: VideoCompressor.Preset,
+    preset: CompressionPreset,
 ): Double? {
     val durationSeconds = durationMs?.toDouble()?.div(1_000.0) ?: return null
     val bytes = durationSeconds * (preset.videoBitrateBps + preset.audioBitrateBps) / 8.0

@@ -1,6 +1,7 @@
 package com.watermelon.mediatools.job
 
 import com.watermelon.common.util.FileLogger
+import com.watermelon.mediatools.engine.MediaCodecInfo
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,11 @@ enum class MediaJobTerminalState { COMPLETED, FAILED, CANCELLED }
  *
  * Deliberately does NOT store the trim range or output size: those only matter inside the
  * keep-or-delete-original dialog, which is driven by live [MediaJobState.Completed] state.
+ *
+ * Phase 1 provenance is stored as stable string identifiers rather than enum values so a
+ * record written by a future build with an unknown engine/selection kind still decodes:
+ * [requestedEnginePreference], [effectiveEngineId], [processingPath] and [selectionReason]
+ * are tolerant strings, and [codecInfo] only contains nullable plain strings.
  */
 @Serializable
 data class MediaJobHistoryEntry(
@@ -43,6 +49,11 @@ data class MediaJobHistoryEntry(
     val failureReason: String? = null,
     val failureCategory: MediaFailureCategory? = null,
     val awaitingOriginalFileDecision: Boolean = false,
+    val requestedEnginePreference: String? = null,
+    val effectiveEngineId: String? = null,
+    val processingPath: String? = null,
+    val selectionReason: String? = null,
+    val codecInfo: MediaCodecInfo? = null,
 )
 
 /** Read/write persistence for [MediaJobHistoryEntry] lists. Implementations must never throw out of [read]. */
@@ -162,6 +173,11 @@ class MediaJobHistory(
                     failureReason = failed?.reason,
                     failureCategory = failed?.category,
                     awaitingOriginalFileDecision = completed?.awaitingOriginalFileDecision ?: false,
+                    requestedEnginePreference = job.requestedEnginePreference?.storageId,
+                    effectiveEngineId = job.effectiveEngineId?.storageId,
+                    processingPath = job.processingPath?.storageId,
+                    selectionReason = job.selectionReason?.storageId,
+                    codecInfo = job.codecInfo,
                 )
                 if (existing == null) {
                     (listOf(record) + current)

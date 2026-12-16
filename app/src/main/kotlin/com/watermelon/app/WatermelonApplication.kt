@@ -3,6 +3,9 @@ package com.watermelon.app
 import androidx.annotation.OptIn
 import android.app.Application
 import androidx.media3.common.util.UnstableApi
+import com.watermelon.mediatools.engine.AndroidMediaEngine
+import com.watermelon.mediatools.engine.MediaEngineRegistry
+import com.watermelon.mediatools.engine.MediaEngineSelector
 import com.watermelon.mediatools.job.JsonMediaJobHistoryStore
 import com.watermelon.mediatools.job.MediaJobHistory
 import com.watermelon.mediatools.job.MediaJobManager
@@ -35,6 +38,13 @@ class WatermelonApplication : Application() {
         private set
 
     lateinit var mediaJobManager: MediaJobManager
+        private set
+
+    /**
+     * Immutable Phase 1 engine registry. Production registers only the Android system engine;
+     * the RUST_NATIVE identity stays reserved until Phase 2 ships a real implementation.
+     */
+    lateinit var mediaEngines: MediaEngineRegistry
         private set
 
     /**
@@ -96,12 +106,17 @@ class WatermelonApplication : Application() {
         // WM-403: the durable bounded history lives in app-private storage. Passing it here
         // (instead of letting MediaJobManager use its in-memory default) is what makes recent
         // outcomes survive a normal app restart.
+        mediaEngines = MediaEngineRegistry(
+            listOf(AndroidMediaEngine(applicationContext)),
+        )
         mediaJobManager = MediaJobManager(
             outputFileStore = outputFileStore,
             appContext = applicationContext,
             jobHistory = MediaJobHistory(
                 JsonMediaJobHistoryStore(File(filesDir, "media-job-history.json"))
             ),
+            engineRegistry = mediaEngines,
+            engineSelector = MediaEngineSelector(mediaEngines),
         )
 
         // MediaJobService reads this static provider on its own onStartCommand (see that

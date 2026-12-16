@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.watermelon.mediatools.engine.FilmstripExtractor
 import com.watermelon.mediatools.engine.KeyframeIndexer
-import com.watermelon.mediatools.engine.VideoTrimmer
 import com.watermelon.mediatools.job.MediaJobManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +27,6 @@ import kotlinx.coroutines.launch
 @OptIn(UnstableApi::class)
 class TrimViewModel(
     private val jobManager: MediaJobManager,
-    private val trimmer: VideoTrimmer,
     private val keyframeIndexer: KeyframeIndexer,
     private val filmstripExtractor: FilmstripExtractor,
 ) : ViewModel() {
@@ -60,17 +58,23 @@ class TrimViewModel(
     }
 
     /** Returns the new job's id; caller shows MediaJobProgressSheet for it. */
-    fun startTrim(inputUri: Uri, originalDisplayName: String, startMs: Long, endMs: Long): String {
+    fun startTrim(
+        inputUri: Uri,
+        originalDisplayName: String,
+        startMs: Long,
+        endMs: Long,
+        durationMs: Long? = null,
+    ): String {
         // Media3's startsAtKeyFrame flag is a promise, not a snapping instruction. Only make
         // that promise when the source's real keyframe index contains this exact timestamp.
         val startIsVerifiedKeyframe = _keyframeTimestampsMs.value.binarySearch(startMs) >= 0
-        return trimmer.trim(
-            jobManager,
-            inputUri,
-            originalDisplayName,
-            startMs,
-            endMs,
-            startIsVerifiedKeyframe,
+        return jobManager.trim(
+            inputUri = inputUri.toString(),
+            originalDisplayName = originalDisplayName,
+            startMs = startMs,
+            endMs = endMs,
+            startIsVerifiedKeyframe = startIsVerifiedKeyframe,
+            durationMs = durationMs,
         )
     }
 }

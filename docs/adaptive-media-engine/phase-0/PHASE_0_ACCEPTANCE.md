@@ -6,6 +6,8 @@ Reason: the implementation/evidence infrastructure is present, but final-head An
 
 A checked item means accepted evidence exists; implementation without execution remains unchecked.
 
+> **Owner exception (2026-12-16):** the owner authorized Phase 1 contract/implementation work while this gate remains `PHASE 1 BLOCKED`. The disposition above is unchanged, no Phase 0 item is accepted by that decision, and every still-open item is carried into the [Phase 1 deferred-evidence register](../phase-1/PHASE_1_ACCEPTANCE.md#deferred-evidence-register-from-phase-0).
+
 ## Correctness
 
 - [ ] deterministic cancellation/publication race coverage passes
