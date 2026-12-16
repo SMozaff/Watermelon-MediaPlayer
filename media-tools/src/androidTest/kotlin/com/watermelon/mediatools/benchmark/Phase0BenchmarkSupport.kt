@@ -106,7 +106,9 @@ internal data class Phase0BenchmarkRecord(
     val result: BenchmarkResult,
 )
 
-internal class BenchmarkTimingCapture {
+internal class BenchmarkTimingCapture(
+    private val queueLatencyApplicable: Boolean = true,
+) {
     private val invokedNanos = AtomicLong(UNSET)
     private val processingStartedNanos = AtomicLong(UNSET)
     private val initializationCompleteNanos = AtomicLong(UNSET)
@@ -141,7 +143,8 @@ internal class BenchmarkTimingCapture {
         val invoked = requireSet(invokedNanos, "invocation")
         val terminal = requireSet(terminalNanos, "terminal")
         return BenchmarkTiming(
-            queueLatencyMs = durationMs(invoked, processingStartedNanos.get()),
+            queueLatencyMs =
+                if (queueLatencyApplicable) durationMs(invoked, processingStartedNanos.get()) else null,
             initializationMs = durationMs(processingStartedNanos.get(), initializationCompleteNanos.get()),
             processingDurationMs = durationMs(processingStartedNanos.get(), processingFinishedNanos.get()),
             publicationDurationMs = durationMs(publicationStartedNanos.get(), publicationFinishedNanos.get()),
