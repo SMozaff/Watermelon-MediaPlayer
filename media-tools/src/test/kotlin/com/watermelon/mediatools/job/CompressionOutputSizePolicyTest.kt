@@ -6,6 +6,26 @@ import org.junit.Test
 class CompressionOutputSizePolicyTest {
 
     @Test
+    fun unsetOrNonPositiveOutputSize_isRejected() {
+        assertEquals(
+            CompressionOutputSizeDecision.INVALID_OUTPUT_SIZE,
+            compressionOutputSizeDecision(
+                actualBytes = -1L,
+                sourceBytes = 1_000L,
+                targetBytes = 500L,
+            ),
+        )
+        assertEquals(
+            CompressionOutputSizeDecision.INVALID_OUTPUT_SIZE,
+            compressionOutputSizeDecision(
+                actualBytes = 0L,
+                sourceBytes = null,
+                targetBytes = null,
+            ),
+        )
+    }
+
+    @Test
     fun outputEqualToSource_isRejected() {
         assertEquals(
             CompressionOutputSizeDecision.NOT_SMALLER_THAN_SOURCE,
