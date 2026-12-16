@@ -7,6 +7,8 @@ import android.media.MediaFormat
 import android.content.Context
 import android.net.Uri
 import com.watermelon.common.util.FileLogger
+import com.watermelon.mediatools.job.MediaFailureCategory
+import com.watermelon.mediatools.job.MediaProcessingException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -98,35 +100,78 @@ class AudioExtractor(
             // makes MediaExtractor fail on scoped-storage devices before the job can report an
             // error. Let ContentResolver open it for content/resource schemes instead.
             val inputUri = Uri.parse(inputPath)
-            if (inputUri.scheme == "content" || inputUri.scheme == "android.resource") {
-                extractor.setDataSource(context, inputUri, null)
-            } else if (inputUri.scheme == "file") {
-                extractor.setDataSource(requireNotNull(inputUri.path))
-            } else {
-                extractor.setDataSource(inputPath)
+            try {
+                if (inputUri.scheme == "content" || inputUri.scheme == "android.resource") {
+                    extractor.setDataSource(context, inputUri, null)
+                } else if (inputUri.scheme == "file") {
+                    extractor.setDataSource(requireNotNull(inputUri.path))
+                } else {
+                    extractor.setDataSource(inputPath)
+                }
+            } catch (failure: Exception) {
+                val category = when (failure) {
+                    is java.io.FileNotFoundException -> MediaFailureCategory.SOURCE_NOT_FOUND
+                    is SecurityException -> MediaFailureCategory.PERMISSION_DENIED
+                    else -> MediaFailureCategory.SOURCE_UNREADABLE
+                }
+                throw MediaProcessingException(
+                    category,
+                    "Could not read audio source: $inputPath",
+                    failure,
+                )
             }
 
             val (trackIndex, format) = findAudioTrack(extractor)
-                ?: error("No audio track found in $inputPath")
+                ?: throw MediaProcessingException(
+                    MediaFailureCategory.NO_AUDIO_TRACK,
+                    "No audio track found in $inputPath",
+                )
             extractor.selectTrack(trackIndex)
 
             val mime = format.getString(MediaFormat.KEY_MIME)
                 ?: error("Audio track has no MIME type")
             val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             val channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            require(channelCount in 1..2) {
-                "MP3 export supports mono and stereo audio, but this source has $channelCount channels"
+            if (channelCount !in 1..2) {
+                throw MediaProcessingException(
+                    MediaFailureCategory.UNSUPPORTED_CHANNEL_LAYOUT,
+                    "MP3 export supports mono and stereo audio, but this source has $channelCount channels",
+                )
             }
             val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION))
                 format.getLong(MediaFormat.KEY_DURATION) else 0L
 
-            codec = MediaCodec.createDecoderByType(mime)
+            codec = try {
+                MediaCodec.createDecoderByType(mime)
+            } catch (failure: Exception) {
+                throw MediaProcessingException(
+                    MediaFailureCategory.CODEC_UNAVAILABLE,
+                    "No decoder is available for $mime",
+                    failure,
+                )
+            }
             phase0Hooks.onDecoderCreated(codec.name)
-            codec.configure(format, null, null, 0)
-            codec.start()
-            codecStarted = true
+            try {
+                codec.configure(format, null, null, 0)
+                codec.start()
+                codecStarted = true
+            } catch (failure: Exception) {
+                throw MediaProcessingException(
+                    MediaFailureCategory.CODEC_INIT_FAILED,
+                    "Audio decoder failed to initialize: ${codec.name}",
+                    failure,
+                )
+            }
 
-            encoder = Mp3Encoder(sampleRate, channelCount, bitrateKbps)
+            encoder = try {
+                Mp3Encoder(sampleRate, channelCount, bitrateKbps)
+            } catch (failure: Exception) {
+                throw MediaProcessingException(
+                    MediaFailureCategory.ENCODER_FAILED,
+                    "MP3 encoder failed to initialize",
+                    failure,
+                )
+            }
             phase0Hooks.onPipelineInitialized()
             File(outputPath).parentFile?.mkdirs()
 
@@ -220,8 +265,11 @@ class AudioExtractor(
                     val encoding = if (outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
                         outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
                     } else AudioFormat.ENCODING_PCM_16BIT
-                    check(encoding == AudioFormat.ENCODING_PCM_16BIT) {
-                        "Audio decoder produced unsupported PCM encoding: $encoding"
+                    if (encoding != AudioFormat.ENCODING_PCM_16BIT) {
+                        throw MediaProcessingException(
+                            MediaFailureCategory.UNSUPPORTED_PCM_FORMAT,
+                            "Audio decoder produced unsupported PCM encoding: $encoding",
+                        )
                     }
                     val pcmBytes = ByteArray(bufferInfo.size)
                     outBuffer.position(bufferInfo.offset)
