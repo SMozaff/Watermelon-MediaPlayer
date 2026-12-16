@@ -1,6 +1,7 @@
 # Watermelon Adaptive Media Engine — Development Plan
 
-**Status:** Phase 0 baseline/correctness execution active in PR #103; Phase 1+ production engine architecture remains **not implemented**.  
+**Status:** Phase 1 (shared engine contract, Android adapter, registry, deterministic selector, job-manager integration, provenance persistence) is **implemented** on `phase-1/shared-media-engine-foundation` and verified by its PR CI; Rust backends, adaptive routing and native playback remain **not implemented**. Phase 0 physical-device/benchmark evidence remains open.
+
 **Prepared:** 2026-12-16.  
 **Repository:** [SMozaff/Watermelon-MediaPlayer](https://github.com/SMozaff/Watermelon-MediaPlayer).  
 **Verified planning baseline:** `main` at `05429b6f09eeb476836db6b790f17914527500d8` (build-judge, CodeQL and dependency-submission checks passed on that SHA).  
@@ -99,7 +100,7 @@ Phases are dependency ordered. Each stage is an independently reviewable PR or s
 | Phase / suggested PR | Work | Exit gate |
 | --- | --- | --- |
 | **0 — Baseline** | Test current Kotlin workflows on a fixture corpus; create benchmarking and compatibility register | Reproducible, source-labelled results across representative ARM/TV devices |
-| **1 — Contracts / PR-01** | `MediaEngine` contract, Android adapter, engine registry, identity in job history | Android backend keeps prior behavior; routing/unit tests and CI green |
+| **1 — Contracts / PR-01** | `MediaEngine` contract, Android adapter, engine registry, identity in job history | Android backend keeps prior behavior; routing/unit tests and CI green. **Implemented** in [`phase-1/`](adaptive-media-engine/phase-1/README.md) (owner exception for the open Phase 0 gate). |
 | **2 — Rust runtime / PR-02** | `rust/crates/media-engine`, FFI commands, descriptor/stream boundary, native ABI packaging | Correct resource lifecycle and load tests on API 24+ ABI matrix |
 | **3 — MP3 / PR-03** | Native decode/resample/downmix and MP3 encoder integration, stream writer | Output decodes and plays; mono/stereo/multichannel cases; cancellation passes |
 | **4 — Trim / PR-04** | Packet-level demux/remux with keyframe policy, timestamps, rotation and audio sync | Correct requested/actual ranges; audio/video remain synchronized |
@@ -120,9 +121,19 @@ For each device/fixture/operation record exact model, API level, ABI, available 
 
 Media3 conversion evidence must not be overstated: `TRANSMUXED` is recorded as `TRANSMUX`; `STREAM_COPY` remains reserved for stronger packet/sample proof.
 
-### Phase 1: contract-first integration
+### Phase 1: contract-first integration (implemented)
 
-Files likely involved: `media-tools/job/MediaJobManager.kt`, `MediaJob.kt`, new `media-tools/engine/MediaEngine.kt` and adapters, `app/WatermelonApplication.kt`, `ui-presentation/viewmodel/MediaJobsViewModel.kt`. Preserve existing job identifiers, output naming, notifications and history migration compatibility. Provide a fake native adapter to test the router before any codec integration.
+Delivered on `phase-1/shared-media-engine-foundation` inside the existing `media-tools` module (no new Gradle module):
+
+- `media-tools/engine/`: `MediaEngine`, `MediaEngineId`/preference/availability, `MediaWorkRequest` + fused operation parameters + `CompressionPreset`, `MediaEngineResult`, capabilities, events, `MediaEngineRegistry`, `MediaEngineSelector`, shared failure taxonomy, `AndroidMediaEngine` + cheap source probe;
+- `MediaJobManager` now routes every job through the registry/selector while keeping the single lifecycle, staging, validation, publication and cancellation ownership; legacy `register`/`onCompleted`-style callbacks were removed;
+- `MediaJob`/`MediaJobHistory` carry tolerant string provenance (`requestedEnginePreference`, `effectiveEngineId`, `processingPath`, `selectionReason`, `codecInfo`);
+- `WatermelonApplication` is the only production composition root for engines; Trim/Compress view models call manager convenience APIs;
+- a deterministic test-only `TestMediaEngine` proves routing and lifecycle without Media3 (JVM) and inline fakes cover publication/cancellation races (instrumentation).
+
+Full contract, policy, persistence, test matrix and acceptance register: [`docs/adaptive-media-engine/phase-1/`](adaptive-media-engine/phase-1/README.md).
+
+Phase 1 explicitly does not add a Rust adapter, does not register `RUST_NATIVE` in production, does not expose engine settings and does not retry across engines. Phase 0 physical-device/benchmark evidence remains outstanding and is tracked in the Phase 1 acceptance register.
 
 ### Phase 2: Rust build and bridge
 
@@ -164,15 +175,19 @@ Extend existing workflows instead of replacing their verified gates.
 - **Operational:** background/foreground transitions, process death, low-storage, permission changes, concurrent jobs and repeated retries. Always inspect the resulting file rather than treating a callback as proof of success.
 - **Security and legal:** no secrets in logs; safe native memory ownership and crash recovery; audit native dependencies; preserve artifact provenance and legal notices.
 
-## 6. Proposed engine selector rules
+## 6. Engine selector rules
 
-1. Reject missing/unsupported source and incompatible engine/codec combinations before creating an output.
-2. On `AUTO`, prefer a validated hardware-backed option where it provides an expected benefit; otherwise use the validated supported engine.
-3. Honor `ANDROID` / `RUST` as **preferences** only when compatible and when users have opted into any automatic alternate-engine retry.
-4. Limit fallback to one compatible alternate attempt by default. Record `attemptCount`, `fallbackReason`, `requestedEngine` and `effectiveEngine`.
-5. Cancellation is terminal; no fallback. Permission/storage errors are terminal pending user action. Invalid source data is not retried blindly.
-6. Never overwrite an original or publish two outputs from separate attempts.
+Phase 1 implements the deterministic subset of these rules; the rest remain Phase 6 work.
+
+1. Reject missing/unsupported source and incompatible engine/codec combinations before creating an output. *(Phase 1: `REQUEST_INVALID` / `UNSUPPORTED` capability before execution.)*
+2. On `AUTO`, prefer a validated hardware-backed option where it provides an expected benefit; otherwise use the validated supported engine. *(Phase 1: registry order; no hardware scoring yet, and the Android engine does not claim a hardware path.)*
+3. Honor `ANDROID` / `RUST` as **preferences** only when compatible and when users have opted into any automatic alternate-engine retry. *(Phase 1: explicit preference never silently falls back.)*
+4. Limit fallback to one compatible alternate attempt by default. Record `attemptCount`, `fallbackReason`, `requestedEngine` and `effectiveEngine`. *(Phase 1: no cross-engine retry; requested preference, effective engine and selection reason are recorded in job history.)*
+5. Cancellation is terminal; no fallback. Permission/storage errors are terminal pending user action. Invalid source data is not retried blindly. *(Enforced in Phase 1.)*
+6. Never overwrite an original or publish two outputs from separate attempts. *(Enforced in Phase 1: single publisher, rollback on lost races.)*
 7. The existing Rust-only **subtitle/sync** adapters are **outside this router** and retain D-8's no-Kotlin-fallback contract.
+
+Implemented policy details: [`adaptive-media-engine/phase-1/SELECTION_POLICY.md`](adaptive-media-engine/phase-1/SELECTION_POLICY.md).
 
 ## 7. Implementation standards and checkpoints
 
@@ -191,18 +206,20 @@ Every PR includes: intended behavior and affected operations; explicit test case
 | AME-07 | Release criteria | Define representative physical device ownership and exact quality/performance thresholds |
 | AME-08 | Historical decisions | Keep subtitle Rust-only D-7/D-8 and prior D-5 record intact; approve any future MP3 encoder replacement separately |
 
-## 8. Immediate next implementation PR
+## 8. Implementation status of PR-01
 
-**`PR-01: Media Engine Foundation`** should include:
+**`PR-01: Media Engine Foundation`** is implemented (branch `phase-1/shared-media-engine-foundation`):
 
-1. Operation/engine preference/capability/result models and an Android system adapter.
-2. A deterministic selector with injectable capability provider and unit tests.
-3. Job history extensions with backward-compatible serialization.
-4. Test-only Rust-engine stub (not an advertised working native codec).
-5. Documentation of effective-engine reporting and failure/cancellation rules.
-6. Full existing build/test/lint/CodeQL and prior migration parity evidence.
+1. Operation/engine preference/capability/result models and an Android system adapter — done.
+2. A deterministic selector with injectable capability provider and unit tests — done.
+3. Job history extensions with backward-compatible serialization — done.
+4. Test-only deterministic engine (not an advertised working native codec) — done.
+5. Documentation of effective-engine reporting and failure/cancellation rules — done in [`phase-1/`](adaptive-media-engine/phase-1/README.md).
+6. Existing build/test/lint gates — verified by the PR's exact-head CI; Phase 0 device evidence remains open.
 
-**Explicitly excluded from PR-01:** replacing MP3/trim/compression algorithms, changing the subtitle Rust-only core, shipping FFmpeg, changing billing, or enabling experimental native playback.
+**Explicitly excluded from PR-01 (still excluded):** replacing MP3/trim/compression algorithms, changing the subtitle Rust-only core, shipping FFmpeg, changing billing, or enabling experimental native playback.
+
+**Next:** Phase 2 (Rust runtime/bridge) requires a separate PR and the deferred Phase 0 evidence it depends on.
 
 ## 9. Related authoritative documents
 

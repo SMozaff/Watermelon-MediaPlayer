@@ -3,8 +3,9 @@
 Current source snapshot: 7451ba2a88018953ba9924ef53ca9dab0f50c999, 2026-12-10. Source and exact-commit CI evidence supersede historical status reports.
 
 
-- [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md): Phase 0 baseline/correctness execution is active; the future Kotlin/Media3 + Rust dual media-processing backend remains unimplemented.
+- [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md): Phase 0 baseline/correctness evidence remains open; Phase 1 (shared engine contract, Android adapter, registry, selector, job-manager integration) is implemented and verified by CI, not by Phase 0 hardware evidence.
 - [Adaptive Media Engine Phase 0 evidence](adaptive-media-engine/phase-0/PHASE_0_REPORT.md): current Android pipeline inventory, deterministic fixtures, correctness tests, device profiler, benchmark methodology, acceptance gate and Phase 1 handoff.
+- [Adaptive Media Engine Phase 1](adaptive-media-engine/phase-1/README.md): engine contract, selection policy, job-manager/persistence integration, test matrix and the recorded Phase 0 gate exception.
 
 - [Architecture](ARCHITECTURE.md): module boundaries, native integration and persistence.
 - [Product and UI](PRODUCT.md): implemented features and acceptance gaps.
