@@ -107,9 +107,9 @@ jobs:
           script: |
             ./gradlew :media-tools:connectedAndroidTest --stacktrace
             mkdir -p "$GITHUB_WORKSPACE/phase0-evidence"
-            adb shell 'find /sdcard/Android/data -type d -name phase0-benchmarks 2>/dev/null' | tr -d '\r' | head -n 1 > "$GITHUB_WORKSPACE/phase0-evidence-path.txt"
-            test -s "$GITHUB_WORKSPACE/phase0-evidence-path.txt"
-            adb pull "$(cat "$GITHUB_WORKSPACE/phase0-evidence-path.txt")/." "$GITHUB_WORKSPACE/phase0-evidence/"
+            adb exec-out run-as com.watermelon.mediatools.test cat /storage/emulated/0/Android/data/com.watermelon.mediatools.test/files/phase0-benchmarks/raw-results.json > "$GITHUB_WORKSPACE/phase0-evidence/raw-results.json"
+            adb exec-out run-as com.watermelon.mediatools.test cat /storage/emulated/0/Android/data/com.watermelon.mediatools.test/files/phase0-benchmarks/summary.json > "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
+            adb exec-out run-as com.watermelon.mediatools.test cat /storage/emulated/0/Android/data/com.watermelon.mediatools.test/files/phase0-benchmarks/device-capabilities.json > "$GITHUB_WORKSPACE/phase0-evidence/device-capabilities.json"
             test -s "$GITHUB_WORKSPACE/phase0-evidence/raw-results.json"
             test -s "$GITHUB_WORKSPACE/phase0-evidence/summary.json"
             test -s "$GITHUB_WORKSPACE/phase0-evidence/device-capabilities.json"
@@ -125,7 +125,6 @@ jobs:
           name: phase0-media-evidence-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           path: |
             phase0-evidence/
-            phase0-evidence-path.txt
             media-tools/build/reports/androidTests/
             media-tools/build/outputs/androidTest-results/
             testdata/media/manifest.json
