@@ -85,6 +85,7 @@ class VideoTrimInstrumentedTest {
             assertEquals("video/avc", inspection.videoTrack().mimeType)
             assertEquals("audio/mp4a-latm", inspection.audioTracks().single().mimeType)
             assertDurationNear(1_500L, inspection.durationMs, 250L)
+            assertAvSync(inspection)
             assertMeasuredConversion(completed)
             printEvidence("T1", run.job, inspection)
         }
@@ -103,6 +104,7 @@ class VideoTrimInstrumentedTest {
             val completed = assertCompleted(run.job)
             val inspection = requireNotNull(run.inspection)
             assertDurationNear(1_500L, inspection.durationMs, 350L)
+            assertAvSync(inspection)
             assertMeasuredConversion(completed)
             printEvidence("T2", run.job, inspection)
         }
@@ -144,6 +146,7 @@ class VideoTrimInstrumentedTest {
             assertCompleted(run.job)
             val output = requireNotNull(run.inspection)
             assertEquals(displayDimensions(sourceInspection), displayDimensions(output))
+            assertAvSync(output)
             printEvidence("T4", run.job, output)
         }
 
@@ -162,6 +165,7 @@ class VideoTrimInstrumentedTest {
             val output = requireNotNull(run.inspection)
             assertDurationNear(2_000L, output.durationMs, 350L)
             assertTrue((output.videoTrack().frameRate ?: 0.0) > 0.0)
+            assertAvSync(output)
             printEvidence("T5", run.job, output)
         }
 
@@ -352,6 +356,19 @@ class VideoTrimInstrumentedTest {
         val height = requireNotNull(video.height)
         val rotation = ((inspection.rotationDegrees ?: 0) % 360 + 360) % 360
         return if (rotation == 90 || rotation == 270) height to width else width to height
+    }
+
+    private fun assertAvSync(inspection: MediaOutputInspection) {
+        val audio = inspection.audioTracks().singleOrNull() ?: return
+        val video = inspection.videoTrack()
+        val audioEndUs = audio.lastSampleTimeUs ?: audio.durationUs
+        val videoEndUs = video.lastSampleTimeUs ?: video.durationUs
+        requireNotNull(audioEndUs)
+        requireNotNull(videoEndUs)
+        assertTrue(
+            "A/V end timestamps drifted: audio=$audioEndUs us video=$videoEndUs us",
+            abs(audioEndUs - videoEndUs) <= 250_000L,
+        )
     }
 
     private fun assertDurationNear(expectedMs: Long, actualMs: Long?, toleranceMs: Long) {
