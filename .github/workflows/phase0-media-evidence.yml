@@ -65,19 +65,22 @@ jobs:
           cp testdata/media/generated/* media-tools/src/androidTest/assets/media/
           cp testdata/media/manifest.json media-tools/src/androidTest/assets/media/manifest.json
 
-      - name: Package exact-head benchmark configuration
+      - name: Compile exact-head benchmark configuration into androidTest
         run: |
           REPETITIONS="${{ github.event.inputs.repetitions }}"
           if [ -z "$REPETITIONS" ]; then REPETITIONS=3; fi
           EVIDENCE_COMMIT="${{ github.event.pull_request.head.sha }}"
           if [ -z "$EVIDENCE_COMMIT" ]; then EVIDENCE_COMMIT="$GITHUB_SHA"; fi
-          mkdir -p media-tools/src/androidTest/assets
-          printf '%s\n' \
-            'runPhase0Benchmarks=true' \
-            "phase0Repetitions=$REPETITIONS" \
-            "phase0Commit=$EVIDENCE_COMMIT" \
-            > media-tools/src/androidTest/assets/phase0-benchmark.properties
-          cat media-tools/src/androidTest/assets/phase0-benchmark.properties
+          cat > media-tools/src/androidTest/kotlin/com/watermelon/mediatools/benchmark/Phase0BenchmarkExecutionConfig.kt <<EOF
+          package com.watermelon.mediatools.benchmark
+
+          internal object Phase0BenchmarkExecutionConfig {
+              const val enabled: Boolean = true
+              const val repetitions: Int = $REPETITIONS
+              const val commit: String = "$EVIDENCE_COMMIT"
+          }
+          EOF
+          cat media-tools/src/androidTest/kotlin/com/watermelon/mediatools/benchmark/Phase0BenchmarkExecutionConfig.kt
 
       - name: Compile Phase 0 benchmark instrumentation
         run: ./gradlew :media-tools:compileDebugAndroidTestKotlin --stacktrace
