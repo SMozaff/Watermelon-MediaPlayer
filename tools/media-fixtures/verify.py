@@ -77,7 +77,7 @@ def main() -> None:
 
     sha_lock = ROOT / "testdata/media/SHA256SUMS"
     expected_lock = "".join(
-        f"{fixture['sha256']}  {fixture['file']}\\n" for fixture in manifest["fixtures"]
+        f"{fixture['sha256']}  {fixture['file']}\n" for fixture in manifest["fixtures"]
     )
     if sha_lock.read_text() != expected_lock:
         fail("SHA256SUMS no longer matches manifest")
