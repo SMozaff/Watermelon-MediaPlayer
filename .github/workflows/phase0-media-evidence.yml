@@ -30,7 +30,6 @@ jobs:
   emulator-evidence:
     name: API 34 x86_64 current-engine evidence
     if: github.event_name != 'pull_request' || github.head_ref == 'phase-0/media-baseline-and-hardware-compatibility'
-    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
