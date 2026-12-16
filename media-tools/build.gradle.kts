@@ -10,6 +10,7 @@ android {
     compileSdk = 37
     defaultConfig {
         minSdk = 24
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { buildConfig = false }
     compileOptions {
