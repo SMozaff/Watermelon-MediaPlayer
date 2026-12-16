@@ -80,8 +80,9 @@ class OutputFileStore(
     override fun publish(type: MediaJobType, stagingPath: String, displayName: String): Uri? {
         val stagingFile = File(stagingPath)
         if (!stagingFile.isFile || stagingFile.length() <= 0L) {
-            FileLogger.e(TAG, "publish called with missing or empty staging output: $stagingPath")
-            return null
+            val reason = "Output staging file is missing or empty: $stagingPath"
+            FileLogger.e(TAG, reason)
+            throw MediaOutputValidationException(reason)
         }
 
         val validation = mediaOutputInspector.validate(type, stagingPath)
