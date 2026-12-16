@@ -230,6 +230,40 @@ class VideoTrimInstrumentedTest {
             assertFalse(File(job.outputPath).exists())
         }
 
+    @Test
+    fun cancellationImmediatelyAfterTransformerStart_leavesNoSuccessfulOutput() =
+        withFixture("h264_aac_1080p_30.mp4") { source ->
+            val sourceHashBefore = sha256(source)
+            val store = RetainingOutputStore()
+            val stagingStore = OutputFileStore(targetContext)
+            val manager = MediaJobManager(outputFileStore = store, appContext = null)
+            val trimmer = VideoTrimmer(
+                targetContext,
+                stagingStore,
+                VideoTrimmer.Phase0Hooks(
+                    afterTransformerStart = { id -> manager.cancel(id) },
+                ),
+            )
+            var jobId: String? = null
+
+            instrumentation.runOnMainSync {
+                jobId = trimmer.trim(
+                    manager,
+                    Uri.fromFile(source),
+                    "cancelled.mp4",
+                    0L,
+                    800L,
+                    startIsVerifiedKeyframe = true,
+                )
+            }
+
+            val job = awaitTerminal(manager, requireNotNull(jobId))
+            assertTrue(job.state is MediaJobState.Cancelled)
+            assertTrue(store.published.isEmpty())
+            assertEquals(sourceHashBefore, sha256(source))
+            assertFalse(File(job.outputPath).exists())
+        }
+
     private fun runTrim(
         source: File,
         originalDisplayName: String,
