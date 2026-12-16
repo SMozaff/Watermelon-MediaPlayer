@@ -17,22 +17,21 @@ import com.watermelon.mediatools.output.OutputFileStore
 import com.watermelon.mediatools.output.OutputNaming
 
 /**
- * Lossless, stream-copy-only video trim -- no re-encoding of the video/audio codec, ever.
- * This is a hard product requirement, not a "prefer fast, fall back if needed" default:
- * cut points always snap to the nearest keyframe via
- * [MediaItem.ClippingConfiguration.Builder.setStartsAtKeyFrame] (confirmed current API),
- * guaranteeing the transmux/stream-copy path engages rather than a full re-encode.
+ * Keyframe-snapped Media3 video trim.
  *
- * The cut may land a little before/after the user's exact selection as a result (snapped to
- * whichever keyframe precedes it) -- this is the accepted tradeoff for "always fast, never
- * touches the codec." MediaJobManager validates the output duration before publishing so an
- * unclipped full-length export can never be presented to the user as a successful trim.
+ * [MediaItem.ClippingConfiguration.Builder.setStartsAtKeyFrame] requests a cut that begins at
+ * a sync sample, which makes transmuxing possible for compatible inputs. It is not a proof that
+ * no track was re-encoded. The pinned Media3 1.11.0 [ExportResult] reports the actual audio/video
+ * conversion process at completion; [MediaJobManager] preserves that evidence and classifies it
+ * without calling TRANSMUXED "stream copy".
  *
- * v1 deliberately doesn't offer frame-accurate trim (Media3 1.8.0's
- * experimentalSetMp4EditListTrimEnabled depends on player-side edit-list support, not
- * universal -- see project history).
+ * The cut may land before the user's exact selection because the start snaps to a keyframe.
+ * MediaJobManager validates the output duration before publication so a broken full-length copy
+ * cannot be presented as a successful trim. Phase 0 instrumentation measures the actual output
+ * timing and codec behavior for deterministic fixtures.
  *
- * NOT run on-device.
+ * Historical documentation may describe a stream-copy-only product intent. That intent is not
+ * treated as verified behavior until output evidence proves it for a concrete export.
  */
 @OptIn(UnstableApi::class)
 class VideoTrimmer(private val context: Context, private val outputFileStore: OutputFileStore) {
@@ -57,7 +56,7 @@ class VideoTrimmer(private val context: Context, private val outputFileStore: Ou
         val clipping = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(startMs)
             .setEndPositionMs(endMs)
-            .setStartsAtKeyFrame(true) // hard requirement: forces keyframe snap, never re-encode
+            .setStartsAtKeyFrame(true) // keyframe-aligned request; actual conversion is read from ExportResult
             .build()
         val mediaItem = MediaItem.Builder()
             .setUri(inputUri)
@@ -83,8 +82,8 @@ class VideoTrimmer(private val context: Context, private val outputFileStore: Ou
                     originalRequest: TransformationRequest,
                     fallbackRequest: TransformationRequest,
                 ) {
-                    // Logged only, per product decision -- job still completes normally
-                    // even if Transformer had to re-encode despite setStartsAtKeyFrame(true).
+                    // Fallback itself is not treated as failure. The completed ExportResult
+                    // records whether each output track was transmuxed, transcoded or mixed.
                     jobManager.onFallbackApplied(jobId, originalRequest, fallbackRequest)
                 }
             })
