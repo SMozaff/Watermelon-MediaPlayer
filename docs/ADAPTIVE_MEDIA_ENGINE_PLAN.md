@@ -1,6 +1,6 @@
 # Watermelon Adaptive Media Engine — Development Plan
 
-**Status:** Phase 1 (shared engine contract, Android adapter, registry, deterministic selector, job-manager integration, provenance persistence) is **implemented** on `phase-1/shared-media-engine-foundation` and verified by its PR CI; Rust backends, adaptive routing and native playback remain **not implemented**. Phase 0 physical-device/benchmark evidence remains open.
+**Status:** Phase 1 (shared engine contract, Android adapter, registry, deterministic selector, job-manager integration, provenance persistence) is **implemented** on `phase-1/shared-media-engine-foundation`; verification by exact-head PR CI is pending. Rust backends, adaptive routing and native playback remain **not implemented**. Phase 0 physical-device/benchmark evidence remains open.
 
 **Prepared:** 2026-12-16.  
 **Repository:** [SMozaff/Watermelon-MediaPlayer](https://github.com/SMozaff/Watermelon-MediaPlayer).  

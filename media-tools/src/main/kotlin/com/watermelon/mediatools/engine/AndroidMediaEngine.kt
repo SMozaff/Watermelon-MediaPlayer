@@ -16,11 +16,12 @@ import androidx.media3.transformer.TransformationRequest
 import androidx.media3.transformer.Transformer
 import com.watermelon.common.util.FileLogger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -333,9 +334,11 @@ class AndroidMediaEngine(
     private suspend fun executeTransformer(
         request: MediaWorkRequest,
         events: MediaEngineEventSink,
-    ): MediaEngineResult = suspendCancellableCoroutine { continuation ->
+    ): MediaEngineResult {
+        val callerContext = currentCoroutineContext()
         val mainHandler = Handler(Looper.getMainLooper())
         val completed = AtomicBoolean(false)
+        val outcome = CompletableDeferred<MediaEngineResult>()
         val startedAt = AtomicLong(SystemClock.elapsedRealtime())
         val progressHolder = ProgressHolder()
 
@@ -347,21 +350,15 @@ class AndroidMediaEngine(
             poller = null
         }
 
-        fun resumeOnce(result: Result<MediaEngineResult>) {
+        fun settleOnce(result: Result<MediaEngineResult>) {
             if (!completed.compareAndSet(false, true)) return
             stopPoller()
-            // tryResume/tryResumeWithException are atomic with cancellation: a late backend
-            // callback that loses the race against cancel() is dropped instead of throwing
-            // "Already resumed" out of a Media3 callback on the main thread.
+            // CompletableDeferred's terminal transition is atomic and idempotent: a late
+            // Media3 callback that loses the race against cancellation is silently dropped
+            // instead of throwing "Already resumed" on the application looper.
             result.fold(
-                onSuccess = { value ->
-                    val token = continuation.tryResume(value) ?: return
-                    continuation.completeResume(token)
-                },
-                onFailure = { failure ->
-                    val token = continuation.tryResumeWithException(failure) ?: return
-                    continuation.completeResume(token)
-                },
+                onSuccess = { value -> outcome.complete(value) },
+                onFailure = { failure -> outcome.completeExceptionally(failure) },
             )
         }
 
@@ -390,7 +387,7 @@ class AndroidMediaEngine(
 
         val listener = object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                resumeOnce(Result.success(resultFor(exportResult)))
+                settleOnce(Result.success(resultFor(exportResult)))
             }
 
             override fun onError(
@@ -398,7 +395,7 @@ class AndroidMediaEngine(
                 exportResult: ExportResult,
                 exportException: ExportException,
             ) {
-                resumeOnce(
+                settleOnce(
                     Result.failure<MediaEngineResult>(
                         MediaEngineException(
                             classifyTransformerFailure(exportException.errorCode),
@@ -422,8 +419,20 @@ class AndroidMediaEngine(
 
         events.emit(MediaEngineEvent.Progress(MediaEnginePhase.PREPARING))
 
+        // Job.invokeOnCompletion is the public cancellation hook; CancellableContinuation's
+        // invokeOnCancellation/tryResume pair is internal in kotlinx.coroutines 1.11.0. Register
+        // before posting so cancellation is observable even if the start block has not run yet.
+        val callerCompletion = callerContext.job.invokeOnCompletion { cause ->
+            if (cause == null) return@invokeOnCompletion
+            mainHandler.post {
+                stopPoller()
+                runCatching { transformer?.cancel() }
+                    .onFailure { FileLogger.e(TAG, "Transformer cancel failed", it) }
+            }
+        }
+
         mainHandler.post {
-            if (completed.get() || !continuation.isActive) return@post
+            if (completed.get() || !callerContext.isActive) return@post
             try {
                 startedAt.set(SystemClock.elapsedRealtime())
                 val started = when (request.operation) {
@@ -470,7 +479,7 @@ class AndroidMediaEngine(
 
                 val runnable = object : Runnable {
                     override fun run() {
-                        if (completed.get() || !continuation.isActive) return
+                        if (completed.get() || !callerContext.isActive) return
                         val current = transformer ?: return
                         when (current.getProgress(progressHolder)) {
                             Transformer.PROGRESS_STATE_AVAILABLE ->
@@ -491,17 +500,10 @@ class AndroidMediaEngine(
                 poller = runnable
                 mainHandler.postDelayed(runnable, PROGRESS_POLL_MS)
 
-                continuation.invokeOnCancellation {
-                    mainHandler.post {
-                        stopPoller()
-                        runCatching { transformer?.cancel() }
-                            .onFailure { FileLogger.e(TAG, "Transformer cancel failed", it) }
-                    }
-                }
             } catch (cancellation: CancellationException) {
-                resumeOnce(Result.failure(cancellation))
+                settleOnce(Result.failure(cancellation))
             } catch (failure: Exception) {
-                resumeOnce(
+                settleOnce(
                     Result.failure<MediaEngineResult>(
                         MediaEngineException(
                             MediaFailureCategory.TRANSFORM_FAILED,
@@ -511,6 +513,11 @@ class AndroidMediaEngine(
                     ),
                 )
             }
+        }
+        return try {
+            outcome.await()
+        } finally {
+            callerCompletion.dispose()
         }
     }
 
