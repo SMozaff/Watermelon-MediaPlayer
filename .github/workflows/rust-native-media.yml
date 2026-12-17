@@ -53,7 +53,7 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy (media-engine)
-        run: cargo clippy -p watermelon-media-engine --all-targets -- -D warnings
+        run: cargo clippy -p watermelon-media-engine --all-targets --no-deps -- -D warnings
       - name: Tests (media-engine)
         run: cargo test -p watermelon-media-engine --verbose
 
