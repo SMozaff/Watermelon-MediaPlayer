@@ -8,6 +8,7 @@
 
 use std::fs::File;
 use std::io::{self, Read};
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::io::{FromRawFd, RawFd};
 use std::path::Path;
 
@@ -114,16 +115,79 @@ pub unsafe fn open_fd_source(fd: RawFd) -> Result<Box<dyn SourceHandle>, NativeE
 }
 
 /// Guards against the runtime writing the staging output over the source.
+/// Existing path aliases and descriptor-vs-path aliases are compared by
+/// device/inode before the staging file is opened or truncated.
 pub fn check_source_staging_alias(
     source: &InputSource,
     staging: Option<&str>,
 ) -> Result<(), NativeError> {
-    if let (InputSource::Path(path), Some(staging)) = (source, staging) {
-        if path == staging {
+    let Some(staging) = staging else { return Ok(()); };
+    let staging_path = Path::new(staging);
+
+    if let InputSource::Path(path) = source {
+        if Path::new(path) == staging_path {
             return Err(NativeError::InvalidRequest(
-                "staging destination must not equal the source path".to_string(),
+                "staging destination aliases the source".to_string(),
+            ));
+        }
+    }
+
+    // If staging does not yet exist there cannot be an existing-file alias.
+    let Ok(staging_meta) = std::fs::metadata(staging_path) else {
+        return Ok(());
+    };
+    let source_meta = match source {
+        InputSource::Path(path) => std::fs::metadata(Path::new(path)).ok(),
+        // /proc/self/fd follows the descriptor to the underlying object on
+        // Linux/Android without taking ownership of the descriptor.
+        InputSource::Fd(fd) if *fd >= 0 => std::fs::metadata(format!("/proc/self/fd/{fd}")).ok(),
+        InputSource::Fd(_) => None,
+    };
+    if let Some(source_meta) = source_meta {
+        if source_meta.dev() == staging_meta.dev() && source_meta.ino() == staging_meta.ino() {
+            return Err(NativeError::InvalidRequest(
+                "staging destination aliases the source".to_string(),
             ));
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod alias_tests {
+    use super::*;
+    use std::os::fd::IntoRawFd;
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("watermelon-alias-{name}-{}", std::process::id()))
+    }
+
+    #[test]
+    fn symlink_or_hardlink_alias_is_rejected() {
+        let source = temp("source");
+        let alias = temp("alias");
+        std::fs::write(&source, b"source").unwrap();
+        std::fs::hard_link(&source, &alias).unwrap();
+        let result = check_source_staging_alias(
+            &InputSource::Path(source.to_string_lossy().to_string()),
+            Some(alias.to_string_lossy().as_ref()),
+        );
+        assert!(result.is_err());
+        let _ = std::fs::remove_file(source);
+        let _ = std::fs::remove_file(alias);
+    }
+
+    #[test]
+    fn fd_to_staging_alias_is_rejected_without_consuming_fd() {
+        let path = temp("fd");
+        std::fs::write(&path, b"source").unwrap();
+        let fd = File::open(&path).unwrap().into_raw_fd();
+        let result = check_source_staging_alias(
+            &InputSource::Fd(fd),
+            Some(path.to_string_lossy().as_ref()),
+        );
+        assert!(result.is_err());
+        unsafe { drop(File::from_raw_fd(fd)); }
+        let _ = std::fs::remove_file(path);
+    }
 }
