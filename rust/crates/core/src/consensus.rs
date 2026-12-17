@@ -24,11 +24,7 @@ pub fn resolve(measurements: &[SyncMeasurement]) -> Value {
     }
 
     let offset = weighted_median(&good);
-    let spread = good
-        .iter()
-        .map(|m| m.estimated_offset_ms)
-        .max()
-        .unwrap()
+    let spread = good.iter().map(|m| m.estimated_offset_ms).max().unwrap()
         - good.iter().map(|m| m.estimated_offset_ms).min().unwrap();
 
     if spread <= MAXIMUM_CONSENSUS_SPREAD_MS {
@@ -48,11 +44,9 @@ pub fn resolve(measurements: &[SyncMeasurement]) -> Value {
                 .map(|m| (m.peak_margin.value() / 0.20f32).clamp(0.0, 1.0)),
         );
         let multi_probe_bonus = if good.len() >= 3 { 0.05f32 } else { 0.0 };
-        let confidence = (0.68f32 * agreement
-            + 0.22f32 * evidence
-            + 0.10f32 * uniqueness
-            + multi_probe_bonus)
-            .clamp(0.0, 1.0);
+        let confidence =
+            (0.68f32 * agreement + 0.22f32 * evidence + 0.10f32 * uniqueness + multi_probe_bonus)
+                .clamp(0.0, 1.0);
         if confidence < AUTO_APPLY_THRESHOLD {
             return low_confidence(measurements);
         }

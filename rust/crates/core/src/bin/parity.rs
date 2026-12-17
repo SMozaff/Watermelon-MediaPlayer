@@ -192,7 +192,10 @@ fn main() -> ExitCode {
         }
     }
 
-    println!("\nRust parity: {total_cases} cases, {} failures", failures.len());
+    println!(
+        "\nRust parity: {total_cases} cases, {} failures",
+        failures.len()
+    );
     for failure in &failures {
         println!("  {failure}");
     }
@@ -206,7 +209,8 @@ fn main() -> ExitCode {
 fn run_case(component: &str, case: &GoldenCase) -> Result<Value, String> {
     match component {
         "srt_parse" => {
-            let input: SrtParseInput = serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
+            let input: SrtParseInput =
+                serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
             let parsed = srt::parse(&input.content, input.language.as_deref());
             Ok(json!({
                 "language": parsed.language.clone(),
@@ -225,7 +229,8 @@ fn run_case(component: &str, case: &GoldenCase) -> Result<Value, String> {
             Ok(json!({"hash": hash::hash_synthetic(input.size, &input.pattern)?}))
         }
         "time_mapper" => {
-            let input: TimeMapperInput = serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
+            let input: TimeMapperInput =
+                serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
             Ok(json!({"mappedMs": time_mapper::map(&input.model, input.timestamp_ms)}))
         }
         "drift_corrector" => {
@@ -243,7 +248,8 @@ fn run_case(component: &str, case: &GoldenCase) -> Result<Value, String> {
             }
         }
         "correlator" => {
-            let input: CorrelatorInput = serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
+            let input: CorrelatorInput =
+                serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
             let result = correlator::correlate(
                 &input.audio.into(),
                 &input.subtitle_context.into(),
@@ -257,20 +263,25 @@ fn run_case(component: &str, case: &GoldenCase) -> Result<Value, String> {
             }))
         }
         "consensus" => {
-            let input: ConsensusInput = serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
+            let input: ConsensusInput =
+                serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
             Ok(json!({"result": consensus::resolve(&input.measurements)}))
         }
         "probe_select" => {
             let input: ProbeInput = serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
-            let candidates = probe::select(&input.subtitle, input.media_duration_ms, input.max_count);
-            Ok(json!({"candidates": candidates.iter().map(|candidate| json!({
+            let candidates =
+                probe::select(&input.subtitle, input.media_duration_ms, input.max_count);
+            Ok(
+                json!({"candidates": candidates.iter().map(|candidate| json!({
                 "subtitleStartMs": candidate.subtitle_start_ms,
                 "durationMs": candidate.duration_ms,
                 "distinctiveness": f32_value(candidate.distinctiveness),
-            })).collect::<Vec<_>>()}))
+            })).collect::<Vec<_>>()}),
+            )
         }
         "activity_builder" => {
-            let input: ActivityInput = serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
+            let input: ActivityInput =
+                serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
             let signature = activity::build(
                 &input.subtitle,
                 input.start_ms,
@@ -282,7 +293,8 @@ fn run_case(component: &str, case: &GoldenCase) -> Result<Value, String> {
         "speech_accumulator" => {
             let input: SpeechInput = serde_json::from_value(case.input.clone()).map_err(fmt_err)?;
             let encoding = speech::PcmSampleEncoding::from_golden(&input.encoding)?;
-            let bytes = speech::synthesize_golden_pcm(input.sample_rate, input.sample_count, encoding);
+            let bytes =
+                speech::synthesize_golden_pcm(input.sample_rate, input.sample_count, encoding);
             let mut accumulator = speech::SpeechLikelihoodAccumulator::new(
                 input.target_start_us,
                 input.duration_ms,
@@ -346,14 +358,20 @@ fn compare(expected: &Value, actual: &Value, path: &str, errors: &mut Vec<String
             for key in keys {
                 let child_path = format!("{path}.{key}");
                 match (e.get(key), a.get(key)) {
-                    (Some(e_value), Some(a_value)) => compare(e_value, a_value, &child_path, errors),
+                    (Some(e_value), Some(a_value)) => {
+                        compare(e_value, a_value, &child_path, errors)
+                    }
                     _ => errors.push(format!("{child_path}: missing key")),
                 }
             }
         }
         (Value::Array(e), Value::Array(a)) => {
             if e.len() != a.len() {
-                errors.push(format!("{path}: array length expected {} actual {}", e.len(), a.len()));
+                errors.push(format!(
+                    "{path}: array length expected {} actual {}",
+                    e.len(),
+                    a.len()
+                ));
                 return;
             }
             for (index, (e_value, a_value)) in e.iter().zip(a.iter()).enumerate() {
@@ -376,7 +394,9 @@ fn compare(expected: &Value, actual: &Value, path: &str, errors: &mut Vec<String
             }
         }
         (Value::Null, Value::Null) => {}
-        _ => errors.push(format!("{path}: shape mismatch expected {expected} actual {actual}")),
+        _ => errors.push(format!(
+            "{path}: shape mismatch expected {expected} actual {actual}"
+        )),
     }
 }
 
@@ -386,6 +406,7 @@ fn parse_float(value: &serde_json::Map<String, Value>) -> Option<f32> {
             return Some(parsed);
         }
     }
-    let bits = u32::from_str_radix(value.get("bits").and_then(Value::as_str).unwrap_or(""), 16).ok()?;
+    let bits =
+        u32::from_str_radix(value.get("bits").and_then(Value::as_str).unwrap_or(""), 16).ok()?;
     Some(f32::from_bits(bits))
 }

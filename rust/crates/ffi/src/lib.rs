@@ -91,12 +91,12 @@ pub fn drift_timestamp_json(timestamp_ms: i64, offset_ms: i64) -> i64 {
 #[uniffi::export]
 pub fn correlate_json(audio_json: String, subtitle_json: String, config_json: String) -> String {
     let result = (|| -> Result<String, String> {
-        let audio: ActivitySignature = serde_json::from_str(&audio_json)
-            .map_err(|error| error.to_string())?;
-        let subtitle: ActivitySignature = serde_json::from_str(&subtitle_json)
-            .map_err(|error| error.to_string())?;
-        let config: CorrelationConfig = serde_json::from_str(&config_json)
-            .map_err(|error| error.to_string())?;
+        let audio: ActivitySignature =
+            serde_json::from_str(&audio_json).map_err(|error| error.to_string())?;
+        let subtitle: ActivitySignature =
+            serde_json::from_str(&subtitle_json).map_err(|error| error.to_string())?;
+        let config: CorrelationConfig =
+            serde_json::from_str(&config_json).map_err(|error| error.to_string())?;
 
         // Guard inputs that would divide by zero or index past a signature array.
         if audio.bucket_ms <= 0 || subtitle.bucket_ms <= 0 {
@@ -124,8 +124,8 @@ pub fn correlate_json(audio_json: String, subtitle_json: String, config_json: St
 #[uniffi::export]
 pub fn consensus_resolve_json(measurements_json: String) -> String {
     let result = (|| -> Result<String, String> {
-        let measurements: Vec<SyncMeasurement> = serde_json::from_str(&measurements_json)
-            .map_err(|error| error.to_string())?;
+        let measurements: Vec<SyncMeasurement> =
+            serde_json::from_str(&measurements_json).map_err(|error| error.to_string())?;
         serde_json::to_string(&watermelon_core::consensus::resolve(&measurements))
             .map_err(|error| error.to_string())
     })();
@@ -142,16 +142,13 @@ pub fn consensus_has_useful_provisional_offset_json(measurements_json: String) -
 
 /// Selects subtitle probe windows as a JSON array with plain f32 distinctiveness.
 #[uniffi::export]
-pub fn probe_select_json(
-    subtitle_json: String,
-    media_duration_ms: i64,
-    max_count: u32,
-) -> String {
+pub fn probe_select_json(subtitle_json: String, media_duration_ms: i64, max_count: u32) -> String {
     let subtitle: ParsedSubtitle = match serde_json::from_str(&subtitle_json) {
         Ok(subtitle) => subtitle,
         Err(error) => return error_json(error),
     };
-    let candidates = watermelon_core::probe::select(&subtitle, media_duration_ms, max_count as usize);
+    let candidates =
+        watermelon_core::probe::select(&subtitle, media_duration_ms, max_count as usize);
     serde_json::to_string(
         &candidates
             .iter()
@@ -178,8 +175,7 @@ pub fn activity_build_json(
     let result = (|| -> Result<String, String> {
         let subtitle: ParsedSubtitle =
             serde_json::from_str(&subtitle_json).map_err(|error| error.to_string())?;
-        let signature =
-            watermelon_core::activity::build(&subtitle, start_ms, end_ms, bucket_ms)?;
+        let signature = watermelon_core::activity::build(&subtitle, start_ms, end_ms, bucket_ms)?;
         serde_json::to_string(&serde_json::json!({
             "startMs": signature.start_ms,
             "bucketMs": signature.bucket_ms,
@@ -212,8 +208,7 @@ pub fn speech_accumulator_json(
     if bucket_ms <= 0 {
         return error_json("bucketMs must be > 0");
     }
-    let mut accumulator =
-        SpeechLikelihoodAccumulator::new(target_start_us, duration_ms, bucket_ms);
+    let mut accumulator = SpeechLikelihoodAccumulator::new(target_start_us, duration_ms, bucket_ms);
     for chunk in &chunks {
         let encoding = match PcmSampleEncoding::from_golden(&chunk.encoding) {
             Ok(encoding) => encoding,

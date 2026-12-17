@@ -224,7 +224,6 @@ mod tests {
         assert!(StreamOperationConfig::default().validate().is_ok());
     }
 
-
     #[test]
     fn cancellation_is_observed_before_processing() {
         let data = b"hello world".to_vec();
@@ -242,7 +241,9 @@ mod tests {
 
     #[test]
     fn injected_read_error_maps_to_read_failed() {
-        let source = VecSource { data: b"x".to_vec() };
+        let source = VecSource {
+            data: b"x".to_vec(),
+        };
         let cancel = std::sync::atomic::AtomicBool::new(false);
         let sink = BoundedEventSink::new(8);
         let config = StreamOperationConfig {

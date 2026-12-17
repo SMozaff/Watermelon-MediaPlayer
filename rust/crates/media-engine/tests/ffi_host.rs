@@ -4,7 +4,7 @@
 //! symbols.
 
 use std::ffi::CString;
-use std::os::raw::{c_char, c_int, c_ulong, c_void};
+use std::os::raw::{c_char, c_int, c_void};
 
 extern "C" {
     fn phase2_abi_version() -> c_int;
@@ -19,6 +19,7 @@ extern "C" {
         staging: *const c_char,
         chunk_size: c_int,
         progress_every: c_int,
+        injection_mode: c_int,
     ) -> c_int;
     fn phase2_last_result(session: *mut c_void) -> *const Phase2Result;
     fn phase2_last_error(session: *mut c_void) -> *const c_char;
@@ -74,8 +75,9 @@ fn run_stream_operation_copies_input_to_staging() {
     let input = cstr(&input_path);
     let staging = cstr(&staging_path);
     let handle = unsafe { phase2_create_session() };
-    let status =
-        unsafe { phase2_run_stream_operation(handle, input.as_ptr(), -1, staging.as_ptr(), 16, 1) };
+    let status = unsafe {
+        phase2_run_stream_operation(handle, input.as_ptr(), -1, staging.as_ptr(), 16, 1, 0)
+    };
     assert_eq!(status, 0);
     // Session reached Succeeded (state 2).
     assert_eq!(unsafe { phase2_session_state(handle) }, 2);
@@ -96,8 +98,9 @@ fn run_stream_operation_copies_input_to_staging() {
 fn run_stream_operation_with_missing_input_reports_error() {
     let input = cstr("/nonexistent/watermelon-missing-input");
     let handle = unsafe { phase2_create_session() };
-    let status =
-        unsafe { phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 16, 1) };
+    let status = unsafe {
+        phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 16, 1, 0)
+    };
     assert_ne!(status, 0);
     assert_eq!(unsafe { phase2_session_state(handle) }, 3); // Failed
     let error = unsafe { phase2_last_error(handle) };
@@ -113,8 +116,9 @@ fn run_stream_operation_with_missing_input_reports_error() {
 fn run_stream_operation_rejects_bad_chunk_size() {
     let handle = unsafe { phase2_create_session() };
     let input = cstr("/tmp/anything");
-    let status =
-        unsafe { phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 0, 1) };
+    let status = unsafe {
+        phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 0, 1, 0)
+    };
     assert_ne!(status, 0);
     unsafe { phase2_close_session(handle) };
 }
@@ -125,8 +129,9 @@ fn run_stream_operation_rejects_source_staging_alias() {
     let input = cstr(&path);
     let staging = cstr(&path);
     let handle = unsafe { phase2_create_session() };
-    let status =
-        unsafe { phase2_run_stream_operation(handle, input.as_ptr(), -1, staging.as_ptr(), 16, 1) };
+    let status = unsafe {
+        phase2_run_stream_operation(handle, input.as_ptr(), -1, staging.as_ptr(), 16, 1, 0)
+    };
     assert_ne!(status, 0);
     unsafe { phase2_close_session(handle) };
 }
@@ -141,11 +146,11 @@ fn null_session_is_rejected() {
             std::ptr::null(),
             16,
             1,
+            0,
         )
     };
     assert_eq!(status, -1);
 }
-
 
 #[test]
 fn cancel_on_null_returns_error() {
@@ -157,4 +162,70 @@ fn cancel_on_null_returns_error() {
 fn session_state_on_null_returns_error() {
     let rc = unsafe { phase2_session_state(std::ptr::null_mut()) };
     assert_eq!(rc, -1);
+}
+
+#[test]
+fn injected_panic_is_contained_and_reports_internal_error() {
+    let input_path = temp_path("ffi-panic-input");
+    std::fs::write(&input_path, b"abc").unwrap();
+    let input = cstr(&input_path);
+    let handle = unsafe { phase2_create_session() };
+    // injection_mode 1 = panic
+    let status = unsafe {
+        phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 16, 1, 1)
+    };
+    assert_ne!(status, 0);
+    // Session should be Failed (3) after panic containment.
+    let state = unsafe { phase2_session_state(handle) };
+    assert_eq!(state, 3);
+    let err = unsafe { phase2_last_error(handle) };
+    assert!(!err.is_null());
+    let msg = unsafe { std::ffi::CStr::from_ptr(err) }
+        .to_string_lossy()
+        .to_string();
+    assert!(
+        msg.contains("internal") || msg.to_lowercase().contains("internal"),
+        "msg={msg}"
+    );
+    unsafe { phase2_close_session(handle) };
+    let _ = std::fs::remove_file(&input_path);
+}
+
+#[test]
+fn error_code_mapping_matches_phase1_categories() {
+    use watermelon_media_engine::NativeError;
+    assert_eq!(
+        NativeError::InvalidRequest("x".into()).phase1_category(),
+        "INVALID_REQUEST"
+    );
+    assert_eq!(
+        NativeError::InvalidSession.phase1_category(),
+        "INVALID_REQUEST"
+    );
+    assert_eq!(
+        NativeError::InputUnreadable.phase1_category(),
+        "SOURCE_UNREADABLE"
+    );
+    assert_eq!(
+        NativeError::PermissionDenied.phase1_category(),
+        "PERMISSION_DENIED"
+    );
+    assert_eq!(
+        NativeError::UnsupportedInput.phase1_category(),
+        "SOURCE_UNSUPPORTED"
+    );
+    assert_eq!(
+        NativeError::ReadFailed.phase1_category(),
+        "SOURCE_UNREADABLE"
+    );
+    assert_eq!(NativeError::WriteFailed.phase1_category(), "STORAGE_FULL");
+    assert_eq!(NativeError::Cancelled.phase1_category(), "CANCELLED");
+    assert_eq!(NativeError::Internal.phase1_category(), "UNKNOWN");
+}
+
+#[test]
+fn abi_version_mismatch_is_reported() {
+    let err = watermelon_media_engine::abi::check_abi_version(99).unwrap_err();
+    assert_eq!(err.code(), 11);
+    assert_eq!(err.phase1_category(), "UNKNOWN");
 }
