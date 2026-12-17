@@ -360,10 +360,10 @@ pub extern "C" fn phase2_copy_last_result(
 pub extern "C" fn phase2_copy_last_error(
     session: *mut c_void,
     out: *mut c_char,
-    capacity: usize,
+    capacity: c_int,
 ) -> c_int {
     catch_unwind(AssertUnwindSafe(|| {
-        if out.is_null() || capacity == 0 {
+        if out.is_null() || capacity <= 0 {
             return -1;
         }
         let Some(handle) = lookup(session) else {
@@ -378,6 +378,7 @@ pub extern "C" fn phase2_copy_last_error(
             return 0;
         };
         let bytes = message.as_bytes();
+        let capacity = capacity as usize;
         let count = bytes.len().min(capacity.saturating_sub(1));
         unsafe {
             ptr::copy_nonoverlapping(bytes.as_ptr(), out.cast::<u8>(), count);

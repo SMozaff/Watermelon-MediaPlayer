@@ -1,24 +1,30 @@
 package com.watermelon.rustnativebridge
 
-/**
- * Structured outcome of one bridge call.
- *
- * The native side never reports media-processing success: the Phase 2 runtime
- * only exposes a test operation (bounded stream inspection/copy) whose result
- * is reported here. Production MP3/trim/compression registration is a later
- * phase and must not be claimed by this bridge.
- */
 sealed interface BridgeOutcome {
-    /** The bounded stream operation finished (or was cancelled). */
     data class OperationDone(
         val inputBytes: Long,
         val outputBytes: Long,
+        val inputDigest: ByteArray = ByteArray(32),
+        val outputDigest: ByteArray = ByteArray(32),
         val cancelled: Boolean,
-    ) : BridgeOutcome
+    ) : BridgeOutcome {
+        override fun equals(other: Any?): Boolean =
+            other is OperationDone &&
+                inputBytes == other.inputBytes &&
+                outputBytes == other.outputBytes &&
+                inputDigest.contentEquals(other.inputDigest) &&
+                outputDigest.contentEquals(other.outputDigest) &&
+                cancelled == other.cancelled
 
-    /** The bridge call failed with a structured error code and message. */
-    data class OperationFailed(
-        val errorCode: Int,
-        val message: String,
-    ) : BridgeOutcome
+        override fun hashCode(): Int {
+            var result = inputBytes.hashCode()
+            result = 31 * result + outputBytes.hashCode()
+            result = 31 * result + inputDigest.contentHashCode()
+            result = 31 * result + outputDigest.contentHashCode()
+            result = 31 * result + cancelled.hashCode()
+            return result
+        }
+    }
+
+    data class OperationFailed(val errorCode: Int, val message: String) : BridgeOutcome
 }
