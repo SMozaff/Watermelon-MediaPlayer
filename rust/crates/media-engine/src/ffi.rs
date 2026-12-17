@@ -211,13 +211,20 @@ pub extern "C" fn phase2_run_stream_operation(
     chunk_size: c_int,
     progress_every: c_int,
 ) -> c_int {
+    // Adopt a transferred fd before session lookup. From this point Rust owns
+    // it on every return path, including a stale/closed session token.
+    let source = match c_string_to_string(input) {
+        Some(path) => InputSource::Path(path),
+        None if fd >= 0 => unsafe { InputSource::from_owned_fd(fd) },
+        None => return NativeError::InvalidRequest("input path or owned fd required".to_string()).code(),
+    };
     let Some(handle) = lookup(session) else {
+        drop(source);
         return -1;
     };
-    let input = c_string_to_string(input);
     let staging = c_string_to_string(staging);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        run_operation(&handle, input, fd, staging, chunk_size, progress_every)
+        run_operation(&handle, source, staging, chunk_size, progress_every)
     }));
     match result {
         Ok(Ok(())) => 0,
@@ -234,22 +241,11 @@ pub extern "C" fn phase2_run_stream_operation(
 
 fn run_operation(
     handle: &SessionBox,
-    input: Option<String>,
-    fd: i32,
+    source: InputSource,
     staging: Option<String>,
     chunk_size: c_int,
     progress_every: c_int,
 ) -> Result<(), c_int> {
-    let source = match input {
-        Some(path) => InputSource::Path(path),
-        None if fd >= 0 => unsafe { InputSource::from_owned_fd(fd) },
-        None => {
-            let error = NativeError::InvalidRequest("input path or owned fd required".to_string());
-            let code = error.code();
-            store_failure(handle, error);
-            return Err(code);
-        }
-    };
     if chunk_size <= 0 || progress_every <= 0 {
         let error = NativeError::InvalidRequest(
             "chunk_size and progress_every must be > 0".to_string(),
