@@ -171,14 +171,7 @@ pub fn validate_source_staging(
     source: &crate::source::InputSource,
     staging: Option<&str>,
 ) -> Result<(), NativeError> {
-    if let (crate::source::InputSource::Path(path), Some(staging)) = (source, staging) {
-        if path == staging {
-            return Err(NativeError::InvalidRequest(
-                "staging destination must not equal the source path".to_string(),
-            ));
-        }
-    }
-    Ok(())
+    crate::source::check_source_staging_alias(source, staging)
 }
 
 #[cfg(test)]

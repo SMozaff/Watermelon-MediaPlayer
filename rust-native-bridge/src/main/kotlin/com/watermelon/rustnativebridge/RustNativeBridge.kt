@@ -1,20 +1,13 @@
 package com.watermelon.rustnativebridge
 
-/**
- * Facade over [RustNativeBridgePort].
- *
- * Owns version negotiation and session-friendly helpers. The Phase 2 test
- * operation is the only operation exposed; it is not registered as production
- * media processing.
- */
 class RustNativeBridge(
     private val port: RustNativeBridgePort,
-    private val supportedAbiVersion: Int = 1,
+    private val supportedAbiVersion: Int = 2,
 ) {
     fun abiVersionChecked(): Int {
         val version = port.abiVersion()
-        if (version != supportedAbiVersion) {
-            throw IllegalStateException("native library version mismatch: $version (expected $supportedAbiVersion)")
+        check(version == supportedAbiVersion) {
+            "native library version mismatch: $version (expected $supportedAbiVersion)"
         }
         return version
     }
@@ -22,7 +15,7 @@ class RustNativeBridge(
     fun createSession(): Long {
         abiVersionChecked()
         val session = port.createSession()
-        if (session == 0L) throw IllegalStateException("failed to create native session")
+        check(session != 0L) { "failed to create native session" }
         return session
     }
 
@@ -33,23 +26,17 @@ class RustNativeBridge(
         staging: String?,
         chunkSize: Int = 64 * 1024,
         progressEvery: Int = 100,
-        injectionMode: Int = 0,
     ): BridgeOutcome {
-        val status = port.runStreamOperation(session, input, fd, staging, chunkSize, progressEvery, injectionMode)
-        if (status == 0) {
-            val r = port.lastResult(session)
-            return r ?: BridgeOutcome.OperationDone(inputBytes = 0, outputBytes = 0, cancelled = false)
-        }
-        val msg = port.lastError(session)
-        // Cancellation is terminal, not a failure: the native side reports
-        // status 2 / cancelled result; a nonzero status with empty message
-        // may still indicate cancellation depending on mapping.
+        val status = port.runStreamOperation(session, input, fd, staging, chunkSize, progressEvery)
         val last = port.lastResult(session)
-        if (last != null && last.cancelled) return last
-        return BridgeOutcome.OperationFailed(errorCode = status, message = msg)
+        if (status == 0) {
+            return last ?: BridgeOutcome.OperationFailed(-1, "native operation returned no result")
+        }
+        if (last?.cancelled == true) return last
+        return BridgeOutcome.OperationFailed(status, port.lastError(session))
     }
 
     fun cancel(session: Long): Int = port.cancelSession(session)
-    fun close(session: Long) = port.closeSession(session)
+    fun close(session: Long): Int = port.closeSession(session)
     fun sessionState(session: Long): Int = port.sessionState(session)
 }
