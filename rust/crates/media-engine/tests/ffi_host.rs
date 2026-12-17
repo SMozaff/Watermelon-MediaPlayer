@@ -221,3 +221,27 @@ fn abi_version_mismatch_is_reported() {
     assert_eq!(err.code(), 11);
     assert_eq!(err.phase1_category(), "UNKNOWN");
 }
+
+#[test]
+fn stale_session_still_consumes_transferred_fd() {
+    use std::os::fd::IntoRawFd;
+    let input_path = temp_path("stale-fd");
+    std::fs::write(&input_path, b"owned").unwrap();
+    let fd = std::fs::File::open(&input_path).unwrap().into_raw_fd();
+    assert!(std::fs::metadata(format!("/proc/self/fd/{fd}")).is_ok());
+    let handle = unsafe { phase2_create_session() };
+    assert_eq!(unsafe { phase2_close_session(handle) }, 0);
+    let status = unsafe {
+        phase2_run_stream_operation(
+            handle,
+            std::ptr::null(),
+            fd,
+            std::ptr::null(),
+            16,
+            1,
+        )
+    };
+    assert_eq!(status, -1);
+    assert!(std::fs::metadata(format!("/proc/self/fd/{fd}")).is_err());
+    let _ = std::fs::remove_file(input_path);
+}
