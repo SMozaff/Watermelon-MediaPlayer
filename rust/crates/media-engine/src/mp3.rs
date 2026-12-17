@@ -87,7 +87,7 @@ impl std::io::Read for SourceReader {
         let mut inner = self
             .inner
             .lock()
-            .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "poisoned"))?;
+            .map_err(|_| std::io::Error::other("poisoned"))?;
         let n = inner.read_chunk(buf)?;
         self.bytes_read.fetch_add(n as u64, Ordering::Relaxed);
         Ok(n)
@@ -98,7 +98,7 @@ impl std::io::Seek for SourceReader {
         let mut inner = self
             .inner
             .lock()
-            .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "poisoned"))?;
+            .map_err(|_| std::io::Error::other("poisoned"))?;
         inner.seek(pos)
     }
 }
@@ -339,7 +339,7 @@ pub fn run_mp3_extract(
     sink.emit(&progress_event(ProgressPhase::Finalizing, Some(100)));
 
     let duration_ms = if in_sample_rate > 0 {
-        Some(((decoded_frames as u128 * 1000u128) / (in_sample_rate as u128)) as u64)
+        Some(((u128::from(decoded_frames) * 1000u128) / u128::from(in_sample_rate as u32)) as u64)
     } else {
         None
     };
@@ -374,14 +374,14 @@ fn append_pcm_i16_planar(
         .collect();
     if out_channels == 1 {
         for frame in samples.chunks(ch_count) {
-            let l = frame.get(0).copied().unwrap_or(0) as i32;
+            let l = frame.first().copied().unwrap_or(0) as i32;
             let r = frame.get(1).copied().unwrap_or(l as i16) as i32;
             let mixed = if ch_count == 1 { l } else { (l + r) / 2 };
             planar[0].push(mixed as i16);
         }
     } else {
         for frame in samples.chunks(ch_count) {
-            let l = frame.get(0).copied().unwrap_or(0);
+            let l = frame.first().copied().unwrap_or(0);
             let r = if ch_count == 1 {
                 l
             } else {

@@ -18,7 +18,7 @@
 | Engine contract conformance | `RustMediaEngine` implements `MediaEngine` (evaluate/execute/capabilities/result/failure mapping) | Implemented (code) | No integration tests run |
 | MP3-only truthful capabilities | `evaluate` returns supported only for `EXTRACT_MP3` + valid params; trim/compress rejected | Implemented (code) | No tests run |
 | No silent cross-engine retries | No retry/fallback logic added in Rust engine/bridge; selection remains explicit manager/selector behavior | Preserved by design | Existing selector/manager behavior unchanged |
-| Native engine behind internal gate, default off | `WatermelonApplication` builds registry with Android engine only; Rust engine not registered by default | Implemented | - |
+| Native engine behind internal gate, default off | `WatermelonApplication` registers Rust engine only when internal gate is enabled (`files/enable_rust_mp3_engine` or pref `internal_rust_mp3_engine_enabled`); Android remains first/default | Implemented | - |
 | Preserve Android Java encoder & Android engine | No removal; Android path unchanged | Preserved | - |
 | ABI versioning/consistency | `abi.rs` remains v2; `lib.rs` uses `abi::ABI_VERSION`; additive `phase3_*` exports added; Kotlin/JNA unchanged for v2 + new methods | Implemented | Existing Phase 2 Rust tests pass locally |
 | No production fault injection | No fault-injection hooks added; existing code has none | Preserved | `rg` found no injection symbols |

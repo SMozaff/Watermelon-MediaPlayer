@@ -8,6 +8,7 @@ import com.watermelon.rustnativebridge.JnaRustNativeBridge
 import com.watermelon.rustnativebridge.RustNativeBridge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -88,10 +89,15 @@ class RustMediaEngine @JvmOverloads constructor(
 
         events.emit(MediaEngineEvent.Progress(MediaEnginePhase.PREPARING, null))
         val session = bridge.createSession()
+        // If the manager cancels the coroutine while the native call is blocking, propagate
+        // cancellation to the native session so Rust can stop at the next checkpoint.
+        val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
+            if (cause is CancellationException) {
+                runCatching { bridge.cancel(session) }
+            }
+        }
         try {
             coroutineContext.ensureActive()
-            // Cooperative cancellation: if coroutine is cancelled while native call is blocking,
-            // cancellation is checked before/after and session is cancelled in finally.
             val outcome = if (sourceUri.scheme == "file" || sourceUri.scheme == null) {
                 val path = sourceUri.path ?: request.source.uri
                 bridge.runMp3Extract(session = session, input = path, fd = -1, staging = staging.absolutePath, bitrateKbps = params.bitrateKbps)
@@ -138,12 +144,18 @@ class RustMediaEngine @JvmOverloads constructor(
             }
         } catch (ce: CancellationException) {
             runCatching { bridge.cancel(session) }
+            // Manager owns staging lifecycle; best-effort cleanup only for this engine-owned temp on cancel.
             runCatching { if (staging.exists()) staging.delete() }
             throw ce
+        } catch (e: MediaProcessingException) {
+            // Manager owns staging lifecycle; remove incomplete staging on engine failure.
+            runCatching { if (staging.exists()) staging.delete() }
+            throw e
         } catch (t: Throwable) {
-            runCatching { if (staging.exists() && t is MediaProcessingException) staging.delete() }
-            throw t
+            runCatching { if (staging.exists()) staging.delete() }
+            throw MediaProcessingException(MediaFailureCategory.UNKNOWN, t.message ?: "native mp3 extraction failed", t)
         } finally {
+            cancelHandle?.dispose()
             runCatching { bridge.close(session) }
         }
     }

@@ -360,6 +360,7 @@ fn run_operation(
 
 /// Copies the result into caller-owned storage. This avoids returning a pointer
 /// into session-owned memory that could be invalidated by a concurrent close.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn phase2_copy_last_result(session: *mut c_void, out: *mut Phase2Result) -> c_int {
     catch_unwind(AssertUnwindSafe(|| {
@@ -384,6 +385,7 @@ pub extern "C" fn phase2_copy_last_result(session: *mut c_void, out: *mut Phase2
 
 /// Copies the last error as UTF-8 into caller-owned storage. Returns the number
 /// of bytes written excluding NUL, 0 when no error, and -1 for invalid input.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn phase2_copy_last_error(
     session: *mut c_void,
@@ -571,6 +573,7 @@ fn run_mp3(
     }
 }
 
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn phase3_copy_last_mp3_result(
     session: *mut c_void,
