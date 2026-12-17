@@ -1,45 +1,48 @@
 # Phase 2 Bridge Contract
 
-## ABI
+## ABI v2
 
-- Native library: `watermelon_media_engine` (cdylib, crate `watermelon-media-engine`).
-- ABI version: `1` (`phase2_abi_version()` returns `1`).
-- Version negotiation: the Kotlin bridge calls `phase2_abi_version()` before use and rejects any value != supported version. Native-side helper `abi::check_abi_version` returns `VersionMismatch`.
+Native library: `watermelon_media_engine`. `phase2_abi_version()` returns **2**.
 
-## Symbols (C ABI, panic-contained)
+ABI v2 hardens the original Phase 2 bridge:
+- session values are opaque registry tokens, never caller-dereferenced pointers;
+- registry entries are `Arc` owned so close cannot free an in-flight call;
+- close removes the token first, making stale handles fail deterministically;
+- results/errors are copied into caller-owned buffers rather than returning borrowed pointers;
+- release FFI no longer exposes fault-injection parameters;
+- an fd transferred by Android is adopted into Rust ownership before session lookup/validation.
 
-| Symbol | Signature (conceptual) | Notes |
-|---|---|---|
-| `phase2_abi_version` | `() -> i32` | ABI version. |
-| `phase2_create_session` | `() -> *mut c_void` | Opaque session handle (`SessionBox`). |
-| `phase2_close_session` | `(session)` | Idempotent; joins worker if any; frees handle. |
-| `phase2_session_state` | `(session) -> i32` | 0 Created,1 Running,2 Succeeded,3 Failed,4 Cancelled,5 Closed,-1 invalid. |
-| `phase2_cancel_session` | `(session) -> i32` | Idempotent cooperative cancel; 0 ok, -1 null. |
-| `phase2_run_stream_operation` | `(session,input,fd,staging,chunk_size,progress_every,injection_mode) -> i32` | Runs bounded test operation inline on caller thread. Returns 0 on success; nonzero = error code. |
-| `phase2_last_result` | `(session) -> *const Phase2Result` | Pointer owned by session; valid until next operation/close. |
-| `phase2_last_error` | `(session) -> *const c_char` | Pointer owned by session; valid until next operation/close. |
+## Exported contract
 
-`Phase2Result` (repr C): `status(i32), error_code(i32), input_bytes(u64), output_bytes(u64), input_digest([u8;32]), output_digest([u8;32]), cancelled(i32)`. Status: 0 success, 1 failure, 2 cancelled.
+| Symbol | Purpose |
+|---|---|
+| `phase2_abi_version` | ABI negotiation |
+| `phase2_create_session` | allocate opaque session token |
+| `phase2_close_session` | remove token, cancel/close retained session |
+| `phase2_session_state` | read lifecycle state; -1 for stale/invalid |
+| `phase2_cancel_session` | cooperative cancellation |
+| `phase2_run_stream_operation` | bounded Phase 2 test operation |
+| `phase2_copy_last_result` | copy `Phase2Result` into caller storage |
+| `phase2_copy_last_error` | copy UTF-8 diagnostic into caller buffer |
 
-## Ownership / lifetime rules
+`Phase2Result` remains repr(C): status, error_code, input/output byte counts, two 32-byte SHA-256 digests, cancelled.
 
-- Session handle is created by Rust and owned by Rust; Kotlin holds an opaque pointer/id and must call `close` exactly-once-per-handle (idempotent in impl, but callers should treat as single owner).
-- `last_result` / `last_error` pointers are borrowed from the session; do not free; do not use after next operation or close.
-- `input`/`staging` strings are copied by the bridge call; Rust does not retain them after the call returns.
-- For fd input: Kotlin opens/duplicates the `content://` descriptor and passes the fd; Rust takes ownership of the fd passed as `InputSource::Fd` (FdSource closes on drop). Kotlin must pass a duplicated fd it relinquishes.
+## Handle safety
 
-## Cancellation / terminal rules
+The C-visible value is an integer token represented as `void*`; it is never dereferenced. Lookup clones an `Arc<SessionBox>`. Concurrent close removes the registry entry immediately but cannot destroy memory retained by an in-flight lookup. Reuse after close returns invalid-session behavior.
 
-- `cancel` sets the cooperative flag and moves Created/Running to Cancelled. Worker observes flag before each chunk.
-- `run_stream_operation` records terminal state: Succeeded / Failed / Cancelled. Late transitions are ignored by session state machine.
-- Cancellation is distinguishable: error code 13 / category CANCELLED / result status 2.
+## Descriptor ownership
 
-## Errors
+For `content://`, Android opens the provider descriptor, duplicates it with `ParcelFileDescriptor.dup`, then calls `detachFd()`. That detached duplicate is transferred to Rust. Rust adopts it as `OwnedFd` at ABI entry before session lookup, so every return path closes it exactly once. Kotlin closes the original provider PFD.
 
-Stable codes (see `error.rs`): 1 INVALID_REQUEST, 2 INVALID_SESSION, 3 CLOSED_SESSION, 4 INPUT_UNREADABLE, 5 PERMISSION_DENIED, 6 UNSUPPORTED_INPUT, 7 READ_FAILED, 8 WRITE_FAILED, 9 IO, 10 INIT_FAILED, 11 VERSION_MISMATCH, 12 INTERNAL, 13 CANCELLED. Each maps to a Phase 1 category (INVALID_REQUEST/SOURCE_UNREADABLE/PERMISSION_DENIED/SOURCE_UNSUPPORTED/STORAGE_FULL/UNKNOWN/ENGINE_UNAVAILABLE/CANCELLED).
+This follows Android's documented ownership contract: `detachFd()` transfers close responsibility to native code; `dup()` creates a distinct descriptor sharing the underlying open-file description.
 
-## What is NOT in this contract
+## Source/staging safety
 
-- No MP3 encode/decode/trim/compression.
-- No progress callback across FFI (progress is counted internally; throttled event sink is in-process). Bridge polls result/state.
-- No bulk media buffer transfer.
+Before staging is created/truncated, path equality and existing-file device/inode identity are checked. Descriptor inputs are compared through their own `/proc/self/fd/<n>` metadata on Linux/Android. Alias detection rejects the request.
+
+The native runtime writes only the staging destination and never publishes to MediaStore.
+
+## Production boundary
+
+The operation remains Phase-2-only test infrastructure. `RUST_NATIVE` is not registered as a production media-processing engine. MP3/trim/compression are later phases.
