@@ -250,7 +250,7 @@ fn run_operation(
     }
     let source = match input {
         Some(path) => InputSource::Path(path),
-        None if fd >= 0 => InputSource::Fd(fd),
+        None if fd >= 0 => unsafe { InputSource::from_owned_fd(fd) },
         None => {
             let error = NativeError::InvalidRequest("input path or owned fd required".to_string());
             let code = error.code();
