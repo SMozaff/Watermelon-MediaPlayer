@@ -6,8 +6,17 @@ use crate::error::NativeError;
 /// removes release fault injection, and uses registry-backed opaque handles.
 pub const ABI_VERSION: i32 = 2;
 
-pub fn abi_version() -> i32 { ABI_VERSION }
+pub fn abi_version() -> i32 {
+    ABI_VERSION
+}
 
 pub fn check_abi_version(actual: i32) -> Result<(), NativeError> {
-    if actual == ABI_VERSION { Ok(()) } else { Err(NativeError::VersionMismatch { expected: ABI_VERSION, actual }) }
+    if actual == ABI_VERSION {
+        Ok(())
+    } else {
+        Err(NativeError::VersionMismatch {
+            expected: ABI_VERSION,
+            actual,
+        })
+    }
 }

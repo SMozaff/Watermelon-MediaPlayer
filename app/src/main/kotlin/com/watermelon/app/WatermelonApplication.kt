@@ -106,9 +106,15 @@ class WatermelonApplication : Application() {
         // WM-403: the durable bounded history lives in app-private storage. Passing it here
         // (instead of letting MediaJobManager use its in-memory default) is what makes recent
         // outcomes survive a normal app restart.
-        mediaEngines = MediaEngineRegistry(
-            listOf(AndroidMediaEngine(applicationContext)),
-        )
+        //
+        // Phase 3: RustMediaEngine is real (MP3 extraction only) but NOT registered by default.
+        // The Android engine remains the production default and AUTO selection result.
+        // Internal validation can register RustMediaEngine explicitly in a debug-only composition.
+        val engines = buildList<MediaEngine> {
+            add(AndroidMediaEngine(applicationContext))
+            // Intentionally not adding RustMediaEngine by default (experimental/internal gate).
+        }
+        mediaEngines = MediaEngineRegistry(engines)
         mediaJobManager = MediaJobManager(
             outputFileStore = outputFileStore,
             appContext = applicationContext,

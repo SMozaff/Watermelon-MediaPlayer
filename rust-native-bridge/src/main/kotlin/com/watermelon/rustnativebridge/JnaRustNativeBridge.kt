@@ -21,6 +21,14 @@ interface Phase2NativeLib : Library {
         progressEvery: Int,
     ): Int
     fun phase2_copy_last_result(session: Pointer?, out: Phase2ResultStruct.ByReference): Int
+    fun phase3_run_mp3_extract(
+        session: Pointer?,
+        input: String?,
+        fd: Int,
+        staging: String?,
+        bitrateKbps: Int,
+    ): Int
+    fun phase3_copy_last_mp3_result(session: Pointer?, out: Phase3Mp3ResultStruct.ByReference): Int
     fun phase2_copy_last_error(session: Pointer?, out: ByteArray, capacity: Int): Int
 }
 
@@ -37,6 +45,19 @@ open class Phase2ResultStruct : Structure() {
     @JvmField var output_digest: ByteArray = ByteArray(32)
     @JvmField var cancelled: Int = 0
     class ByReference : Phase2ResultStruct(), Structure.ByReference
+}
+
+@Structure.FieldOrder(
+    "status", "error_code", "input_bytes", "output_bytes", "duration_ms", "cancelled",
+)
+open class Phase3Mp3ResultStruct : Structure() {
+    @JvmField var status: Int = 0
+    @JvmField var error_code: Int = 0
+    @JvmField var input_bytes: Long = 0
+    @JvmField var output_bytes: Long = 0
+    @JvmField var duration_ms: Long = -1
+    @JvmField var cancelled: Int = 0
+    class ByReference : Phase3Mp3ResultStruct(), Structure.ByReference
 }
 
 /**
@@ -72,6 +93,14 @@ class JnaRustNativeBridge(
         ptr(session), input, fd, staging, chunkSize, progressEvery,
     )
 
+    override fun runMp3Extract(
+        session: Long,
+        input: String?,
+        fd: Int,
+        staging: String?,
+        bitrateKbps: Int,
+    ): Int = lib.phase3_run_mp3_extract(ptr(session), input, fd, staging, bitrateKbps)
+
     override fun lastResult(session: Long): BridgeOutcome.OperationDone? {
         val p = ptr(session) ?: return null
         val r = Phase2ResultStruct.ByReference()
@@ -82,6 +111,19 @@ class JnaRustNativeBridge(
             outputBytes = r.output_bytes,
             inputDigest = r.input_digest.copyOf(),
             outputDigest = r.output_digest.copyOf(),
+            cancelled = r.cancelled != 0 || r.status == 2,
+        )
+    }
+
+    override fun lastMp3Result(session: Long): BridgeOutcome.Mp3Done? {
+        val p = ptr(session) ?: return null
+        val r = Phase3Mp3ResultStruct.ByReference()
+        if (lib.phase3_copy_last_mp3_result(p, r) != 0) return null
+        r.read()
+        return BridgeOutcome.Mp3Done(
+            inputBytes = r.input_bytes,
+            outputBytes = r.output_bytes,
+            durationMs = if (r.duration_ms >= 0) r.duration_ms else null,
             cancelled = r.cancelled != 0 || r.status == 2,
         )
     }

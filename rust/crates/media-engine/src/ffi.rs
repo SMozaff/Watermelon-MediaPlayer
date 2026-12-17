@@ -31,6 +31,17 @@ pub struct Phase2Result {
     pub cancelled: c_int,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Phase3Mp3Result {
+    pub status: c_int,
+    pub error_code: c_int,
+    pub input_bytes: u64,
+    pub output_bytes: u64,
+    pub duration_ms: i64, // -1 when unknown
+    pub cancelled: c_int,
+}
+
 impl Phase2Result {
     fn success(report: &StreamOperationReport) -> Self {
         Self {
@@ -72,6 +83,7 @@ impl Phase2Result {
 struct SessionBox {
     session: Mutex<Session>,
     last_result: Mutex<Option<Phase2Result>>,
+    last_mp3_result: Mutex<Option<Phase3Mp3Result>>,
     last_error: Mutex<Option<CString>>,
 }
 
@@ -125,8 +137,23 @@ fn c_string_to_string(s: *const c_char) -> Option<String> {
 fn store_failure(handle: &SessionBox, error: NativeError) {
     let message = CString::new(error.description())
         .unwrap_or_else(|_| CString::new("internal error").expect("literal has no NUL"));
+    let mp3 = Phase3Mp3Result {
+        status: if error.is_cancellation() { 2 } else { 1 },
+        error_code: if error.is_cancellation() {
+            0
+        } else {
+            error.code()
+        },
+        input_bytes: 0,
+        output_bytes: 0,
+        duration_ms: -1,
+        cancelled: if error.is_cancellation() { 1 } else { 0 },
+    };
     if let Ok(mut result) = handle.last_result.lock() {
         *result = Some(Phase2Result::failure(error));
+    }
+    if let Ok(mut last_mp3) = handle.last_mp3_result.lock() {
+        *last_mp3 = Some(mp3);
     }
     if let Ok(mut last_error) = handle.last_error.lock() {
         *last_error = Some(message);
@@ -155,6 +182,7 @@ pub extern "C" fn phase2_create_session() -> *mut c_void {
         allocate_handle(Arc::new(SessionBox {
             session: Mutex::new(Session::new()),
             last_result: Mutex::new(None),
+            last_mp3_result: Mutex::new(None),
             last_error: Mutex::new(None),
         }))
     }))
@@ -177,13 +205,14 @@ pub extern "C" fn phase2_close_session(session: *mut c_void) -> c_int {
         let Some(handle) = handle else {
             return -1;
         };
-        match handle.session.lock() {
+        let result = match handle.session.lock() {
             Ok(mut guard) => {
                 guard.cancel();
                 guard.close().map(|_| 0).unwrap_or(-1)
             }
             Err(_) => -1,
-        }
+        };
+        result
     }))
     .unwrap_or(-1)
 }
@@ -194,10 +223,11 @@ pub extern "C" fn phase2_session_state(session: *mut c_void) -> c_int {
         let Some(handle) = lookup(session) else {
             return -1;
         };
-        match handle.session.lock() {
+        let result = match handle.session.lock() {
             Ok(guard) => state_code(guard.state()),
             Err(_) => -1,
-        }
+        };
+        result
     }))
     .unwrap_or(-1)
 }
@@ -214,13 +244,19 @@ pub extern "C" fn phase2_run_stream_operation(
     // Adopt a transferred fd before session lookup. From this point Rust owns
     // it on every return path, including a stale/closed session token.
     let source = match c_string_to_string(input) {
-        Some(path) => InputSource::Path(path),
-        None if fd >= 0 => unsafe { InputSource::from_owned_fd(fd) },
-        None => return NativeError::InvalidRequest("input path or owned fd required".to_string()).code(),
+        Some(path) => Some(InputSource::Path(path)),
+        None if fd >= 0 => Some(unsafe { InputSource::from_owned_fd(fd) }),
+        None => None,
     };
     let Some(handle) = lookup(session) else {
         drop(source);
         return -1;
+    };
+    let Some(source) = source else {
+        let error = NativeError::InvalidRequest("input path or owned fd required".to_string());
+        let code = error.code();
+        store_failure(&handle, error);
+        return code;
     };
     let staging = c_string_to_string(staging);
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -247,9 +283,8 @@ fn run_operation(
     progress_every: c_int,
 ) -> Result<(), c_int> {
     if chunk_size <= 0 || progress_every <= 0 {
-        let error = NativeError::InvalidRequest(
-            "chunk_size and progress_every must be > 0".to_string(),
-        );
+        let error =
+            NativeError::InvalidRequest("chunk_size and progress_every must be > 0".to_string());
         let code = error.code();
         store_failure(handle, error);
         return Err(code);
@@ -326,10 +361,7 @@ fn run_operation(
 /// Copies the result into caller-owned storage. This avoids returning a pointer
 /// into session-owned memory that could be invalidated by a concurrent close.
 #[no_mangle]
-pub extern "C" fn phase2_copy_last_result(
-    session: *mut c_void,
-    out: *mut Phase2Result,
-) -> c_int {
+pub extern "C" fn phase2_copy_last_result(session: *mut c_void, out: *mut Phase2Result) -> c_int {
     catch_unwind(AssertUnwindSafe(|| {
         if out.is_null() {
             return -1;
@@ -391,13 +423,175 @@ pub extern "C" fn phase2_cancel_session(session: *mut c_void) -> c_int {
         let Some(handle) = lookup(session) else {
             return -1;
         };
-        match handle.session.lock() {
+        let result = match handle.session.lock() {
             Ok(guard) => {
                 guard.cancel();
                 0
             }
             Err(_) => -1,
+        };
+        result
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase3_run_mp3_extract(
+    session: *mut c_void,
+    input: *const c_char,
+    fd: c_int,
+    staging: *const c_char,
+    bitrate_kbps: c_int,
+) -> c_int {
+    // Adopt a transferred fd before session lookup. From this point Rust owns
+    // it on every return path, including a stale/closed session token.
+    let source = match c_string_to_string(input) {
+        Some(path) => Some(InputSource::Path(path)),
+        None if fd >= 0 => Some(unsafe { InputSource::from_owned_fd(fd) }),
+        None => None,
+    };
+    let Some(handle) = lookup(session) else {
+        drop(source);
+        return -1;
+    };
+    let Some(source) = source else {
+        let error = NativeError::InvalidRequest("input path or owned fd required".to_string());
+        let code = error.code();
+        store_failure(&handle, error);
+        return code;
+    };
+    let staging = match c_string_to_string(staging) {
+        Some(s) if !s.is_empty() => s,
+        _ => {
+            let error = NativeError::InvalidRequest("staging path required".to_string());
+            let code = error.code();
+            store_failure(&handle, error);
+            return code;
         }
+    };
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        run_mp3(&handle, source, staging, bitrate_kbps)
+    }));
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(code)) => code,
+        Err(_) => {
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(SessionState::Failed);
+            }
+            store_failure(&handle, NativeError::Internal);
+            NativeError::Internal.code()
+        }
+    }
+}
+
+fn run_mp3(
+    handle: &SessionBox,
+    source: InputSource,
+    staging: String,
+    bitrate_kbps: c_int,
+) -> Result<(), c_int> {
+    if !(32..=320).contains(&bitrate_kbps) {
+        let error = NativeError::InvalidRequest("bitrate must be 32..=320 kbps".to_string());
+        let code = error.code();
+        store_failure(handle, error);
+        return Err(code);
+    }
+    // Reuse Phase 2 alias check (path-based; fd sources cannot be alias-checked by path).
+    if let Err(error) = crate::operation::validate_source_staging(&source, Some(&staging)) {
+        let code = error.code();
+        store_failure(handle, error);
+        return Err(code);
+    }
+
+    let cancel_flag = {
+        let session_guard = match handle.session.lock() {
+            Ok(g) => g,
+            Err(_) => return Err(NativeError::Internal.code()),
+        };
+        if let Err(error) = session_guard.begin_run() {
+            let code = error.code();
+            drop(session_guard);
+            store_failure(handle, error);
+            return Err(code);
+        }
+        session_guard.cancel_flag()
+    };
+
+    let input_source = match source.open() {
+        Ok(i) => i,
+        Err(error) => {
+            let code = error.code();
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(SessionState::Failed);
+            }
+            store_failure(handle, error);
+            return Err(code);
+        }
+    };
+
+    let config = crate::mp3::Mp3EncodeConfig {
+        bitrate_kbps: bitrate_kbps as u32,
+    };
+    let sink = crate::events::BoundedEventSink::new(64);
+    match crate::mp3::run_mp3_extract(input_source, &staging, config, &cancel_flag, &sink) {
+        Ok(report) => {
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(SessionState::Succeeded);
+            }
+            if let Ok(mut last) = handle.last_mp3_result.lock() {
+                *last = Some(Phase3Mp3Result {
+                    status: 0,
+                    error_code: 0,
+                    input_bytes: report.input_bytes,
+                    output_bytes: report.output_bytes,
+                    duration_ms: report.duration_ms.map(|v| v as i64).unwrap_or(-1),
+                    cancelled: 0,
+                });
+            }
+            if let Ok(mut last_error) = handle.last_error.lock() {
+                *last_error = None;
+            }
+            Ok(())
+        }
+        Err(error) => {
+            let terminal = if error.is_cancellation() {
+                SessionState::Cancelled
+            } else {
+                SessionState::Failed
+            };
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(terminal);
+            }
+            let code = error.code();
+            store_failure(handle, error);
+            Err(code)
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn phase3_copy_last_mp3_result(
+    session: *mut c_void,
+    out: *mut Phase3Mp3Result,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if out.is_null() {
+            return -1;
+        }
+        let Some(handle) = lookup(session) else {
+            return -1;
+        };
+        let value = match handle.last_mp3_result.lock() {
+            Ok(guard) => *guard,
+            Err(_) => return -1,
+        };
+        let Some(value) = value else {
+            return 1;
+        };
+        unsafe { ptr::write(out, value) };
+        0
     }))
     .unwrap_or(-1)
 }

@@ -31,6 +31,9 @@ pub mod phase1_category {
     pub const UNSUPPORTED_INPUT: &str = "SOURCE_UNSUPPORTED";
     pub const READ_FAILED: &str = "SOURCE_UNREADABLE";
     pub const WRITE_FAILED: &str = "STORAGE_FULL";
+    pub const NO_AUDIO_TRACK: &str = "NO_AUDIO_TRACK";
+    pub const UNSUPPORTED_AUDIO_FORMAT: &str = "UNSUPPORTED_AUDIO_FORMAT";
+    pub const ENCODER_FAILED: &str = "ENCODER_FAILED";
     pub const IO: &str = "UNKNOWN";
     pub const UNKNOWN: &str = "UNKNOWN";
     pub const INIT_FAILED: &str = "ENGINE_UNAVAILABLE";
@@ -57,6 +60,14 @@ pub enum NativeError {
     ReadFailed,
     /// A write to the staging output failed.
     WriteFailed,
+    /// No decodable audio track was found.
+    NoAudioTrack,
+    /// Audio channel layout is unsupported by the encoder path.
+    UnsupportedChannelLayout,
+    /// Decoding failed.
+    DecodeFailed,
+    /// Encoding failed.
+    EncodeFailed,
     /// A generic I/O error that has no better category.
     Io(String),
     /// Native runtime initialization failed.
@@ -81,6 +92,10 @@ impl NativeError {
             NativeError::UnsupportedInput => error_code::UNSUPPORTED_INPUT,
             NativeError::ReadFailed => error_code::READ_FAILED,
             NativeError::WriteFailed => error_code::WRITE_FAILED,
+            NativeError::NoAudioTrack => error_code::UNSUPPORTED_INPUT,
+            NativeError::UnsupportedChannelLayout => error_code::UNSUPPORTED_INPUT,
+            NativeError::DecodeFailed => error_code::READ_FAILED,
+            NativeError::EncodeFailed => error_code::INTERNAL,
             NativeError::Io(_) => error_code::IO,
             NativeError::InitFailed => error_code::INIT_FAILED,
             NativeError::VersionMismatch { .. } => error_code::VERSION_MISMATCH,
@@ -100,6 +115,10 @@ impl NativeError {
             NativeError::UnsupportedInput => phase1_category::UNSUPPORTED_INPUT,
             NativeError::ReadFailed => phase1_category::READ_FAILED,
             NativeError::WriteFailed => phase1_category::WRITE_FAILED,
+            NativeError::NoAudioTrack => phase1_category::NO_AUDIO_TRACK,
+            NativeError::UnsupportedChannelLayout => phase1_category::UNSUPPORTED_AUDIO_FORMAT,
+            NativeError::DecodeFailed => phase1_category::UNSUPPORTED_INPUT,
+            NativeError::EncodeFailed => phase1_category::ENCODER_FAILED,
             NativeError::Io(_) => phase1_category::IO,
             NativeError::InitFailed => phase1_category::INIT_FAILED,
             NativeError::VersionMismatch { .. } => phase1_category::UNKNOWN,
@@ -120,6 +139,10 @@ impl NativeError {
             NativeError::UnsupportedInput => "input source is unsupported".to_string(),
             NativeError::ReadFailed => "input source read failed".to_string(),
             NativeError::WriteFailed => "staging output write failed".to_string(),
+            NativeError::NoAudioTrack => "no audio track found".to_string(),
+            NativeError::UnsupportedChannelLayout => "unsupported audio channel layout".to_string(),
+            NativeError::DecodeFailed => "audio decode failed".to_string(),
+            NativeError::EncodeFailed => "mp3 encode failed".to_string(),
             NativeError::Io(detail) => format!("I/O error: {detail}"),
             NativeError::InitFailed => "native runtime initialization failed".to_string(),
             NativeError::VersionMismatch { expected, actual } => {

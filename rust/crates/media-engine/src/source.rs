@@ -7,9 +7,9 @@
 //! path. For host tests and `file://`/plain-path inputs the source is a path.
 
 use std::fs::File;
-use std::io::{self, Read};
-use std::os::unix::fs::MetadataExt;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use crate::error::NativeError;
@@ -18,6 +18,19 @@ use crate::error::NativeError;
 pub trait SourceHandle: Send {
     /// Reads up to `buf.len()` bytes. Returns Ok(0) at end of stream.
     fn read_chunk(&mut self, buf: &mut [u8]) -> io::Result<usize>;
+    /// Seeks if supported. Returns current position.
+    fn seek(&mut self, _pos: SeekFrom) -> io::Result<u64> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "seek unsupported",
+        ))
+    }
+    fn is_seekable(&self) -> bool {
+        false
+    }
+    fn byte_len(&self) -> Option<u64> {
+        None
+    }
 }
 
 /// Source reference as received from the bridge: either a filesystem path
@@ -29,7 +42,15 @@ pub enum InputSource {
 }
 
 impl InputSource {
-    /// Takes ownership of a raw descriptor transferred by the Android bridge.\n    /// # Safety: fd must be valid and ownership must be relinquished.\n    pub unsafe fn from_owned_fd(fd: RawFd) -> Self {\n        Self::Fd(OwnedFd::from_raw_fd(fd))\n    }\n\n    /// Opens the source. The returned source is owned by the caller and must be
+    /// Takes ownership of a raw descriptor transferred by the Android bridge.
+    ///
+    /// # Safety
+    /// `fd` must be a valid, open file descriptor whose ownership is transferred.
+    pub unsafe fn from_owned_fd(fd: RawFd) -> Self {
+        Self::Fd(OwnedFd::from_raw_fd(fd))
+    }
+
+    /// Opens the source. The returned source is owned by the caller and must be
     /// closed (dropped) by it.
     pub fn open(self) -> Result<Box<dyn SourceHandle>, NativeError> {
         match self {
@@ -37,7 +58,9 @@ impl InputSource {
                 Ok(file) => Ok(Box::new(FileSource { file })),
                 Err(error) => Err(Self::open_error(&error)),
             },
-            InputSource::Fd(fd) => Ok(Box::new(FileSource { file: File::from(fd) }))
+            InputSource::Fd(fd) => Ok(Box::new(FileSource {
+                file: File::from(fd),
+            })),
         }
     }
 
@@ -67,6 +90,15 @@ impl SourceHandle for FileSource {
     fn read_chunk(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
     }
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.file.seek(pos)
+    }
+    fn is_seekable(&self) -> bool {
+        true
+    }
+    fn byte_len(&self) -> Option<u64> {
+        self.file.metadata().ok().map(|m| m.len())
+    }
 }
 
 /// A descriptor-backed source. The runtime owns the descriptor: the bridge
@@ -91,6 +123,15 @@ impl FdSource {
 impl SourceHandle for FdSource {
     fn read_chunk(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
+    }
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.file.seek(pos)
+    }
+    fn is_seekable(&self) -> bool {
+        true
+    }
+    fn byte_len(&self) -> Option<u64> {
+        self.file.metadata().ok().map(|m| m.len())
     }
 }
 
@@ -118,7 +159,9 @@ pub fn check_source_staging_alias(
     source: &InputSource,
     staging: Option<&str>,
 ) -> Result<(), NativeError> {
-    let Some(staging) = staging else { return Ok(()); };
+    let Some(staging) = staging else {
+        return Ok(());
+    };
     let staging_path = Path::new(staging);
 
     if let InputSource::Path(path) = source {
