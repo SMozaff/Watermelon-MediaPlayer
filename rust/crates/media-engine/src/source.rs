@@ -179,11 +179,10 @@ mod alias_tests {
         std::fs::write(&path, b"source").unwrap();
         let fd = File::open(&path).unwrap().into_raw_fd();
         let result = check_source_staging_alias(
-            &InputSource::Fd(fd),
+            &unsafe { InputSource::from_owned_fd(fd) },
             Some(path.to_string_lossy().as_ref()),
         );
         assert!(result.is_err());
-        unsafe { drop(File::from_raw_fd(fd)); }
         let _ = std::fs::remove_file(path);
     }
 }
