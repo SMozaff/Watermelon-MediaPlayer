@@ -26,5 +26,12 @@ sealed interface BridgeOutcome {
         }
     }
 
+    data class Mp3Done(
+        val inputBytes: Long,
+        val outputBytes: Long,
+        val durationMs: Long?,
+        val cancelled: Boolean,
+    ) : BridgeOutcome
+
     data class OperationFailed(val errorCode: Int, val message: String) : BridgeOutcome
 }

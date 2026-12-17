@@ -16,6 +16,7 @@ pub mod abi;
 pub mod error;
 pub mod events;
 pub mod ffi;
+pub mod mp3;
 pub mod operation;
 pub mod session;
 pub mod sha256;
@@ -28,10 +29,10 @@ pub use sha256::Sha256;
 
 /// Version of the native ABI exported by this crate. The Kotlin bridge must reject
 /// libraries with a different ABI version.
-pub const ABI_VERSION: i32 = 1;
+pub const ABI_VERSION: i32 = abi::ABI_VERSION;
 
 /// The runtime exports a single, versioned entry point used by the bridge for
 /// version negotiation and by tests.
 pub fn abi_version() -> i32 {
-    ABI_VERSION
+    abi::abi_version()
 }

@@ -24,6 +24,7 @@ android {
 
 dependencies {
     implementation(project(":common-interfaces"))
+    implementation(project(":rust-native-bridge"))
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.media3.transformer)

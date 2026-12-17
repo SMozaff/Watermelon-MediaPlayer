@@ -2,14 +2,23 @@
 name = "watermelon-media-engine"
 version.workspace = true
 edition.workspace = true
-license-file = "../LICENSE"
-description = "Phase 2 Rust media runtime: session lifecycle, bounded stream operations and a versioned native ABI"
+description = "Phase 2+ Rust media runtime: session lifecycle, bounded stream operations, MP3 extraction, and a versioned native ABI"
 
 [lib]
 name = "watermelon_media_engine"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-# The Android-specific source adapter (content:// descriptors) is compiled only for
-# Android targets; host tests use file-path sources only. No feature is required.
 default = []
+
+[dependencies]
+symphonia-core = { path = "../../third_party/symphonia-core", default-features = false }
+symphonia-metadata = { path = "../../third_party/symphonia-metadata", default-features = false }
+symphonia-bundle-mp3 = { path = "../../third_party/symphonia-bundle-mp3", default-features = false, features = ["mp3"] }
+symphonia-format-isomp4 = { path = "../../third_party/symphonia-format-isomp4", default-features = false }
+symphonia-codec-aac = { path = "../../third_party/symphonia-codec-aac", default-features = false }
+symphonia-codec-pcm = { path = "../../third_party/symphonia-codec-pcm", default-features = false }
+log = "0.4"
+
+[build-dependencies]
+cc = "1"

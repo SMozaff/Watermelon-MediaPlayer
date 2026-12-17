@@ -3,20 +3,24 @@ name: Rust Native Media Engine (Phase 2)
 
 on:
   push:
-    branches: [ main, 'phase-2/**' ]
+    branches: [ main, 'phase-2/**', 'phase-3/**' ]
     paths:
       - 'rust/crates/media-engine/**'
+      - 'rust/third_party/**'
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'rust-native-bridge/**'
+      - 'media-tools/src/main/kotlin/com/watermelon/mediatools/engine/RustMediaEngine.kt'
       - '.github/workflows/rust-native-media.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'rust/crates/media-engine/**'
+      - 'rust/third_party/**'
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'rust-native-bridge/**'
+      - 'media-tools/src/main/kotlin/com/watermelon/mediatools/engine/RustMediaEngine.kt'
       - '.github/workflows/rust-native-media.yml'
   workflow_dispatch:
 

@@ -18,7 +18,7 @@ extern "C" {
         fd: c_int,
         staging: *const c_char,
         chunk_size: c_int,
-        progress_every: c_int
+        progress_every: c_int,
     ) -> c_int;
     fn phase2_copy_last_result(session: *mut c_void, out: *mut Phase2Result) -> c_int;
     fn phase2_copy_last_error(session: *mut c_void, out: *mut c_char, capacity: usize) -> c_int;
@@ -74,13 +74,20 @@ fn run_stream_operation_copies_input_to_staging() {
     let input = cstr(&input_path);
     let staging = cstr(&staging_path);
     let handle = unsafe { phase2_create_session() };
-    let status = unsafe {
-        phase2_run_stream_operation(handle, input.as_ptr(), -1, staging.as_ptr(), 16, 1)
-    };
+    let status =
+        unsafe { phase2_run_stream_operation(handle, input.as_ptr(), -1, staging.as_ptr(), 16, 1) };
     assert_eq!(status, 0);
     // Session reached Succeeded (state 2).
     assert_eq!(unsafe { phase2_session_state(handle) }, 2);
-    let mut result = Phase2Result { status: -1, error_code: -1, input_bytes: 0, output_bytes: 0, input_digest: [0; 32], output_digest: [0; 32], cancelled: 0 };
+    let mut result = Phase2Result {
+        status: -1,
+        error_code: -1,
+        input_bytes: 0,
+        output_bytes: 0,
+        input_digest: [0; 32],
+        output_digest: [0; 32],
+        cancelled: 0,
+    };
     assert_eq!(unsafe { phase2_copy_last_result(handle, &mut result) }, 0);
     assert_eq!(result.status, 0);
     assert_eq!(result.input_bytes, 17);
@@ -96,14 +103,15 @@ fn run_stream_operation_copies_input_to_staging() {
 fn run_stream_operation_with_missing_input_reports_error() {
     let input = cstr("/nonexistent/watermelon-missing-input");
     let handle = unsafe { phase2_create_session() };
-    let status = unsafe {
-        phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 16, 1)
-    };
+    let status =
+        unsafe { phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 16, 1) };
     assert_ne!(status, 0);
     assert_eq!(unsafe { phase2_session_state(handle) }, 3); // Failed
     let mut error = [0i8; 256];
     assert!(unsafe { phase2_copy_last_error(handle, error.as_mut_ptr(), error.len()) } > 0);
-    let message = unsafe { std::ffi::CStr::from_ptr(error.as_ptr()) }.to_string_lossy().to_string();
+    let message = unsafe { std::ffi::CStr::from_ptr(error.as_ptr()) }
+        .to_string_lossy()
+        .to_string();
     assert!(message.contains("unreadable"), "message: {message}");
     unsafe { phase2_close_session(handle) };
 }
@@ -112,9 +120,8 @@ fn run_stream_operation_with_missing_input_reports_error() {
 fn run_stream_operation_rejects_bad_chunk_size() {
     let handle = unsafe { phase2_create_session() };
     let input = cstr("/tmp/anything");
-    let status = unsafe {
-        phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 0, 1)
-    };
+    let status =
+        unsafe { phase2_run_stream_operation(handle, input.as_ptr(), -1, std::ptr::null(), 0, 1) };
     assert_ne!(status, 0);
     unsafe { phase2_close_session(handle) };
 }
@@ -125,9 +132,8 @@ fn run_stream_operation_rejects_source_staging_alias() {
     let input = cstr(&path);
     let staging = cstr(&path);
     let handle = unsafe { phase2_create_session() };
-    let status = unsafe {
-        phase2_run_stream_operation(handle, input.as_ptr(), -1, staging.as_ptr(), 16, 1)
-    };
+    let status =
+        unsafe { phase2_run_stream_operation(handle, input.as_ptr(), -1, staging.as_ptr(), 16, 1) };
     assert_ne!(status, 0);
     unsafe { phase2_close_session(handle) };
 }
@@ -174,7 +180,9 @@ fn close_racing_readers_never_dereferences_freed_memory() {
     let reader = std::thread::spawn(move || {
         for _ in 0..10_000 {
             let rc = unsafe { phase2_session_state(handle as *mut c_void) };
-            if rc == -1 { break; }
+            if rc == -1 {
+                break;
+            }
             assert!((0..=5).contains(&rc));
         }
     });
@@ -232,14 +240,7 @@ fn stale_session_still_consumes_transferred_fd() {
     let handle = unsafe { phase2_create_session() };
     assert_eq!(unsafe { phase2_close_session(handle) }, 0);
     let status = unsafe {
-        phase2_run_stream_operation(
-            handle,
-            std::ptr::null(),
-            fd,
-            std::ptr::null(),
-            16,
-            1,
-        )
+        phase2_run_stream_operation(handle, std::ptr::null(), fd, std::ptr::null(), 16, 1)
     };
     assert_eq!(status, -1);
     assert!(std::fs::metadata(format!("/proc/self/fd/{fd}")).is_err());

@@ -36,6 +36,22 @@ class RustNativeBridge(
         return BridgeOutcome.OperationFailed(status, port.lastError(session))
     }
 
+    fun runMp3Extract(
+        session: Long,
+        input: String?,
+        fd: Int,
+        staging: String,
+        bitrateKbps: Int,
+    ): BridgeOutcome {
+        val status = port.runMp3Extract(session, input, fd, staging, bitrateKbps)
+        val last = port.lastMp3Result(session)
+        if (status == 0) {
+            return last ?: BridgeOutcome.OperationFailed(-1, "native mp3 operation returned no result")
+        }
+        if (last?.cancelled == true) return last
+        return BridgeOutcome.OperationFailed(status, port.lastError(session))
+    }
+
     fun cancel(session: Long): Int = port.cancelSession(session)
     fun close(session: Long): Int = port.closeSession(session)
     fun sessionState(session: Long): Int = port.sessionState(session)
