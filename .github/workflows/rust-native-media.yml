@@ -1,4 +1,5 @@
 name: Rust Native Media Engine (Phase 2)
+# ABI v2 safety gate: host + all ABI builds + real x86_64 Android bridge instrumentation.
 
 on:
   push:
