@@ -240,14 +240,6 @@ fn run_operation(
     chunk_size: c_int,
     progress_every: c_int,
 ) -> Result<(), c_int> {
-    if chunk_size <= 0 || progress_every <= 0 {
-        let error = NativeError::InvalidRequest(
-            "chunk_size and progress_every must be > 0".to_string(),
-        );
-        let code = error.code();
-        store_failure(handle, error);
-        return Err(code);
-    }
     let source = match input {
         Some(path) => InputSource::Path(path),
         None if fd >= 0 => unsafe { InputSource::from_owned_fd(fd) },
@@ -258,6 +250,14 @@ fn run_operation(
             return Err(code);
         }
     };
+    if chunk_size <= 0 || progress_every <= 0 {
+        let error = NativeError::InvalidRequest(
+            "chunk_size and progress_every must be > 0".to_string(),
+        );
+        let code = error.code();
+        store_failure(handle, error);
+        return Err(code);
+    }
     if let Err(error) = crate::operation::validate_source_staging(&source, staging.as_deref()) {
         let code = error.code();
         store_failure(handle, error);
