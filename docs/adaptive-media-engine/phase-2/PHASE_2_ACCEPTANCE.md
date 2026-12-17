@@ -1,49 +1,35 @@
 # Phase 2 Acceptance
 
-## Disposition
+## Current disposition
 
-**PHASE 2 INCOMPLETE (implementation landed; device/emulator acceptance pending).**
+**PHASE 2 INCOMPLETE — safety remediation implemented; exact-candidate CI/emulator evidence pending.**
 
-Reason: code + host tests + JVM bridge tests are implemented locally, but required Android emulator/device evidence and CI run evidence were not obtainable in this environment (no Android SDK/NDK/emulator; dl.google.com blocked). No claim of device acceptance.
+PR #109 landed the first remediation. PR #110 contains the follow-up fd-ownership and emulator-verification work. Do not start Phase 3 until PR #110's exact candidate is green and reviewed.
 
-## Gate checklist
+## Remediated findings
 
-### Runtime
-- [x] Rust media-engine crate exists and is integrated (`rust/crates/media-engine`, workspace member).
-- [x] A real bounded native test operation executes end to end (host FFI test copies input to staging, verifies bytes/digest).
-- [x] Session states and one-terminal-outcome rules implemented and tested.
-- [x] Cancellation, close and late-event behavior tested.
-- [x] Native panic containment tested (injected panic; FFI catch_unwind).
-- [x] Errors map to structured Kotlin/Phase 1 outcomes (stable codes + category mapping).
+- [x] Raw-pointer session lifetime replaced by registry-backed opaque tokens + Arc in-flight ownership.
+- [x] Stale/double-close handles rejected.
+- [x] close/cancel/state/result/error FFI paths panic-contained.
+- [x] Borrowed result/error pointers removed in ABI v2.
+- [x] Kotlin session map made concurrent.
+- [x] Test-only `injection_mode` removed from release ABI.
+- [x] Existing-file source/staging aliases checked by device/inode, including fd-to-path.
+- [x] Android `ContentResolver` adapter implemented using duplicate + detach ownership transfer.
+- [x] Transferred fd adopted by Rust before session lookup so stale-session rejection cannot leak it.
+- [x] Android instrumentation authored with a real test ContentProvider and independent SHA-256 assertion.
+- [x] CI emulator job authored to build exact x86_64 Rust artifact into jniLibs and run bridge instrumentation.
 
-### Android bridge and resources
-- [ ] Native library loads and version negotiation works on an available Android emulator. (CI authored; not run here)
-- [ ] `content://` input exercised through a real Android provider. (not run)
-- [x] Descriptor/output ownership documented; fd ownership implemented in Rust (`FdSource` owns fd). Device proof pending.
-- [x] Staging/source safety verified (source==staging rejected; staging-only write). Host-level.
-- [ ] Kotlin coroutine cancellation reaches native work. (bridge supports cancel call; end-to-end instrumentation pending)
-- [x] No test engine selectable as production Rust media processing (no registry registration; module not wired into app).
-- [ ] Existing subtitle native functionality remains intact on device/CI. (not run here)
+## Evidence still required
 
-### Build and evidence
-- [ ] All currently supported Android ABI targets build in CI. (workflow added)
-- [ ] ABI artifacts inspected and checksummed. (pending CI)
-- [ ] Binding/library provenance recorded and verified. (template recorded)
-- [x] Host Rust tests pass locally. `:rust-native-bridge` JVM tests pass locally.
-- [ ] Existing required CI gates pass on exact candidate. (pending)
-- [x] Device load tests distinguished from cross-builds (documented).
-- [x] Missing physical ARM/TV evidence listed as blocked, not passed.
+- [ ] Rust fmt/clippy/tests green on the final PR #110 head.
+- [ ] Kotlin/JVM bridge tests green on final head.
+- [ ] x86_64 Android emulator loads `libwatermelon_media_engine.so`.
+- [ ] Real `content://` provider test crosses Kotlin -> JNA -> Rust -> Kotlin and validates bytes + SHA-256.
+- [ ] All three Android ABI cross-builds succeed and artifacts/checksums are captured.
+- [ ] Existing migration/device parity and build/security gates are green or any external failure is explicitly diagnosed.
+- [ ] Physical ARM phone/TV load evidence remains a release/device acceptance requirement; do not mark it passed without hardware.
 
-### Handoff and governance
-- [x] Phase 2 docs/test matrix reflect actual results.
-- [x] Phase 0 deferred evidence remains visible.
-- [x] Phase 3 handoff is actionable.
-- [ ] PR contains exact commit, test and artifact links. (to be created/updated)
-- [x] No unsupported native media capability claimed.
+## Phase 3 gate
 
-## Evidence (local)
-
-- `cd rust && cargo test -p watermelon-media-engine` — 19 unit + 12 FFI tests passed.
-- Kotlin bridge JVM tests — 6 passed (kotlinc + JUnit, local).
-- `cargo fmt --all -- --check` (rust/) — pass after formatting.
-- `cargo clippy -p watermelon-media-engine --all-targets -- -D warnings` — pass.
+**BLOCKED until the exact-candidate automated evidence above is green.** Physical ARM/TV evidence may remain separately documented as device acceptance pending, but native memory safety and emulator bridge proof are not waivable implementation details.

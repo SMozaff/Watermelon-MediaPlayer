@@ -9,7 +9,7 @@
 use std::fs::File;
 use std::io::{self, Read};
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::io::{FromRawFd, RawFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::Path;
 
 use crate::error::NativeError;
@@ -22,25 +22,22 @@ pub trait SourceHandle: Send {
 
 /// Source reference as received from the bridge: either a filesystem path
 /// (`file://`, plain path) or a duplicated file descriptor.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum InputSource {
     Path(String),
-    Fd(i32),
+    Fd(OwnedFd),
 }
 
 impl InputSource {
-    /// Opens the source. The returned source is owned by the caller and must be
+    /// Takes ownership of a raw descriptor transferred by the Android bridge.\n    /// # Safety: fd must be valid and ownership must be relinquished.\n    pub unsafe fn from_owned_fd(fd: RawFd) -> Self {\n        Self::Fd(OwnedFd::from_raw_fd(fd))\n    }\n\n    /// Opens the source. The returned source is owned by the caller and must be
     /// closed (dropped) by it.
-    pub fn open(&self) -> Result<Box<dyn SourceHandle>, NativeError> {
+    pub fn open(self) -> Result<Box<dyn SourceHandle>, NativeError> {
         match self {
-            InputSource::Path(path) => match File::open(Path::new(path)) {
+            InputSource::Path(path) => match File::open(Path::new(&path)) {
                 Ok(file) => Ok(Box::new(FileSource { file })),
                 Err(error) => Err(Self::open_error(&error)),
             },
-            InputSource::Fd(fd) => {
-                let file = unsafe { File::from_raw_fd(*fd) };
-                Ok(Box::new(FileSource { file }))
-            }
+            InputSource::Fd(fd) => Ok(Box::new(FileSource { file: File::from(fd) }))
         }
     }
 
@@ -140,8 +137,7 @@ pub fn check_source_staging_alias(
         InputSource::Path(path) => std::fs::metadata(Path::new(path)).ok(),
         // /proc/self/fd follows the descriptor to the underlying object on
         // Linux/Android without taking ownership of the descriptor.
-        InputSource::Fd(fd) if *fd >= 0 => std::fs::metadata(format!("/proc/self/fd/{fd}")).ok(),
-        InputSource::Fd(_) => None,
+        InputSource::Fd(fd) => std::fs::metadata(format!("/proc/self/fd/{}", fd.as_raw_fd())).ok(),
     };
     if let Some(source_meta) = source_meta {
         if source_meta.dev() == staging_meta.dev() && source_meta.ino() == staging_meta.ino() {
@@ -183,11 +179,10 @@ mod alias_tests {
         std::fs::write(&path, b"source").unwrap();
         let fd = File::open(&path).unwrap().into_raw_fd();
         let result = check_source_staging_alias(
-            &InputSource::Fd(fd),
+            &unsafe { InputSource::from_owned_fd(fd) },
             Some(path.to_string_lossy().as_ref()),
         );
         assert!(result.is_err());
-        unsafe { drop(File::from_raw_fd(fd)); }
         let _ = std::fs::remove_file(path);
     }
 }
