@@ -1,0 +1,98 @@
+name: Rust Native Media Engine (Phase 2)
+
+on:
+  push:
+    branches: [ main, 'phase-2/**' ]
+    paths:
+      - 'rust/crates/media-engine/**'
+      - 'rust/Cargo.toml'
+      - 'rust/Cargo.lock'
+      - 'rust-native-bridge/**'
+      - '.github/workflows/rust-native-media.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'rust/crates/media-engine/**'
+      - 'rust/Cargo.toml'
+      - 'rust/Cargo.lock'
+      - 'rust-native-bridge/**'
+      - '.github/workflows/rust-native-media.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Host tests (fmt/clippy/test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7 # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - name: Cache cargo
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: ${{ runner.os }}-cargo-phase2-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy (media-engine)
+        run: cargo clippy -p watermelon-media-engine --all-targets -- -D warnings
+      - name: Tests (media-engine)
+        run: cargo test -p watermelon-media-engine --verbose
+
+  android-abi-build:
+    name: Android ABI build (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-linux-android
+            abi: arm64-v8a
+          - target: armv7-linux-androideabi
+            abi: armeabi-v7a
+          - target: x86_64-linux-android
+            abi: x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7 # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk@3.5.4 --locked
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@afb4c9964b521afb97c864b7d40b11e6911bd410 # v1
+        id: setup-ndk
+        with:
+          ndk-version: r26d
+          add-to-path: false
+      - name: Build
+        working-directory: rust
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: cargo ndk -t ${{ matrix.abi }} build -p watermelon-media-engine --release
+      - name: Inspect artifact
+        run: |
+          ls -la rust/target/${{ matrix.target }}/release/libwatermelon_media_engine.so
+          file rust/target/${{ matrix.target }}/release/libwatermelon_media_engine.so
+          sha256sum rust/target/${{ matrix.target }}/release/libwatermelon_media_engine.so
+      - name: Upload artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: watermelon-media-engine-${{ matrix.abi }}
+          path: rust/target/${{ matrix.target }}/release/libwatermelon_media_engine.so

@@ -71,7 +71,6 @@ impl Phase2Result {
     }
 }
 
-
 /// A session handle plus the last operation result.
 use std::ffi::CString;
 
@@ -173,6 +172,7 @@ pub extern "C" fn phase2_run_stream_operation(
     staging: *const c_char,
     chunk_size: c_int,
     progress_every: c_int,
+    injection_mode: c_int,
 ) -> c_int {
     if session.is_null() {
         return -1;
@@ -181,7 +181,15 @@ pub extern "C" fn phase2_run_stream_operation(
     let staging = c_string_to_string(staging);
     let result = catch_unwind(AssertUnwindSafe(|| unsafe {
         let handle = &mut *(session as *mut SessionBox);
-        run_operation(handle, input, fd, staging, chunk_size, progress_every)
+        run_operation(
+            handle,
+            input,
+            fd,
+            staging,
+            chunk_size,
+            progress_every,
+            injection_mode,
+        )
     }));
     match result {
         Ok(Ok(())) => 0,
@@ -190,7 +198,13 @@ pub extern "C" fn phase2_run_stream_operation(
             if !session.is_null() {
                 unsafe {
                     let handle = &mut *(session as *mut SessionBox);
-                    store_failure(&*handle, NativeError::Internal);
+                    {
+                        let session_guard = handle.session.lock().unwrap();
+                        if session_guard.state() == SessionState::Running {
+                            session_guard.record_terminal(SessionState::Failed);
+                        }
+                    }
+                    store_failure(handle, NativeError::Internal);
                 }
             }
             NativeError::Internal.code()
@@ -205,6 +219,7 @@ fn run_operation(
     staging: Option<String>,
     chunk_size: c_int,
     progress_every: c_int,
+    injection_mode: i32,
 ) -> Result<(), c_int> {
     if chunk_size <= 0 || progress_every <= 0 {
         let error =
@@ -252,10 +267,17 @@ fn run_operation(
             return Err(code);
         }
     };
+    let injection = match injection_mode {
+        1 => Some(crate::operation::OperationInjection::Panic),
+        2 => Some(crate::operation::OperationInjection::ReadError(
+            std::io::Error::other("injected read error"),
+        )),
+        _ => None,
+    };
     let config = StreamOperationConfig {
         chunk_size: chunk_size as usize,
         progress_every_chunks: progress_every as usize,
-        injection: None,
+        injection,
     };
     let cancel = {
         let session_guard = handle.session.lock().unwrap();
@@ -309,7 +331,6 @@ pub extern "C" fn phase2_last_result(session: *mut c_void) -> *const Phase2Resul
         }
     }
 }
-
 
 #[no_mangle]
 pub extern "C" fn phase2_cancel_session(session: *mut c_void) -> c_int {

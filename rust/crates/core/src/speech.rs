@@ -82,8 +82,8 @@ impl SpeechLikelihoodAccumulator {
         let bucket_us = self.bucket_ms as i64 * 1_000;
 
         for frame in 0..frame_count {
-            let frame_time_us = presentation_time_us
-                + (frame as i64 * 1_000_000i64) / sample_rate as i64;
+            let frame_time_us =
+                presentation_time_us + (frame as i64 * 1_000_000i64) / sample_rate as i64;
             let relative_us = frame_time_us - self.target_start_us;
             if relative_us < 0 {
                 continue;
@@ -247,7 +247,11 @@ fn trapezoid_score(value: f64, low0: f64, low1: f64, high1: f64, high0: f64) -> 
 }
 
 /// Reproduce the deterministic golden PCM signal without committing copyrighted media.
-pub fn synthesize_golden_pcm(sample_rate: i32, sample_count: i64, encoding: PcmSampleEncoding) -> Vec<u8> {
+pub fn synthesize_golden_pcm(
+    sample_rate: i32,
+    sample_count: i64,
+    encoding: PcmSampleEncoding,
+) -> Vec<u8> {
     let mut bytes = Vec::with_capacity((sample_count as usize) * encoding.bytes_per_sample());
     for sample in 0..sample_count {
         let time_ms = sample * 1_000 / sample_rate as i64;
@@ -255,7 +259,8 @@ pub fn synthesize_golden_pcm(sample_rate: i32, sample_count: i64, encoding: PcmS
             || (3_000..=4_000).contains(&time_ms)
             || (5_000..=6_000).contains(&time_ms);
         let value = if in_burst {
-            0.3f64 * (2.0f64 * std::f64::consts::PI * 200.0 * sample as f64 / sample_rate as f64).sin()
+            0.3f64
+                * (2.0f64 * std::f64::consts::PI * 200.0 * sample as f64 / sample_rate as f64).sin()
         } else {
             0.0
         };
@@ -314,14 +319,30 @@ pub fn measure_pcm_copy_cost(sample_count: i64, samples: u32) -> Value {
 
 fn consume_pcm_borrowed(bytes: &[u8]) -> u64 {
     let mut accumulator = SpeechLikelihoodAccumulator::new(0, 8_000, 40);
-    accumulator.consume(bytes, 0, bytes.len(), 0, 16_000, 1, PcmSampleEncoding::Pcm16);
+    accumulator.consume(
+        bytes,
+        0,
+        bytes.len(),
+        0,
+        16_000,
+        1,
+        PcmSampleEncoding::Pcm16,
+    );
     signature_checksum(&accumulator.finish())
 }
 
 fn consume_pcm_with_copy(bytes: &[u8]) -> u64 {
     let owned = bytes.to_vec();
     let mut accumulator = SpeechLikelihoodAccumulator::new(0, 8_000, 40);
-    accumulator.consume(&owned, 0, owned.len(), 0, 16_000, 1, PcmSampleEncoding::Pcm16);
+    accumulator.consume(
+        &owned,
+        0,
+        owned.len(),
+        0,
+        16_000,
+        1,
+        PcmSampleEncoding::Pcm16,
+    );
     signature_checksum(&accumulator.finish())
 }
 

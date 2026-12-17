@@ -16,7 +16,8 @@ pub fn build(
         return Err("bucketMs must be > 0".to_owned());
     }
 
-    let bucket_count = (((end_ms - start_ms) as f64 / bucket_ms as f64).ceil() as i32).max(1) as usize;
+    let bucket_count =
+        (((end_ms - start_ms) as f64 / bucket_ms as f64).ceil() as i32).max(1) as usize;
     let mut occupancy = vec![0.0f32; bucket_count];
     let mut onsets = vec![0.0f32; bucket_count];
     let blur_buckets = ((SUBTITLE_ONSET_BLUR_MS as f64 / bucket_ms as f64).ceil() as i32).max(1);
@@ -31,13 +32,12 @@ pub fn build(
             1.0f32
         };
 
-        let first = ((cue.start_ms.max(start_ms) - start_ms) as f64 / bucket_ms as f64)
-            .floor() as i32;
+        let first =
+            ((cue.start_ms.max(start_ms) - start_ms) as f64 / bucket_ms as f64).floor() as i32;
         let first = first.clamp(0, bucket_count as i32 - 1) as usize;
-        let last_exclusive = ((cue.end_ms.min(end_ms) - start_ms) as f64 / bucket_ms as f64)
-            .ceil() as i32;
-        let last_exclusive = last_exclusive
-            .clamp(first as i32 + 1, bucket_count as i32) as usize;
+        let last_exclusive =
+            ((cue.end_ms.min(end_ms) - start_ms) as f64 / bucket_ms as f64).ceil() as i32;
+        let last_exclusive = last_exclusive.clamp(first as i32 + 1, bucket_count as i32) as usize;
 
         for i in first..last_exclusive {
             occupancy[i] = occupancy[i].max(weight);

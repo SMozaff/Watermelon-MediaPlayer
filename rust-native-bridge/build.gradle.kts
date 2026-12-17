@@ -13,7 +13,10 @@ android {
 }
 
 dependencies {
+    // JNA is the same mechanism used by the existing UniFFI-generated bindings.
+    implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
     implementation(libs.kotlinx.coroutines.android)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

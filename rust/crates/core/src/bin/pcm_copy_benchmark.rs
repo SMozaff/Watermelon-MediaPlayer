@@ -23,7 +23,9 @@ fn main() {
 
 fn parse_arg(args: &mut impl Iterator<Item = String>, name: &str) -> Option<i64> {
     let value = args.find(|arg| arg.starts_with(name))?;
-    value.split_once('=').and_then(|(_, value)| value.parse().ok())
+    value
+        .split_once('=')
+        .and_then(|(_, value)| value.parse().ok())
 }
 
 fn print_bench(result: &Value, key: &str, name: &str, warmup: u64) {

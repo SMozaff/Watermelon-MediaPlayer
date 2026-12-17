@@ -34,5 +34,6 @@ include(
     ":app",
     ":benchmarks",
     ":diagnostics",
-    ":diagnostics-companion"
+    ":diagnostics-companion",
+    ":rust-native-bridge"
 )
