@@ -5,8 +5,10 @@
 **IMPLEMENTED (code) — NOT DEVICE-VALIDATED / NOT ACCEPTED / NOT RELEASED.**
 
 Phase 3 adds a real Rust-native MP3 extraction path on top of the Phase 2 runtime/ABI.
-It is intentionally **not** registered as the default production engine. The existing
-Android/Java-LAME MP3 path remains the production default and fallback path.
+It is intentionally **not** the production default. The existing Android/Java-LAME MP3
+path remains the production default. The Rust engine is registered only when an internal
+experimental gate is enabled (default off); when enabled it is reachable through the normal
+engine registry/selection path (AUTO still selects Android first).
 
 ## What landed
 

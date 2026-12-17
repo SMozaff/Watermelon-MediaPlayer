@@ -109,10 +109,23 @@ class WatermelonApplication : Application() {
         //
         // Phase 3: RustMediaEngine is real (MP3 extraction only) but NOT registered by default.
         // The Android engine remains the production default and AUTO selection result.
-        // Internal validation can register RustMediaEngine explicitly in a debug-only composition.
-        val engines = buildList<MediaEngine> {
+        //
+        // Internal experimental gate (default OFF, no UI).
+        // Enable (debug/internal validation only):
+        //   adb shell run-as <applicationId> touch files/enable_rust_mp3_engine
+        // Disable:
+        //   adb shell run-as <applicationId> rm -f files/enable_rust_mp3_engine
+        // Optional pref (no UI): watermelon_prefs boolean "internal_rust_mp3_engine_enabled"=true.
+        // When enabled, the Rust engine is registered (after Android) so AUTO still picks Android,
+        // but explicit RUST_NATIVE selection / direct registry use can reach it.
+        val rustMp3Enabled = File(filesDir, "enable_rust_mp3_engine").exists() ||
+            getSharedPreferences("watermelon_prefs", MODE_PRIVATE)
+                .getBoolean("internal_rust_mp3_engine_enabled", false)
+        val engines = buildList<com.watermelon.mediatools.engine.MediaEngine> {
             add(AndroidMediaEngine(applicationContext))
-            // Intentionally not adding RustMediaEngine by default (experimental/internal gate).
+            if (rustMp3Enabled) {
+                add(com.watermelon.mediatools.engine.RustMediaEngine(applicationContext))
+            }
         }
         mediaEngines = MediaEngineRegistry(engines)
         mediaJobManager = MediaJobManager(
