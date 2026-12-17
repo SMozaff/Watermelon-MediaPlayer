@@ -52,6 +52,24 @@ class RustNativeBridge(
         return BridgeOutcome.OperationFailed(status, port.lastError(session))
     }
 
+    fun runTrim(
+        session: Long,
+        input: String?,
+        fd: Int,
+        staging: String,
+        startMs: Long,
+        endMs: Long,
+        startIsVerifiedKeyframe: Boolean,
+    ): BridgeOutcome {
+        val status = port.runTrim(session, input, fd, staging, startMs, endMs, startIsVerifiedKeyframe)
+        val last = port.lastTrimResult(session)
+        if (status == 0) {
+            return last ?: BridgeOutcome.OperationFailed(-1, "native trim operation returned no result")
+        }
+        if (last?.cancelled == true) return last
+        return BridgeOutcome.OperationFailed(status, port.lastError(session))
+    }
+
     fun cancel(session: Long): Int = port.cancelSession(session)
     fun close(session: Long): Int = port.closeSession(session)
     fun sessionState(session: Long): Int = port.sessionState(session)

@@ -87,6 +87,9 @@ data class MediaEngineResult(
     val codecInfo: MediaCodecInfo = MediaCodecInfo.Unknown,
     val transformEvidence: MediaTransformEvidence? = null,
     val sourceSizeBytes: Long? = null,
+    /** Trim-only: actual output start/end in source timeline ms, as produced by the engine. */
+    val actualTrimStartMs: Long? = null,
+    val actualTrimEndMs: Long? = null,
     val warnings: List<String> = emptyList(),
     val timing: MediaProcessingTiming? = null,
 ) {
