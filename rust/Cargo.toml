@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/ffi", "crates/uniffi-bindgen"]
+members = ["crates/core", "crates/ffi", "crates/uniffi-bindgen", "crates/media-engine"]
 
 [workspace.package]
 version = "0.1.0"
