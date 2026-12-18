@@ -18,8 +18,10 @@ fn main() {
         .file("third_party/shine/resample.c")
         .file("third_party/shine/reservoir.c")
         .file("third_party/shine/tables.c")
-        // kernels.c provides portable C implementations; arch-specific kernels are excluded.
+        // Both architecture files provide stubs on unsupported targets.
         .file("third_party/shine/kernels.c")
+        .file("third_party/shine/kernels_arm.c")
+        .file("third_party/shine/kernels_x86.c")
         .warnings(false);
     // Force portable path where supported by source.
     build.define("SHINE_PORTABLE", None);
