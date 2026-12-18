@@ -42,6 +42,20 @@ pub struct Phase3Mp3Result {
     pub cancelled: c_int,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Phase4TrimResult {
+    pub status: c_int,
+    pub error_code: c_int,
+    pub input_bytes: u64,
+    pub output_bytes: u64,
+    pub requested_start_ms: i64,
+    pub requested_end_ms: i64,
+    pub actual_start_ms: i64,
+    pub actual_end_ms: i64,
+    pub cancelled: c_int,
+}
+
 impl Phase2Result {
     fn success(report: &StreamOperationReport) -> Self {
         Self {
@@ -84,6 +98,7 @@ struct SessionBox {
     session: Mutex<Session>,
     last_result: Mutex<Option<Phase2Result>>,
     last_mp3_result: Mutex<Option<Phase3Mp3Result>>,
+    last_trim_result: Mutex<Option<Phase4TrimResult>>,
     last_error: Mutex<Option<CString>>,
 }
 
@@ -149,11 +164,30 @@ fn store_failure(handle: &SessionBox, error: NativeError) {
         duration_ms: -1,
         cancelled: if error.is_cancellation() { 1 } else { 0 },
     };
+
+    let trim = Phase4TrimResult {
+        status: if error.is_cancellation() { 2 } else { 1 },
+        error_code: if error.is_cancellation() {
+            0
+        } else {
+            error.code()
+        },
+        input_bytes: 0,
+        output_bytes: 0,
+        requested_start_ms: -1,
+        requested_end_ms: -1,
+        actual_start_ms: -1,
+        actual_end_ms: -1,
+        cancelled: if error.is_cancellation() { 1 } else { 0 },
+    };
     if let Ok(mut result) = handle.last_result.lock() {
         *result = Some(Phase2Result::failure(error));
     }
     if let Ok(mut last_mp3) = handle.last_mp3_result.lock() {
         *last_mp3 = Some(mp3);
+    }
+    if let Ok(mut last_trim) = handle.last_trim_result.lock() {
+        *last_trim = Some(trim);
     }
     if let Ok(mut last_error) = handle.last_error.lock() {
         *last_error = Some(message);
@@ -183,6 +217,7 @@ pub extern "C" fn phase2_create_session() -> *mut c_void {
             session: Mutex::new(Session::new()),
             last_result: Mutex::new(None),
             last_mp3_result: Mutex::new(None),
+            last_trim_result: Mutex::new(None),
             last_error: Mutex::new(None),
         }))
     }))
@@ -587,6 +622,180 @@ pub extern "C" fn phase3_copy_last_mp3_result(
             return -1;
         };
         let value = match handle.last_mp3_result.lock() {
+            Ok(guard) => *guard,
+            Err(_) => return -1,
+        };
+        let Some(value) = value else {
+            return 1;
+        };
+        unsafe { ptr::write(out, value) };
+        0
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase4_run_trim(
+    session: *mut c_void,
+    input: *const c_char,
+    fd: c_int,
+    staging: *const c_char,
+    start_ms: i64,
+    end_ms: i64,
+    start_is_verified_keyframe: c_int,
+) -> c_int {
+    let source = match c_string_to_string(input) {
+        Some(path) => Some(InputSource::Path(path)),
+        None if fd >= 0 => Some(unsafe { InputSource::from_owned_fd(fd) }),
+        None => None,
+    };
+    let Some(handle) = lookup(session) else {
+        drop(source);
+        return -1;
+    };
+    let Some(source) = source else {
+        let error = NativeError::InvalidRequest("input path or owned fd required".to_string());
+        let code = error.code();
+        store_failure(&handle, error);
+        return code;
+    };
+    let staging = match c_string_to_string(staging) {
+        Some(s) if !s.is_empty() => s,
+        _ => {
+            let error = NativeError::InvalidRequest("staging path required".to_string());
+            let code = error.code();
+            store_failure(&handle, error);
+            return code;
+        }
+    };
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        run_trim(
+            &handle,
+            source,
+            staging,
+            start_ms,
+            end_ms,
+            start_is_verified_keyframe != 0,
+        )
+    }));
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(code)) => code,
+        Err(_) => {
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(SessionState::Failed);
+            }
+            store_failure(&handle, NativeError::Internal);
+            NativeError::Internal.code()
+        }
+    }
+}
+
+fn run_trim(
+    handle: &SessionBox,
+    source: InputSource,
+    staging: String,
+    start_ms: i64,
+    end_ms: i64,
+    start_is_verified_keyframe: bool,
+) -> Result<(), c_int> {
+    if start_ms < 0 || end_ms <= start_ms {
+        let error = NativeError::InvalidRequest("invalid trim range".to_string());
+        let code = error.code();
+        store_failure(handle, error);
+        return Err(code);
+    }
+    if let Err(error) = crate::operation::validate_source_staging(&source, Some(&staging)) {
+        let code = error.code();
+        store_failure(handle, error);
+        return Err(code);
+    }
+    let cancel_flag = {
+        let session_guard = match handle.session.lock() {
+            Ok(g) => g,
+            Err(_) => return Err(NativeError::Internal.code()),
+        };
+        if let Err(error) = session_guard.begin_run() {
+            let code = error.code();
+            drop(session_guard);
+            store_failure(handle, error);
+            return Err(code);
+        }
+        session_guard.cancel_flag()
+    };
+
+    let (file, input_len) = match source.into_seekable_file() {
+        Ok(v) => v,
+        Err(error) => {
+            let code = error.code();
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(SessionState::Failed);
+            }
+            store_failure(handle, error);
+            return Err(code);
+        }
+    };
+
+    let req = crate::trim::TrimRequest {
+        start_ms: start_ms as u64,
+        end_ms: end_ms as u64,
+        start_is_verified_keyframe,
+    };
+    let sink = crate::events::BoundedEventSink::new(64);
+    match crate::trim::run_trim_stream_copy(file, input_len, &staging, req, &cancel_flag, &sink) {
+        Ok(report) => {
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(SessionState::Succeeded);
+            }
+            if let Ok(mut last) = handle.last_trim_result.lock() {
+                *last = Some(Phase4TrimResult {
+                    status: 0,
+                    error_code: 0,
+                    input_bytes: report.input_bytes,
+                    output_bytes: report.output_bytes,
+                    requested_start_ms: report.requested_start_ms as i64,
+                    requested_end_ms: report.requested_end_ms as i64,
+                    actual_start_ms: report.actual_start_ms as i64,
+                    actual_end_ms: report.actual_end_ms as i64,
+                    cancelled: 0,
+                });
+            }
+            if let Ok(mut last_error) = handle.last_error.lock() {
+                *last_error = None;
+            }
+            Ok(())
+        }
+        Err(error) => {
+            let terminal = if error.is_cancellation() {
+                SessionState::Cancelled
+            } else {
+                SessionState::Failed
+            };
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(terminal);
+            }
+            let code = error.code();
+            store_failure(handle, error);
+            Err(code)
+        }
+    }
+}
+
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
+#[no_mangle]
+pub extern "C" fn phase4_copy_last_trim_result(
+    session: *mut c_void,
+    out: *mut Phase4TrimResult,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if out.is_null() {
+            return -1;
+        }
+        let Some(handle) = lookup(session) else {
+            return -1;
+        };
+        let value = match handle.last_trim_result.lock() {
             Ok(guard) => *guard,
             Err(_) => return -1,
         };

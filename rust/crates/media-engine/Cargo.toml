@@ -19,6 +19,7 @@ symphonia-format-isomp4 = { path = "../../third_party/symphonia-format-isomp4", 
 symphonia-codec-aac = { path = "../../third_party/symphonia-codec-aac", default-features = false }
 symphonia-codec-pcm = { path = "../../third_party/symphonia-codec-pcm", default-features = false }
 log = "0.4"
+mp4 = { path = "../../third_party/mp4" }
 
 [build-dependencies]
 cc = "1"

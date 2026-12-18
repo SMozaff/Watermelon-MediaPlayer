@@ -33,5 +33,15 @@ sealed interface BridgeOutcome {
         val cancelled: Boolean,
     ) : BridgeOutcome
 
+    data class TrimDone(
+        val inputBytes: Long,
+        val outputBytes: Long,
+        val requestedStartMs: Long,
+        val requestedEndMs: Long,
+        val actualStartMs: Long,
+        val actualEndMs: Long,
+        val cancelled: Boolean,
+    ) : BridgeOutcome
+
     data class OperationFailed(val errorCode: Int, val message: String) : BridgeOutcome
 }

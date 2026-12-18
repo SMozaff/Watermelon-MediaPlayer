@@ -21,6 +21,7 @@ pub mod operation;
 pub mod session;
 pub mod sha256;
 pub mod source;
+pub mod trim;
 
 pub use error::NativeError;
 pub use operation::{StreamOperationConfig, StreamOperationReport};
