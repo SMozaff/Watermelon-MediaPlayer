@@ -32,9 +32,9 @@ This native path is deliberately narrower than the Media3 production compressor:
   downscale are reported unsupported instead of silently ignoring the resolution policy.
   Requests whose target short side is larger than or equal to the source short side proceed
   at source dimensions (never upscaled).
-- The pipeline rejects decoder buffers carrying both media payload and EOS and encoded
-  media emitted before all muxer tracks are ready. These cases are not yet supported;
-  rejection prevents a successful result with silently dropped frames or samples.
+- Muxer startup holds at most one encoded buffer per track until all output formats are
+  available. Decoder buffers with payload and EOS are forwarded together. Both changes
+  are unverified on Android devices and remain subject to the deferred validation gate.
 - Rotation must be 0/90/180/270 degrees; the value is passed to `AMediaMuxer_setOrientationHint`.
   Unknown rotation, unsupported codecs, unknown dimensions, non-even dimensions and codecs
   that cannot provide NV12 byte buffers fail with structured errors.

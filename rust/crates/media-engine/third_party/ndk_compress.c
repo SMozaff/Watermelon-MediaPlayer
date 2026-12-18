@@ -567,6 +567,8 @@ int32_t watermelon_compress_video_ndk(
     AMediaCodecBufferInfo v_info, a_info;
     memset(&v_info, 0, sizeof(v_info));
     memset(&a_info, 0, sizeof(a_info));
+    ssize_t held_video_idx = -1, held_audio_idx = -1;
+    AMediaCodecBufferInfo held_video_info, held_audio_info;
     int64_t last_video_pts_us = -1;
     int32_t iterations = 0;
 
@@ -633,10 +635,7 @@ int32_t watermelon_compress_video_ndk(
         if (v_pending && !v_enc_in_eos) {
             ssize_t enc_in = AMediaCodec_dequeueInputBuffer(codecs.venc, 0);
             if (enc_in >= 0) {
-                if (v_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
-                    // This pipeline cannot currently forward payload and EOS in
-                    // the same decoder buffer without dropping the final frame.
-                    if (v_info.size > 0) { set_err(out, 6); goto fail_running; }
+                if ((v_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) && v_info.size == 0) {
                     AMediaCodec_queueInputBuffer(codecs.venc, (size_t)enc_in, 0, 0, 0,
                                                  AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
                     v_enc_in_eos = true;
@@ -664,6 +663,7 @@ int32_t watermelon_compress_video_ndk(
                                                  (uint64_t)(v_info.presentationTimeUs > 0
                                                      ? v_info.presentationTimeUs : 0),
                                                  v_info.flags);
+                    if (v_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) v_enc_in_eos = true;
                 }
                 AMediaCodec_releaseOutputBuffer(codecs.vdec, (size_t)v_dec_idx, false);
                 v_pending = false;
@@ -691,8 +691,7 @@ int32_t watermelon_compress_video_ndk(
         if (a_pending && codecs.aenc && !a_enc_in_eos) {
             ssize_t enc_in = AMediaCodec_dequeueInputBuffer(codecs.aenc, 0);
             if (enc_in >= 0) {
-                if (a_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
-                    if (a_info.size > 0) { set_err(out, 6); goto fail_running; }
+                if ((a_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) && a_info.size == 0) {
                     AMediaCodec_queueInputBuffer(codecs.aenc, (size_t)enc_in, 0, 0, 0,
                                                  AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
                     a_enc_in_eos = true;
@@ -710,6 +709,7 @@ int32_t watermelon_compress_video_ndk(
                                                  (uint64_t)(a_info.presentationTimeUs > 0
                                                      ? a_info.presentationTimeUs : 0),
                                                  a_info.flags);
+                    if (a_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) a_enc_in_eos = true;
                 }
                 AMediaCodec_releaseOutputBuffer(codecs.adec, (size_t)a_dec_idx, false);
                 a_pending = false;
@@ -730,7 +730,13 @@ int32_t watermelon_compress_video_ndk(
         int64_t timeout = mux_started ? 2000 : 0;
         if (!v_enc_eos) {
             AMediaCodecBufferInfo out_info;
-            ssize_t out_idx = AMediaCodec_dequeueOutputBuffer(codecs.venc, &out_info, timeout);
+            ssize_t out_idx;
+            if (held_video_idx >= 0) {
+                out_idx = held_video_idx;
+                out_info = held_video_info;
+            } else {
+                out_idx = AMediaCodec_dequeueOutputBuffer(codecs.venc, &out_info, timeout);
+            }
             if (out_idx == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
                 AMediaFormat *fmt = AMediaCodec_getOutputFormat(codecs.venc);
                 if (!fmt || add_track(muxer, fmt, &mux_video, &mux_started,
@@ -743,11 +749,16 @@ int32_t watermelon_compress_video_ndk(
             } else if (out_idx >= 0) {
                 size_t ignored_cap = 0;
                 uint8_t *buf = AMediaCodec_getOutputBuffer(codecs.venc, (size_t)out_idx, &ignored_cap);
-                if (out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && !mux_started) {
+                if (!buf && out_info.size > 0) {
                     AMediaCodec_releaseOutputBuffer(codecs.venc, (size_t)out_idx, false);
-                    set_err(out, 6);
+                    set_err(out, 7);
                     goto fail_running;
                 }
+                if (out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && !mux_started) {
+                    held_video_idx = out_idx;
+                    held_video_info = out_info;
+                } else {
+                    held_video_idx = -1;
                 if (buf && out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && mux_started && mux_video >= 0) {
                     if (AMediaMuxer_writeSampleData(muxer, (size_t)mux_video, buf, &out_info) != AMEDIA_OK) {
                         AMediaCodec_releaseOutputBuffer(codecs.venc, (size_t)out_idx, false);
@@ -758,11 +769,18 @@ int32_t watermelon_compress_video_ndk(
                 }
                 AMediaCodec_releaseOutputBuffer(codecs.venc, (size_t)out_idx, false);
                 if (out_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) v_enc_eos = true;
+                }
             }
         }
         if (codecs.aenc && !a_enc_eos) {
             AMediaCodecBufferInfo out_info;
-            ssize_t out_idx = AMediaCodec_dequeueOutputBuffer(codecs.aenc, &out_info, timeout);
+            ssize_t out_idx;
+            if (held_audio_idx >= 0) {
+                out_idx = held_audio_idx;
+                out_info = held_audio_info;
+            } else {
+                out_idx = AMediaCodec_dequeueOutputBuffer(codecs.aenc, &out_info, timeout);
+            }
             if (out_idx == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
                 AMediaFormat *fmt = AMediaCodec_getOutputFormat(codecs.aenc);
                 if (!fmt || add_track(muxer, fmt, &mux_audio, &mux_started, mux_video) != 0) {
@@ -774,11 +792,16 @@ int32_t watermelon_compress_video_ndk(
             } else if (out_idx >= 0) {
                 size_t ignored_cap = 0;
                 uint8_t *buf = AMediaCodec_getOutputBuffer(codecs.aenc, (size_t)out_idx, &ignored_cap);
-                if (out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && !mux_started) {
+                if (!buf && out_info.size > 0) {
                     AMediaCodec_releaseOutputBuffer(codecs.aenc, (size_t)out_idx, false);
-                    set_err(out, 6);
+                    set_err(out, 7);
                     goto fail_running;
                 }
+                if (out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && !mux_started) {
+                    held_audio_idx = out_idx;
+                    held_audio_info = out_info;
+                } else {
+                    held_audio_idx = -1;
                 if (buf && out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && mux_started && mux_audio >= 0) {
                     if (AMediaMuxer_writeSampleData(muxer, (size_t)mux_audio, buf, &out_info) != AMEDIA_OK) {
                         AMediaCodec_releaseOutputBuffer(codecs.aenc, (size_t)out_idx, false);
@@ -788,6 +811,7 @@ int32_t watermelon_compress_video_ndk(
                 }
                 AMediaCodec_releaseOutputBuffer(codecs.aenc, (size_t)out_idx, false);
                 if (out_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) a_enc_eos = true;
+                }
             }
         }
 
