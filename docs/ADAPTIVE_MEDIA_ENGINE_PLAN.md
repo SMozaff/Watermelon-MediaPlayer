@@ -1,6 +1,6 @@
 # Watermelon Adaptive Media Engine — Development Plan
 
-**Status:** Phase 1 is merged (PR #106). The Phase 2 Rust runtime and bridge, Phase 3 experimental MP3 extraction (PRs #111 and #113), and Phase 4 experimental MP4 trimming (PR #115) are merged. The Rust engine is gated off by default; Android remains the default. Phase 5 native compression has not been implemented. Merging does not constitute acceptance: Phase 0 measured and physical-device evidence and Phase 2–4 validation remain open. See the phase records and [Phase 5 preparation](adaptive-media-engine/phase-5/README.md).
+**Status:** Phase 1 is merged (PR #106). The Phase 2 Rust runtime and bridge, Phase 3 experimental MP3 extraction (PRs #111 and #113), and Phase 4 experimental MP4 trimming (PR #115) are merged. Phase 5 native compression is implemented behind the internal Rust experimental gate (code/docs present), but **not validated, not accepted, and not released**: native downscaling, runtime compression validation, and formal acceptance remain outstanding. Phase 6 adaptive routing/settings/capability intelligence/controlled fallback is implemented in code on `phase-6/adaptive-engine-routing` (not validated/accepted). The Rust engine remains gated off by default; Android remains the default. Merging does not constitute acceptance: Phase 0 measured and physical-device evidence and Phase 2–6 validation remain open. See phase records under [adaptive-media-engine/](adaptive-media-engine/).
 
 **Prepared:** 2026-12-16.  
 **Repository:** [SMozaff/Watermelon-MediaPlayer](https://github.com/SMozaff/Watermelon-MediaPlayer).  
@@ -105,7 +105,7 @@ Phases are dependency ordered. Each stage is an independently reviewable PR or s
 | **3 — MP3 / PR-03** | Native decode/resample/downmix and MP3 encoder integration, stream writer | Output decodes and plays; mono/stereo/multichannel cases; cancellation passes |
 | **4 — Trim / PR-04** | Packet-level demux/remux with keyframe policy, timestamps, rotation and audio sync | Correct requested/actual ranges; audio/video remain synchronized |
 | **5 — Compress / PR-05** | Native codec selection, hardware MediaCodec path, configured software fallback | Correct profiles, output size/quality and bounded memory on target devices |
-| **6 — Adaptive settings / PR-06** | Phone/TV controls, capability probing, route reasons, safe retry policy and local job diagnostics | Auto/manual selection, persistence, TV navigation and fallback tests pass |
+| **6 — Adaptive settings / PR-06** | Phone/TV controls, capability probing, route reasons, safe retry policy and local job diagnostics | Implemented in code (not validated). Auto/manual selection, persistence, TV navigation and fallback tests remain required for acceptance. |
 | **7 — Native playback experiment / PR-07** | Local-video native playback prototype with separate player contract | A/V sync, seek, track, lifecycle, D-pad, PiP and device perf parity or keep experimental |
 | **8 — Release hardening / PR-08** | Security, codec licenses, reproducible artifact provenance, size/performance review | Release-candidate evidence and explicit owner approval |
 
