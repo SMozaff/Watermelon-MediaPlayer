@@ -54,6 +54,11 @@ data class MediaJobHistoryEntry(
     val processingPath: String? = null,
     val selectionReason: String? = null,
     val codecInfo: MediaCodecInfo? = null,
+    val initialEngineId: String? = null,
+    val attemptCount: Int = 0,
+    val fallbackReason: String? = null,
+    val attemptSummaries: List<EngineAttemptSummary> = emptyList(),
+    val finalFailureCategory: MediaFailureCategory? = null,
 )
 
 /** Read/write persistence for [MediaJobHistoryEntry] lists. Implementations must never throw out of [read]. */
@@ -178,6 +183,11 @@ class MediaJobHistory(
                     processingPath = job.processingPath?.storageId,
                     selectionReason = job.selectionReason?.storageId,
                     codecInfo = job.codecInfo,
+                    initialEngineId = job.initialEngineId?.storageId,
+                    attemptCount = job.attemptCount,
+                    fallbackReason = job.fallbackReason,
+                    attemptSummaries = job.attemptSummaries.takeLast(4),
+                    finalFailureCategory = job.finalFailureCategory ?: failed?.category,
                 )
                 if (existing == null) {
                     (listOf(record) + current)

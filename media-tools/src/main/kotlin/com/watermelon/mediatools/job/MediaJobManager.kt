@@ -2,9 +2,17 @@ package com.watermelon.mediatools.job
 
 import com.watermelon.common.util.FileLogger
 import com.watermelon.mediatools.engine.CompressionPreset
+import com.watermelon.mediatools.engine.EngineAvailabilityInfo
+import com.watermelon.mediatools.engine.EngineAvailabilityProvider
+import com.watermelon.mediatools.engine.EngineHealthStore
+import com.watermelon.mediatools.engine.EnginePreferenceResolver
+import com.watermelon.mediatools.engine.EngineRoutingPolicy
 import com.watermelon.mediatools.engine.EngineSelectionReason
+import com.watermelon.mediatools.engine.InMemoryEngineHealthStore
 import com.watermelon.mediatools.engine.MediaEngine
+import com.watermelon.mediatools.engine.MediaEngineAvailability
 import com.watermelon.mediatools.engine.MediaEngineEvent
+import com.watermelon.mediatools.engine.MediaEngineId
 import com.watermelon.mediatools.engine.MediaEnginePreference
 import com.watermelon.mediatools.engine.MediaEngineRegistry
 import com.watermelon.mediatools.engine.MediaEngineResult
@@ -17,6 +25,7 @@ import com.watermelon.mediatools.engine.MediaProcessingException
 import com.watermelon.mediatools.engine.MediaRequestValidation
 import com.watermelon.mediatools.engine.MediaWorkRequest
 import com.watermelon.mediatools.engine.MediaWorkSource
+import com.watermelon.mediatools.engine.PreferenceResolutionSource
 import com.watermelon.mediatools.engine.validate
 import com.watermelon.mediatools.output.MediaJobOutputStore
 import com.watermelon.mediatools.output.MediaOutputValidationException
@@ -125,6 +134,9 @@ class MediaJobManager(
     private val engineSelector: MediaEngineSelector = MediaEngineSelector(engineRegistry),
     /** Output duration probe used by trim validation; injectable for deterministic tests. */
     private val outputDurationReader: MediaOutputDurationReader = AndroidMediaOutputDurationReader(),
+    private val engineAvailabilityProvider: EngineAvailabilityProvider? = null,
+    private val engineHealthStore: EngineHealthStore = InMemoryEngineHealthStore(),
+    private val routingPolicyProvider: () -> EngineRoutingPolicy = { EngineRoutingPolicy.ProductionDefault },
 ) {
     class Phase0Hooks(
         val onCoroutineWorkStarted: (jobId: String) -> Unit = {},
@@ -154,6 +166,8 @@ class MediaJobManager(
         parameters: MediaOperationParameters,
         outputDisplayName: String,
         preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+        explicitRequestPreference: MediaEnginePreference? = null,
+        routingPolicyOverride: EngineRoutingPolicy? = null,
     ): String {
         val id = UUID.randomUUID().toString()
         val operation = operationFor(parameters)
@@ -167,6 +181,23 @@ class MediaJobManager(
             parameters = parameters,
             stagingDestination = stagingPath,
         )
+        val policySnapshot = routingPolicyOverride ?: routingPolicyProvider()
+        val resolved = EnginePreferenceResolver.resolve(
+            operation = operation,
+            explicitRequestPreference = explicitRequestPreference,
+            policy = policySnapshot.copy(
+                globalPreference = if (explicitRequestPreference == null && preference != MediaEnginePreference.AUTO) {
+                    // Backward-compatible path: legacy callers passed only `preference`.
+                    preference
+                } else policySnapshot.globalPreference,
+            ),
+        )
+        val effectivePreference = if (explicitRequestPreference == null && preference != MediaEnginePreference.AUTO && routingPolicyOverride == null) {
+            // Preserve legacy behavior for existing callers/tests that pass preference directly.
+            preference
+        } else {
+            resolved.requestedPreference
+        }
 
         val job = MediaJob(
             id = id,
@@ -179,10 +210,10 @@ class MediaJobManager(
             sourceSizeBytes = source.sizeBytes,
             targetSizeBytes = (parameters as? MediaOperationParameters.Compress.TargetSize)
                 ?.let { it.targetSizeMb * 1024L * 1024L },
-            requestedEnginePreference = preference,
+            requestedEnginePreference = effectivePreference,
         )
         _jobs.update { it + job }
-        FileLogger.i(TAG, "job submitted id=$id type=$type operation=$operation")
+        FileLogger.i(TAG, "job submitted id=$id type=$type operation=$operation pref=${effectivePreference.storageId} source=${resolved.source}")
 
         val validation = request.validate()
         if (validation is MediaRequestValidation.Invalid) {
@@ -193,7 +224,7 @@ class MediaJobManager(
 
         setState(id, MediaJobState.Running)
         startJobServiceIfNeeded()
-        executions[id] = scope.launch { runJob(request, preference) }
+        executions[id] = scope.launch { runJob(request, effectivePreference, policySnapshot) }
         return id
     }
 
@@ -205,6 +236,8 @@ class MediaJobManager(
         durationMs: Long? = null,
         sizeBytes: Long? = null,
         preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+        explicitRequestPreference: MediaEnginePreference? = null,
+        routingPolicyOverride: EngineRoutingPolicy? = null,
     ): String = submit(
         source = MediaWorkSource(
             uri = inputUri,
@@ -215,6 +248,8 @@ class MediaJobManager(
         parameters = MediaOperationParameters.ExtractMp3(bitrateKbps),
         outputDisplayName = originalDisplayName,
         preference = preference,
+        explicitRequestPreference = explicitRequestPreference,
+        routingPolicyOverride = routingPolicyOverride,
     )
 
     /** Convenience entry point for trimming. */
@@ -227,6 +262,8 @@ class MediaJobManager(
         durationMs: Long? = null,
         sizeBytes: Long? = null,
         preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+        explicitRequestPreference: MediaEnginePreference? = null,
+        routingPolicyOverride: EngineRoutingPolicy? = null,
     ): String = submit(
         source = MediaWorkSource(
             uri = inputUri,
@@ -237,6 +274,8 @@ class MediaJobManager(
         parameters = MediaOperationParameters.Trim(startMs, endMs, startIsVerifiedKeyframe),
         outputDisplayName = originalDisplayName,
         preference = preference,
+        explicitRequestPreference = explicitRequestPreference,
+        routingPolicyOverride = routingPolicyOverride,
     )
 
     /** Convenience entry point for preset compression. */
@@ -247,6 +286,8 @@ class MediaJobManager(
         durationMs: Long? = null,
         sizeBytes: Long? = null,
         preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+        explicitRequestPreference: MediaEnginePreference? = null,
+        routingPolicyOverride: EngineRoutingPolicy? = null,
     ): String = submit(
         source = MediaWorkSource(
             uri = inputUri,
@@ -257,6 +298,8 @@ class MediaJobManager(
         parameters = MediaOperationParameters.Compress.Preset(preset),
         outputDisplayName = originalDisplayName,
         preference = preference,
+        explicitRequestPreference = explicitRequestPreference,
+        routingPolicyOverride = routingPolicyOverride,
     )
 
     /** Convenience entry point for target-size compression. */
@@ -267,6 +310,8 @@ class MediaJobManager(
         durationMs: Long? = null,
         sizeBytes: Long? = null,
         preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+        explicitRequestPreference: MediaEnginePreference? = null,
+        routingPolicyOverride: EngineRoutingPolicy? = null,
     ): String = submit(
         source = MediaWorkSource(
             uri = inputUri,
@@ -277,6 +322,8 @@ class MediaJobManager(
         parameters = MediaOperationParameters.Compress.TargetSize(targetSizeMb),
         outputDisplayName = originalDisplayName,
         preference = preference,
+        explicitRequestPreference = explicitRequestPreference,
+        routingPolicyOverride = routingPolicyOverride,
     )
 
     /**
@@ -287,71 +334,232 @@ class MediaJobManager(
     private suspend fun runJob(
         request: MediaWorkRequest,
         preference: MediaEnginePreference,
+        policy: EngineRoutingPolicy = EngineRoutingPolicy.ProductionDefault,
     ) {
         val id = request.jobId
+        val attemptSummaries = mutableListOf<EngineAttemptSummary>()
+        var activeRequest = request
         try {
-            val selection = engineSelector.select(request, preference)
-            if (selection is MediaEngineSelection.Unavailable) {
-                updateJob(id) { it.copy(selectionReason = selection.reason) }
-                failJob(id, categoryFor(selection.reason), selection.message)
-                FileLogger.e(TAG, "job id=$id has no engine: ${selection.reason} ${selection.message}")
+            val initialSelection = engineSelector.select(activeRequest, preference, policy)
+            if (initialSelection is MediaEngineSelection.Unavailable) {
+                updateJob(id) { it.copy(selectionReason = initialSelection.reason, finalFailureCategory = categoryFor(initialSelection.reason)) }
+                failJob(id, categoryFor(initialSelection.reason), initialSelection.message)
+                FileLogger.e(TAG, "job id=$id has no engine: ${initialSelection.reason} ${initialSelection.message}")
                 return
             }
-            selection as MediaEngineSelection.Selected
+            initialSelection as MediaEngineSelection.Selected
 
-            val engine = selection.engine
+            var currentSelection = initialSelection
             updateJob(id) {
                 it.copy(
-                    effectiveEngineId = engine.id,
-                    selectionReason = selection.reason,
+                    effectiveEngineId = currentSelection.engine.id,
+                    initialEngineId = currentSelection.engine.id,
+                    selectionReason = currentSelection.reason,
+                    attemptCount = 0,
                 )
             }
 
-            // Phase 0 seam: marks the boundary where actual processing starts for every
-            // operation, after selection/capability probing. Benchmark timing therefore
-            // starts at the same pipeline stage it did before the engine refactor.
-            phase0Hooks.onCoroutineWorkStarted(id)
+            var attempt = 1
+            while (true) {
+                val engine = currentSelection.engine
+                val startedAt = System.currentTimeMillis()
+                updateJob(id) {
+                    it.copy(
+                        effectiveEngineId = engine.id,
+                        selectionReason = if (attempt == 1) currentSelection.reason else EngineSelectionReason.FALLBACK_SELECTED,
+                        attemptCount = attempt,
+                        fallbackReason = if (attempt > 1) attemptSummaries.lastOrNull()?.failureCategory else null,
+                        attemptSummaries = attemptSummaries.toList(),
+                    )
+                }
+                phase0Hooks.onCoroutineWorkStarted(id)
+                try {
+                    val result = engine.execute(activeRequest) { event -> onEngineEvent(id, event) }
+                    phase0Hooks.onProcessingFinished(id)
+                    val endedAt = System.currentTimeMillis()
+                    attemptSummaries += EngineAttemptSummary(
+                        engineId = engine.id.storageId,
+                        status = "success",
+                        startedAtEpochMs = startedAt,
+                        endedAtEpochMs = endedAt,
+                    )
+                    engineHealthStore.recordSuccess(engine.id, activeRequest.operation)
+                    if (result.engineId != engine.id) {
+                        FileLogger.w(TAG, "engine id mismatch for job id=$id selected=${engine.id} reported=${result.engineId}")
+                    }
+                    updateJob(id) {
+                        it.copy(
+                            effectiveEngineId = result.engineId,
+                            processingPath = result.processingPath,
+                            codecInfo = result.codecInfo,
+                            attemptCount = attempt,
+                            attemptSummaries = attemptSummaries.toList(),
+                            fallbackReason = if (attempt > 1) it.fallbackReason else null,
+                        )
+                    }
+                    finishJob(activeRequest, result)
+                    return
+                } catch (cancellation: CancellationException) {
+                    val endedAt = System.currentTimeMillis()
+                    attemptSummaries += EngineAttemptSummary(
+                        engineId = engine.id.storageId,
+                        status = "cancelled",
+                        failureCategory = MediaFailureCategory.CANCELLED.name,
+                        startedAtEpochMs = startedAt,
+                        endedAtEpochMs = endedAt,
+                    )
+                    updateJob(id) { it.copy(attemptCount = attempt, attemptSummaries = attemptSummaries.toList()) }
+                    failCleanup(id)
+                    setStateIfNotTerminal(id, MediaJobState.Cancelled)
+                    FileLogger.i(TAG, "job cancelled id=$id")
+                    throw cancellation
+                } catch (failure: Throwable) {
+                    phase0Hooks.onProcessingFinished(id)
+                    val endedAt = System.currentTimeMillis()
+                    val normalized = normalizeFailure(failure)
+                    attemptSummaries += EngineAttemptSummary(
+                        engineId = engine.id.storageId,
+                        status = "failed",
+                        failureCategory = normalized.category.name,
+                        failureMessage = normalized.message,
+                        startedAtEpochMs = startedAt,
+                        endedAtEpochMs = endedAt,
+                    )
+                    engineHealthStore.recordFailure(engine.id, activeRequest.operation, normalized.category)
+                    updateJob(id) {
+                        it.copy(
+                            attemptCount = attempt,
+                            attemptSummaries = attemptSummaries.toList(),
+                            finalFailureCategory = normalized.category,
+                            fallbackReason = if (attempt > 1) it.fallbackReason else null,
+                        )
+                    }
 
-            val result = engine.execute(request) { event -> onEngineEvent(id, event) }
-            phase0Hooks.onProcessingFinished(id)
+                    val canFallback = shouldFallback(
+                        attempt = attempt,
+                        failureCategory = normalized.category,
+                        preference = preference,
+                        policy = policy,
+                    )
+                    if (!canFallback) {
+                        failJob(id, normalized.category, normalized.message ?: "Media processing failed")
+                        FileLogger.e(TAG, "job failed id=$id category=${normalized.category}", failure)
+                        return
+                    }
 
-            if (result.engineId != engine.id) {
-                FileLogger.w(
-                    TAG,
-                    "engine id mismatch for job id=$id selected=${engine.id} reported=${result.engineId}",
-                )
+                    // Fallback: confirm job still active, cleanup previous staging, pick alternate.
+                    val currentJob = _jobs.value.firstOrNull { it.id == id }
+                    if (currentJob == null || isTerminal(currentJob.state)) {
+                        outputFileStore.deleteStaging(activeRequest.stagingDestination)
+                        return
+                    }
+                    outputFileStore.deleteStaging(activeRequest.stagingDestination)
+
+                    val alternate = selectFallbackEngine(
+                        request = activeRequest,
+                        preference = preference,
+                        policy = policy,
+                        failedEngineId = engine.id,
+                    )
+                    if (alternate == null) {
+                        failJob(id, normalized.category, normalized.message ?: "Media processing failed")
+                        FileLogger.e(TAG, "job failed id=$id category=${normalized.category} (no fallback engine)", failure)
+                        return
+                    }
+                    // Fresh unique staging destination for fallback attempt.
+                    val fallbackName = File(activeRequest.stagingDestination).nameWithoutExtension + "_fallback" + attempt
+                    val fallbackExt = File(activeRequest.stagingDestination).extension
+                    val fallbackPath = outputFileStore.stagingPathFor(activeRequest.operation.toJobType(), "$fallbackName.$fallbackExt")
+                    activeRequest = activeRequest.copy(stagingDestination = fallbackPath, jobId = id)
+                    updateJob(id) {
+                        it.copy(
+                            outputPath = fallbackPath,
+                            fallbackReason = normalized.category.name,
+                            selectionReason = EngineSelectionReason.FALLBACK_SELECTED,
+                        )
+                    }
+                    currentSelection = alternate
+                    attempt += 1
+                    FileLogger.w(TAG, "job id=$id falling back from ${engine.id} to ${alternate.engine.id} after ${normalized.category}")
+                    continue
+                }
             }
-            updateJob(id) {
-                it.copy(
-                    effectiveEngineId = result.engineId,
-                    processingPath = result.processingPath,
-                    codecInfo = result.codecInfo,
-                )
-            }
-            finishJob(request, result)
         } catch (cancellation: CancellationException) {
             failCleanup(id)
             setStateIfNotTerminal(id, MediaJobState.Cancelled)
             FileLogger.i(TAG, "job cancelled id=$id")
             throw cancellation
-        } catch (failure: MediaProcessingException) {
-            failJob(id, failure.category, failure.message ?: "Media processing failed")
-            FileLogger.e(TAG, "job failed id=$id category=${failure.category}", failure)
-        } catch (failure: LinkageError) {
-            // A third-party codec/encoder class failing to link must fail this job, not take
-            // down the process. Deliberately do not catch VirtualMachineError.
-            failJob(id, MediaFailureCategory.ENCODER_FAILED, "Media encoder is unavailable on this device")
-            FileLogger.e(TAG, "job id=$id encoder linkage failed", failure)
-        } catch (failure: Exception) {
-            failJob(id, MediaFailureCategory.UNKNOWN, failure.message ?: "Media processing failed")
-            FileLogger.e(TAG, "job failed id=$id", failure)
         } finally {
             executions.remove(id)
         }
     }
 
+    private data class NormalizedFailure(val category: MediaFailureCategory, val message: String?)
+
+    private fun normalizeFailure(failure: Throwable): NormalizedFailure = when (failure) {
+        is MediaProcessingException -> NormalizedFailure(failure.category, failure.message)
+        is LinkageError -> NormalizedFailure(MediaFailureCategory.ENCODER_FAILED, "Media engine is unavailable on this device")
+        else -> NormalizedFailure(MediaFailureCategory.UNKNOWN, failure.message ?: "Media processing failed")
+    }
+
+    private fun shouldFallback(
+        attempt: Int,
+        failureCategory: MediaFailureCategory,
+        preference: MediaEnginePreference,
+        policy: EngineRoutingPolicy,
+    ): Boolean {
+        if (attempt != 1) return false
+        if (!policy.autoFallbackEnabled) return false
+        return when (failureCategory) {
+            MediaFailureCategory.CODEC_UNAVAILABLE,
+            MediaFailureCategory.CODEC_INIT_FAILED,
+            MediaFailureCategory.ENGINE_UNAVAILABLE -> true
+            MediaFailureCategory.TRANSFORM_FAILED,
+            MediaFailureCategory.ENCODER_FAILED,
+            MediaFailureCategory.MUXER_FAILED,
+            MediaFailureCategory.UNSUPPORTED_AUDIO_FORMAT,
+            MediaFailureCategory.UNSUPPORTED_CHANNEL_LAYOUT,
+            MediaFailureCategory.UNSUPPORTED_PCM_FORMAT,
+            MediaFailureCategory.SOURCE_UNSUPPORTED -> true
+            MediaFailureCategory.CANCELLED,
+            MediaFailureCategory.PERMISSION_DENIED,
+            MediaFailureCategory.STORAGE_FULL,
+            MediaFailureCategory.SOURCE_CORRUPT,
+            MediaFailureCategory.INVALID_REQUEST,
+            MediaFailureCategory.OUTPUT_PUBLISH_FAILED,
+            MediaFailureCategory.UNKNOWN -> false
+            else -> false
+        }
+    }
+
+    private suspend fun selectFallbackEngine(
+        request: MediaWorkRequest,
+        preference: MediaEnginePreference,
+        policy: EngineRoutingPolicy,
+        failedEngineId: MediaEngineId,
+    ): MediaEngineSelection.Selected? {
+        // For explicit preference, alternate only when fallback policy is enabled (checked by caller)
+        // and alternate is compatible.
+        val candidates = engineRegistry.engines.filter { it.id != failedEngineId }
+        for (engine in candidates) {
+            val availability = engineAvailabilityProvider?.availability(engine.id)
+            if (availability != null && availability.availability != MediaEngineAvailability.AVAILABLE) continue
+            if (engine.availability != MediaEngineAvailability.AVAILABLE) continue
+            if (engine.id == MediaEngineId.RUST_NATIVE && !policy.rustExperimentalEnabled) continue
+            val capability = runCatching { engine.evaluate(request) }.getOrNull() ?: continue
+            if (capability.status == EngineCapabilityStatus.UNSUPPORTED) continue
+            return MediaEngineSelection.Selected(
+                engine = engine,
+                reason = EngineSelectionReason.FALLBACK_SELECTED,
+                capability = capability,
+            )
+        }
+        return null
+    }
+
     /** Marks the job failed and removes its staging output. Safe after cancellation. */
     private fun failJob(id: String, category: MediaFailureCategory, reason: String) {
+        updateJob(id) { it.copy(finalFailureCategory = category) }
         failCleanup(id)
         setStateIfNotTerminal(id, MediaJobState.Failed(reason, category))
     }
