@@ -9,7 +9,7 @@
 - [x] Real Rust MP3 extraction path exists (no mock output).
 - [x] Uses manager-owned staging path; no MediaStore publish from Rust.
 - [x] Android/Java-LAME MP3 path retained as default production path.
-- [x] RustMediaEngine is MP3-only and reports unsupported for trim/compress.
+- [x] RustMediaEngine supports the experimental MP3 path. Phase 4 subsequently added experimental trim support; compression remains unsupported.
 - [x] ABI extended additively; existing Phase 2 stream ABI preserved.
 - [x] Descriptor ownership follows duplicate+detach handoff.
 - [x] Cancellation/error mapping returns structured failures; cancellation is distinct.

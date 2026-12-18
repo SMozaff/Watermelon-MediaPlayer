@@ -1,6 +1,6 @@
 # Watermelon Adaptive Media Engine — Development Plan
 
-**Status:** Phase 1 is implemented and merged (PR #106, `main` `c1620bc`). Phase 2 (Rust media runtime + Android bridge, test operation only) is implemented on its phase-2 branch with local host/JVM test evidence; acceptance remains incomplete pending exact-candidate CI/emulator/device evidence (see `docs/adaptive-media-engine/phase-2/`). Phase 3 (real Rust-native MP3 extraction, Android engine still default, Rust engine not registered by default) is implemented in code on `phase-3/native-mp3-extraction`; not device-validated/accepted/released (see `docs/adaptive-media-engine/phase-3/`). Phase 0 physical-device/benchmark evidence remains open.
+**Status:** Phase 1 is merged (PR #106). The Phase 2 Rust runtime and bridge, Phase 3 experimental MP3 extraction (PRs #111 and #113), and Phase 4 experimental MP4 trimming (PR #115) are merged. The Rust engine is gated off by default; Android remains the default. Phase 5 native compression has not been implemented. Merging does not constitute acceptance: Phase 0 measured and physical-device evidence and Phase 2–4 validation remain open. See the phase records and [Phase 5 preparation](adaptive-media-engine/phase-5/README.md).
 
 **Prepared:** 2026-12-16.  
 **Repository:** [SMozaff/Watermelon-MediaPlayer](https://github.com/SMozaff/Watermelon-MediaPlayer).  

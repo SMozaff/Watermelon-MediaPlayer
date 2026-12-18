@@ -4,8 +4,10 @@
 //! keyframe-aligned stream copy. No decode/re-encode. Unsupported cases return
 //! structured errors (no silent transcode/fallback).
 
-use std::fs::File;
-use std::io::{BufReader, BufWriter};
+use std::fs::{File, OpenOptions};
+use std::io::{BufReader, BufWriter, Write};
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -69,9 +71,20 @@ pub fn run_trim_stream_copy(
 
     sink.emit(&progress_event(ProgressPhase::Preparing, Some(0)));
     let input_bytes = input_len;
+    let input_metadata = input_file.metadata().map_err(|_| NativeError::ReadFailed)?;
     let size = input_len;
     let reader = BufReader::new(input_file);
     let mut mp4_reader = Mp4Reader::read_header(reader, size).map_err(map_mp4_err)?;
+
+    // The writer cannot preserve movie metadata, edit lists, or fragment layout.
+    // Fail closed rather than silently changing the source's presentation.
+    if mp4_reader.moov.meta.is_some()
+        || mp4_reader.moov.udta.is_some()
+        || mp4_reader.moov.mvex.is_some()
+        || mp4_reader.moov.mvhd.matrix != Default::default()
+    {
+        return Err(NativeError::UnsupportedInput);
+    }
 
     let mut plans: Vec<TrackPlan> = Vec::new();
     let mut video_codec = None;
@@ -80,6 +93,13 @@ pub fn run_trim_stream_copy(
 
     // Select supported tracks. Unsupported present tracks are rejected explicitly.
     for track in mp4_reader.tracks().values() {
+        if track.trak.edts.is_some()
+            || track.trak.meta.is_some()
+            || track.trak.tkhd.matrix != Default::default()
+            || !track.trafs.is_empty()
+        {
+            return Err(NativeError::UnsupportedInput);
+        }
         let track_type = track.track_type().map_err(map_mp4_err)?;
         let media_type = track.media_type().map_err(map_mp4_err)?;
         match (&track_type, &media_type) {
@@ -167,13 +187,45 @@ pub fn run_trim_stream_copy(
         ));
     }
 
+    // The vendored writer constructs timelines from durations and ignores
+    // Mp4Sample.start_time. It cannot represent different initial track offsets.
+    // Compare exact rational timestamps, without lossy millisecond rounding.
+    let first = &plans[0];
+    let first_ticks = sample_start_time(&mut mp4_reader, first.track_id, first.start_sample_id)?;
+    for plan in plans.iter().skip(1) {
+        let ticks = sample_start_time(&mut mp4_reader, plan.track_id, plan.start_sample_id)?;
+        if u128::from(ticks) * u128::from(first.timescale)
+            != u128::from(first_ticks) * u128::from(plan.timescale)
+        {
+            return Err(NativeError::UnsupportedInput);
+        }
+    }
+
     if cancel.load(Ordering::SeqCst) {
         return Err(NativeError::Cancelled);
     }
     sink.emit(&progress_event(ProgressPhase::Processing, Some(5)));
 
     // Build writer.
-    let out_file = File::create(Path::new(staging_path)).map_err(|_| NativeError::WriteFailed)?;
+    let out_file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(Path::new(staging_path))
+        .map_err(|_| NativeError::WriteFailed)?;
+    #[cfg(unix)]
+    {
+        let output_metadata = out_file.metadata().map_err(|_| NativeError::WriteFailed)?;
+        if input_metadata.dev() == output_metadata.dev() && input_metadata.ino() == output_metadata.ino() {
+            return Err(NativeError::InvalidRequest("staging destination aliases the source".to_string()));
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = input_metadata;
+        return Err(NativeError::UnsupportedInput);
+    }
+    out_file.set_len(0).map_err(|_| NativeError::WriteFailed)?;
     let writer = BufWriter::new(out_file);
     let mut mp4_writer = Mp4Writer::write_start(
         writer,
@@ -239,6 +291,7 @@ pub fn run_trim_stream_copy(
     }
 
     mp4_writer.write_end().map_err(map_mp4_err)?;
+    mp4_writer.into_writer().flush().map_err(|_| NativeError::WriteFailed)?;
     sink.emit(&progress_event(ProgressPhase::Finalizing, Some(100)));
 
     let output_bytes = std::fs::metadata(staging_path)
