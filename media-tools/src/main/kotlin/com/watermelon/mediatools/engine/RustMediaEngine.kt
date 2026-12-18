@@ -3,6 +3,7 @@ package com.watermelon.mediatools.engine
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import com.watermelon.rustnativebridge.AndroidContentSourceBridge
 import com.watermelon.rustnativebridge.BridgeOutcome
 import com.watermelon.rustnativebridge.JnaRustNativeBridge
@@ -101,11 +102,11 @@ class RustMediaEngine @JvmOverloads constructor(
         return if (looksMp4) {
             EngineCapability.supported(
                 "engine=rust_native",
-            "operation=trim",
-            "mode=stream_copy",
-            "container=mp4",
-            "video=h264",
-            "audio=aac",
+                "operation=trim",
+                "mode=stream_copy",
+                "container=mp4",
+                "video=h264",
+                "audio=aac",
             )
         } else {
             EngineCapability.unsupported(
@@ -170,6 +171,7 @@ class RustMediaEngine @JvmOverloads constructor(
                 }
                 is BridgeOutcome.OperationDone -> throw MediaProcessingException(MediaFailureCategory.ENGINE_UNAVAILABLE, "unexpected native result type")
                 is BridgeOutcome.TrimDone -> throw MediaProcessingException(MediaFailureCategory.ENGINE_UNAVAILABLE, "unexpected native result type")
+                is BridgeOutcome.CompressDone -> throw MediaProcessingException(MediaFailureCategory.ENGINE_UNAVAILABLE, "unexpected native result type")
                 is BridgeOutcome.OperationFailed -> throw MediaProcessingException(mapError(outcome.errorCode), outcome.message.ifBlank { "native mp3 extraction failed" })
             }
         } catch (ce: CancellationException) {
@@ -240,6 +242,7 @@ class RustMediaEngine @JvmOverloads constructor(
                 }
                 is BridgeOutcome.Mp3Done -> throw MediaProcessingException(MediaFailureCategory.ENGINE_UNAVAILABLE, "unexpected native result type")
                 is BridgeOutcome.OperationDone -> throw MediaProcessingException(MediaFailureCategory.ENGINE_UNAVAILABLE, "unexpected native result type")
+                is BridgeOutcome.CompressDone -> throw MediaProcessingException(MediaFailureCategory.ENGINE_UNAVAILABLE, "unexpected native result type")
                 is BridgeOutcome.OperationFailed -> throw MediaProcessingException(mapError(outcome.errorCode), outcome.message.ifBlank { "native trim failed" })
             }
         } catch (ce: CancellationException) {
@@ -334,6 +337,14 @@ class RustMediaEngine @JvmOverloads constructor(
                 EngineCapabilityReasonCode.INVALID_PARAMETERS,
                 "COMPRESS params required",
             )
+        // The NDK codec introspection APIs this path needs were added in API 28.
+        // The app still supports API 24 for all other operations; this one fails closed.
+        if (Build.VERSION.SDK_INT < 28) {
+            return EngineCapability.unsupported(
+                EngineCapabilityReasonCode.ENCODER_UNAVAILABLE,
+                "Phase 5 native compression requires API 28 or later",
+            )
+        }
         if (params is MediaOperationParameters.Compress.TargetSize && params.targetSizeMb <= 0) {
             return EngineCapability.unsupported(
                 EngineCapabilityReasonCode.INVALID_PARAMETERS,
@@ -385,6 +396,12 @@ class RustMediaEngine @JvmOverloads constructor(
     ): MediaEngineResult {
         val params = request.parameters as? MediaOperationParameters.Compress
             ?: throw MediaProcessingException(MediaFailureCategory.INVALID_REQUEST, "COMPRESS parameters required")
+        if (Build.VERSION.SDK_INT < 28) {
+            throw MediaProcessingException(
+                MediaFailureCategory.CODEC_UNAVAILABLE,
+                "Phase 5 native compression requires API 28 or later",
+            )
+        }
         val uri = runCatching { Uri.parse(request.source.uri) }.getOrNull()
             ?: throw MediaProcessingException(MediaFailureCategory.INVALID_REQUEST, "invalid source uri")
         val info = readNativeSourceInfo(uri)

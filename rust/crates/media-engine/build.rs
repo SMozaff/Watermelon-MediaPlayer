@@ -28,8 +28,14 @@ fn main() {
     let mut ndk = cc::Build::new();
     ndk.file("third_party/ndk_compress.c").warnings(false);
     ndk.compile("ndk_compress");
-    if cfg!(target_os = "android") {
+    // build.rs runs on the host, so cfg!(target_os) would test the wrong OS.
+    // Cargo exports the actual target OS for cross-compilation.
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if target_os == "android" {
         println!("cargo:rustc-link-lib=mediandk");
+        // dlsym resolves API-28-only codec introspection symbols at runtime
+        // while the library remains loadable on the minSdk 24 baseline.
+        println!("cargo:rustc-link-lib=dl");
         println!("cargo:rustc-link-lib=log");
     }
     println!("cargo:rerun-if-changed=third_party/ndk_compress.c");

@@ -35,6 +35,10 @@ This native path is deliberately narrower than the Media3 production compressor:
 - Rotation must be 0/90/180/270 degrees; the value is passed to `AMediaMuxer_setOrientationHint`.
   Unknown rotation, unsupported codecs, unknown dimensions, non-even dimensions and codecs
   that cannot provide NV12 byte buffers fail with structured errors.
+- The operation requires Android API 28 or later because `AMediaCodec_getInputFormat` and
+  `AMediaCodec_getName` were added there. Those symbols are resolved with `dlsym` so the
+  library still loads on the app's unchanged minSdk 24 baseline; direct calls on older devices
+  report unsupported instead of failing library load. App capability checks also reject API < 28.
 - Preset bitrates come from the shared `CompressionPreset` values. Target-size jobs reuse
   `buildTargetSizePlan`; the native layer validates a positive target, bounded one-pass work
   and final output size (5% tolerance), and the job manager still enforces the source/output
@@ -43,8 +47,13 @@ This native path is deliberately narrower than the Media3 production compressor:
   names (`OMX.google.*`, `OMX.androw.*`, `c2.android.*`, `android.aac`) report false.
   The path is never claimed as hardware without that evidence.
 - No second representation, sidecar, MediaStore write, source deletion/overwrite or durable
-  job state. The engine writes only to the manager-owned staging file. Pre-truncation alias
-  checks cover both path and descriptor inputs.
+  job state. The engine writes only to the manager-owned staging file. The native shim opens
+  staging without truncation, checks the opened inode against the source descriptor, and only
+  then calls `ftruncate`; `O_NOFOLLOW` rejects a staging symlink race. Rust also checks path
+  and descriptor aliases before the C call.
+- Finalized output is reopened with `AMediaExtractor` and checked for exactly one AVC video
+  track, the expected AAC audio track when the source has audio, no unknown tracks, and a
+  duration within 10% of the source. Failures delete staging and return structured errors.
 
 ## Experimental gate (default OFF)
 
