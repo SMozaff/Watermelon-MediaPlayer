@@ -3,7 +3,7 @@
  * (-mgeneral-regs-only). */
 #include "kernels_body.h"
 
-#if defined(__aarch64__) && defined(__ARM_NEON) &&                             \
+#if !defined(SHINE_PORTABLE) && defined(__aarch64__) && defined(__ARM_NEON) &&                             \
     (defined(__clang__) || __GNUC__ >= 9)
 typedef int32_t lanes4_t __attribute__((vector_size(16)));
 typedef int64_t wide4_t __attribute__((vector_size(32)));
