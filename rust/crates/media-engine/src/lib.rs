@@ -13,6 +13,7 @@
 //! and passes a file descriptor; the runtime borrows it for the duration of the operation.
 
 pub mod abi;
+pub mod compress;
 pub mod error;
 pub mod events;
 pub mod ffi;

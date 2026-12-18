@@ -107,23 +107,26 @@ class WatermelonApplication : Application() {
         // (instead of letting MediaJobManager use its in-memory default) is what makes recent
         // outcomes survive a normal app restart.
         //
-        // Phase 3: RustMediaEngine is real (MP3 extraction only) but NOT registered by default.
-        // The Android engine remains the production default and AUTO selection result.
+        // Phase 3/4: RustMediaEngine (MP3 extraction + MP4 trim) and Phase 5 experimental native
+        // compression are NOT registered by default. Android/Media3 remains the production
+        // default and AUTO selection result.
         //
-        // Internal experimental gate (default OFF, no UI).
+        // Internal experimental gate for all Rust native operations (default OFF, no UI).
         // Enable (debug/internal validation only):
-        //   adb shell run-as <applicationId> touch files/enable_rust_mp3_engine
+        //   adb shell run-as <applicationId> touch files/enable_rust_native_engine
         // Disable:
-        //   adb shell run-as <applicationId> rm -f files/enable_rust_mp3_engine
+        //   adb shell run-as <applicationId> rm -f files/enable_rust_native_engine
+        // The historical Phase 3 marker file and pref below are still honored.
         // Optional pref (no UI): watermelon_prefs boolean "internal_rust_mp3_engine_enabled"=true.
         // When enabled, the Rust engine is registered (after Android) so AUTO still picks Android,
         // but explicit RUST_NATIVE selection / direct registry use can reach it.
-        val rustMp3Enabled = File(filesDir, "enable_rust_mp3_engine").exists() ||
+        val rustNativeEnabled = File(filesDir, "enable_rust_native_engine").exists() ||
+            File(filesDir, "enable_rust_mp3_engine").exists() ||
             getSharedPreferences("watermelon_prefs", MODE_PRIVATE)
                 .getBoolean("internal_rust_mp3_engine_enabled", false)
         val engines = buildList<com.watermelon.mediatools.engine.MediaEngine> {
             add(AndroidMediaEngine(applicationContext))
-            if (rustMp3Enabled) {
+            if (rustNativeEnabled) {
                 add(com.watermelon.mediatools.engine.RustMediaEngine(applicationContext))
             }
         }

@@ -43,5 +43,19 @@ sealed interface BridgeOutcome {
         val cancelled: Boolean,
     ) : BridgeOutcome
 
+    data class CompressDone(
+        val inputBytes: Long,
+        val outputBytes: Long,
+        val durationMs: Long?,
+        val width: Int,
+        val height: Int,
+        val videoBitrateBps: Int,
+        val audioBitrateBps: Int,
+        val usedHardware: Boolean,
+        val videoEncoderName: String?,
+        val audioEncoderName: String?,
+        val cancelled: Boolean,
+    ) : BridgeOutcome
+
     data class OperationFailed(val errorCode: Int, val message: String) : BridgeOutcome
 }

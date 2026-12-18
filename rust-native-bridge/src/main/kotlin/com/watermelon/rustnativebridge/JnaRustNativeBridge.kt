@@ -39,6 +39,20 @@ interface Phase2NativeLib : Library {
         startIsVerifiedKeyframe: Int,
     ): Int
     fun phase4_copy_last_trim_result(session: Pointer?, out: Phase4TrimResultStruct.ByReference): Int
+    fun phase5_run_compress(
+        session: Pointer?,
+        input: String?,
+        fd: Int,
+        staging: String?,
+        mode: Int,
+        videoBitrateBps: Int,
+        audioBitrateBps: Int,
+        targetSizeMb: Int,
+        sourceDurationMs: Long,
+        sourceSizeBytes: Long,
+        rotationDegrees: Int,
+    ): Int
+    fun phase5_copy_last_compress_result(session: Pointer?, out: Phase5CompressResultStruct.ByReference): Int
     fun phase2_copy_last_error(session: Pointer?, out: ByteArray, capacity: Int): Int
 }
 
@@ -85,6 +99,28 @@ open class Phase4TrimResultStruct : Structure() {
     @JvmField var actual_end_ms: Long = -1
     @JvmField var cancelled: Int = 0
     class ByReference : Phase4TrimResultStruct(), Structure.ByReference
+}
+
+@Structure.FieldOrder(
+    "status", "error_code", "input_bytes", "output_bytes",
+    "duration_ms", "width", "height", "video_bitrate_bps", "audio_bitrate_bps",
+    "used_hardware", "cancelled", "video_encoder_name", "audio_encoder_name",
+)
+open class Phase5CompressResultStruct : Structure() {
+    @JvmField var status: Int = 0
+    @JvmField var error_code: Int = 0
+    @JvmField var input_bytes: Long = 0
+    @JvmField var output_bytes: Long = 0
+    @JvmField var duration_ms: Long = -1
+    @JvmField var width: Int = 0
+    @JvmField var height: Int = 0
+    @JvmField var video_bitrate_bps: Int = 0
+    @JvmField var audio_bitrate_bps: Int = 0
+    @JvmField var used_hardware: Int = 0
+    @JvmField var cancelled: Int = 0
+    @JvmField var video_encoder_name: ByteArray = ByteArray(128)
+    @JvmField var audio_encoder_name: ByteArray = ByteArray(128)
+    class ByReference : Phase5CompressResultStruct(), Structure.ByReference
 }
 
 /**
@@ -138,6 +174,23 @@ class JnaRustNativeBridge(
         startIsVerifiedKeyframe: Boolean,
     ): Int = lib.phase4_run_trim(ptr(session), input, fd, staging, startMs, endMs, if (startIsVerifiedKeyframe) 1 else 0)
 
+    override fun runCompress(
+        session: Long,
+        input: String?,
+        fd: Int,
+        staging: String,
+        mode: Int,
+        videoBitrateBps: Int,
+        audioBitrateBps: Int,
+        targetSizeMb: Int,
+        sourceDurationMs: Long,
+        sourceSizeBytes: Long,
+        rotationDegrees: Int,
+    ): Int = lib.phase5_run_compress(
+        ptr(session), input, fd, staging, mode, videoBitrateBps, audioBitrateBps,
+        targetSizeMb, sourceDurationMs, sourceSizeBytes, rotationDegrees,
+    )
+
     override fun lastResult(session: Long): BridgeOutcome.OperationDone? {
         val p = ptr(session) ?: return null
         val r = Phase2ResultStruct.ByReference()
@@ -177,6 +230,31 @@ class JnaRustNativeBridge(
             requestedEndMs = r.requested_end_ms,
             actualStartMs = r.actual_start_ms,
             actualEndMs = r.actual_end_ms,
+            cancelled = r.cancelled != 0 || r.status == 2,
+        )
+    }
+
+    override fun lastCompressResult(session: Long): BridgeOutcome.CompressDone? {
+        val p = ptr(session) ?: return null
+        val r = Phase5CompressResultStruct.ByReference()
+        if (lib.phase5_copy_last_compress_result(p, r) != 0) return null
+        r.read()
+        fun name(bytes: ByteArray): String? {
+            val end = bytes.indexOf(0)
+            val value = bytes.copyOf(if (end >= 0) end else bytes.size).toString(Charsets.UTF_8)
+            return value.takeIf { it.isNotEmpty() }
+        }
+        return BridgeOutcome.CompressDone(
+            inputBytes = r.input_bytes,
+            outputBytes = r.output_bytes,
+            durationMs = if (r.duration_ms >= 0) r.duration_ms else null,
+            width = r.width,
+            height = r.height,
+            videoBitrateBps = r.video_bitrate_bps,
+            audioBitrateBps = r.audio_bitrate_bps,
+            usedHardware = r.used_hardware != 0,
+            videoEncoderName = name(r.video_encoder_name),
+            audioEncoderName = name(r.audio_encoder_name),
             cancelled = r.cancelled != 0 || r.status == 2,
         )
     }

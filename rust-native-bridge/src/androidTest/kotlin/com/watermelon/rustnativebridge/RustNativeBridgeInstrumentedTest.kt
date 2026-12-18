@@ -16,7 +16,7 @@ class RustNativeBridgeInstrumentedTest {
     fun contentUri_crosses_kotlin_jna_rust_and_returns_exact_digest() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val bridge = RustNativeBridge(JnaRustNativeBridge())
-        assertEquals(2, bridge.abiVersionChecked())
+        assertEquals(3, bridge.abiVersionChecked())
         val session = bridge.createSession()
         val staging = File(context.cacheDir, "phase2-native-staging.bin").also { it.delete() }
         try {

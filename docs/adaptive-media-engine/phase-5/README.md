@@ -1,22 +1,93 @@
-# Phase 5 — Native Compression Preparation
+# Phase 5 — Experimental Native Compression (implementation snapshot)
 
-Phase 5 native compression is not implemented. The owner has authorized implementation to proceed while prior validation remains deferred; this is not phase acceptance or release approval.
+Phase 5 native compression is implemented behind the existing internal Rust-native
+experimental gate. This is **implementation/integration evidence only**: it is not
+phase acceptance, device validation, performance validation, legal approval or
+release approval.
 
-## Starting point
+## What is implemented
 
-The merged Rust engine exposes experimental MP3 extraction and MP4 stream-copy trimming behind an internal gate that defaults off. `COMPRESS` remains unsupported by that engine. The existing Android/Media3 compressor remains the production default. Continue using the Phase 1 engine contract, shared job manager, private staging and output store; retain the existing subtitle/synchronization runtime.
+- `watermelon-media-engine` exports `phase5_run_compress` / `phase5_copy_last_compress_result`
+  (ABI version **3**). The operation runs inline on the caller thread through the
+  existing registry-backed session state machine, with cooperative cancellation,
+  panic containment, structured `NativeError` codes and one terminal outcome.
+- Android builds compile `third_party/ndk_compress.c` via the existing `cc` build step and
+  link the platform `libmediandk` / `liblog` libraries. The shim performs a real
+  `AMediaExtractor` → `AMediaCodec` decode → `AMediaCodec` encode → `AMediaMuxer`
+  transcode. No rename, copy, mock or placeholder output is produced.
+- Kotlin/JNA bridge has matching structs and result mapping; `RustMediaEngine` now reports
+  `COMPRESS` capability and executes it. `AndroidContentSourceBridge` transfers a duplicated
+  descriptor for `content://` inputs, so the native path accepts the same descriptor boundary
+  as the existing MP3/trim operations.
+- Production behavior is unchanged: `AndroidMediaEngine`/Media3 remains first in the registry,
+  AUTO selection still picks Android, and there is no silent cross-engine retry.
 
-## Implementation scope
+## Conservative support boundary
 
-- Probe actual decoder/encoder capabilities per codec, profile, dimensions and requested operation, and report meaningful unsupported reasons.
-- Implement an Android NDK MediaCodec hardware path where supported; select an explicitly configured bounded software path only where available and distribution-compatible.
-- Honor existing preset and target-size semantics, avoid unintentional upscaling, preserve orientation and audio/video synchronization, and validate actual output before publication.
-- Provide bounded memory, progress, cancellation, structured errors, descriptor ownership and cleanup across the Rust–Android boundary. Keep native code from publishing or modifying the source.
-- Keep native compression experimental and default off. Preserve Android behavior and existing fallback rules; do not silently retry or claim a hardware path without evidence.
-- Preserve supported ABIs and minSdk. Pin dependencies, record build provenance and notices; licensing approval and distribution decisions remain open.
+This native path is deliberately narrower than the Media3 production compressor:
 
-## Prior phase limitations and evidence
+- Supported input intent: MP4/M4V with H.264/AVC video and optional AAC audio; output is
+  MP4 with H.264/AAC.
+- Geometry is preserved at the source resolution. Requests that would require a real
+  downscale are reported unsupported instead of silently ignoring the resolution policy.
+  Requests whose target short side is larger than or equal to the source short side proceed
+  at source dimensions (never upscaled).
+- Rotation must be 0/90/180/270 degrees; the value is passed to `AMediaMuxer_setOrientationHint`.
+  Unknown rotation, unsupported codecs, unknown dimensions, non-even dimensions and codecs
+  that cannot provide NV12 byte buffers fail with structured errors.
+- Preset bitrates come from the shared `CompressionPreset` values. Target-size jobs reuse
+  `buildTargetSizePlan`; the native layer validates a positive target, bounded one-pass work
+  and final output size (5% tolerance), and the job manager still enforces the source/output
+  size policy before publication.
+- `used_hardware` is derived from observed `AMediaCodec_getName` values. Software codec
+  names (`OMX.google.*`, `OMX.androw.*`, `c2.android.*`, `android.aac`) report false.
+  The path is never claimed as hardware without that evidence.
+- No second representation, sidecar, MediaStore write, source deletion/overwrite or durable
+  job state. The engine writes only to the manager-owned staging file. Pre-truncation alias
+  checks cover both path and descriptor inputs.
 
-Phase 4 rejects recognized edit lists, nonidentity display matrices and selected tracks with unequal starting timestamps because the current writer cannot preserve these semantics. This is a conservative implementation restriction, not validation of trimming. Unknown metadata boxes may still be skipped. Phase 0 benchmarks and physical devices, Phase 2 bridge/device evidence, and Phase 3–4 correctness and legal checks remain outstanding. Automated checks and device work are intentionally deferred by the owner to a separate step.
+## Experimental gate (default OFF)
 
-Do not mark Phase 5 accepted or production-ready without exact-candidate build, correctness, device, performance and licensing evidence.
+Register the Rust engine only for debug/internal validation:
+
+```sh
+adb shell run-as <applicationId> touch files/enable_rust_native_engine
+```
+
+Disable with:
+
+```sh
+adb shell run-as <applicationId> rm -f files/enable_rust_native_engine
+```
+
+The historical `files/enable_rust_mp3_engine` marker and the
+`watermelon_prefs` boolean `internal_rust_mp3_engine_enabled=true` remain honored for backward
+compatibility. Even when enabled, the Rust engine is registered after Android, so AUTO still
+selects the production engine; only explicit RUST_NATIVE selection or direct registry use
+reaches native compression.
+
+## ABI compatibility
+
+ABI version 3 adds Phase 5 functions and result fields. The Kotlin bridge's expected version
+is updated to 3; mixing this library with an older bridge is rejected by
+`RustNativeBridge.abiVersionChecked()`. Keep the Rust structs, exported symbols, JNA field
+order and `BridgeOutcome.CompressDone` aligned when changing any of them.
+
+## Dependencies, platforms and provenance
+
+No new third-party dependency is introduced. The native path uses the Android platform NDK
+media APIs already available through the pinned NDK r26d build; the existing supported ABIs
+(`arm64-v8a`, `armeabi-v7a`, `x86_64`) and minSdk 24 are unchanged. The vendored Shine MP3
+encoder remains confined to MP3 extraction. Licensing review and distribution approval for
+the native compression path remain open owner decisions.
+
+## Explicitly deferred
+
+No tests, fixtures, benchmarks, emulator/device sessions or instrumentation were added or run
+for this change. Host `cargo fmt`, `cargo check`, `cargo test` and `cargo clippy` outcomes are
+recorded in the PR description. The following remain deferred and must not be reported as
+passed: on-device transcode correctness, A/V sync/orientation verification, codec matrix,
+hardware-path evidence, target-size accuracy, output playability across devices, ABI/JNA
+layout validation on device, performance/battery measurements, CI workflow repair/acceptance,
+dependency audit and formal legal review. Prior phase evidence gaps (Phase 0 device/benchmark,
+Phase 2 bridge/device evidence, Phase 3–4 correctness/legal checks) also remain open.

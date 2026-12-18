@@ -1,7 +1,7 @@
 package com.watermelon.rustnativebridge
 
 class FakeRustNativeBridgePort : RustNativeBridgePort {
-    var abiVersionValue: Int = 2
+    var abiVersionValue: Int = 3
     var nextSession: Long = 1L
     var runStatus: Int = 0
     var runResult: BridgeOutcome.OperationDone? = BridgeOutcome.OperationDone(0, 0, cancelled = false)
@@ -9,6 +9,20 @@ class FakeRustNativeBridgePort : RustNativeBridgePort {
     var runMp3Result: BridgeOutcome.Mp3Done? = BridgeOutcome.Mp3Done(0, 0, null, cancelled = false)
     var runTrimStatus: Int = 0
     var runTrimResult: BridgeOutcome.TrimDone? = BridgeOutcome.TrimDone(0, 0, 0, 0, 0, 0, cancelled = false)
+    var runCompressStatus: Int = 0
+    var runCompressResult: BridgeOutcome.CompressDone? = BridgeOutcome.CompressDone(
+        inputBytes = 0,
+        outputBytes = 0,
+        durationMs = null,
+        width = 0,
+        height = 0,
+        videoBitrateBps = 0,
+        audioBitrateBps = 0,
+        usedHardware = false,
+        videoEncoderName = null,
+        audioEncoderName = null,
+        cancelled = false,
+    )
     var runError: String = ""
     var state: Int = 0
     var cancelCount: Int = 0
@@ -22,6 +36,20 @@ class FakeRustNativeBridgePort : RustNativeBridgePort {
     override fun lastResult(session: Long): BridgeOutcome.OperationDone? = runResult
     override fun lastMp3Result(session: Long): BridgeOutcome.Mp3Done? = runMp3Result
     override fun lastTrimResult(session: Long): BridgeOutcome.TrimDone? = runTrimResult
+    override fun runCompress(
+        session: Long,
+        input: String?,
+        fd: Int,
+        staging: String,
+        mode: Int,
+        videoBitrateBps: Int,
+        audioBitrateBps: Int,
+        targetSizeMb: Int,
+        sourceDurationMs: Long,
+        sourceSizeBytes: Long,
+        rotationDegrees: Int,
+    ): Int = runCompressStatus
+    override fun lastCompressResult(session: Long): BridgeOutcome.CompressDone? = runCompressResult
     override fun lastError(session: Long): String = runError
     override fun sessionState(session: Long): Int = state
     override fun cancelSession(session: Long): Int { cancelCount++; return 0 }

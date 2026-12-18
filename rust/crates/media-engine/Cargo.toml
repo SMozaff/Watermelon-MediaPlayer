@@ -2,7 +2,7 @@
 name = "watermelon-media-engine"
 version.workspace = true
 edition.workspace = true
-description = "Phase 2+ Rust media runtime: session lifecycle, bounded stream operations, MP3 extraction, and a versioned native ABI"
+description = "Phase 2+ Rust media runtime: session lifecycle, bounded stream operations, MP3 extraction, MP4 trim, experimental compression, and a versioned native ABI"
 
 [lib]
 name = "watermelon_media_engine"

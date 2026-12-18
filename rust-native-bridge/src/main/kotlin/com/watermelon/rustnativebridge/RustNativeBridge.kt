@@ -2,7 +2,7 @@ package com.watermelon.rustnativebridge
 
 class RustNativeBridge(
     private val port: RustNativeBridgePort,
-    private val supportedAbiVersion: Int = 2,
+    private val supportedAbiVersion: Int = 3,
 ) {
     fun abiVersionChecked(): Int {
         val version = port.abiVersion()
@@ -65,6 +65,31 @@ class RustNativeBridge(
         val last = port.lastTrimResult(session)
         if (status == 0) {
             return last ?: BridgeOutcome.OperationFailed(-1, "native trim operation returned no result")
+        }
+        if (last?.cancelled == true) return last
+        return BridgeOutcome.OperationFailed(status, port.lastError(session))
+    }
+
+    fun runCompress(
+        session: Long,
+        input: String?,
+        fd: Int,
+        staging: String,
+        mode: Int,
+        videoBitrateBps: Int,
+        audioBitrateBps: Int,
+        targetSizeMb: Int,
+        sourceDurationMs: Long,
+        sourceSizeBytes: Long,
+        rotationDegrees: Int,
+    ): BridgeOutcome {
+        val status = port.runCompress(
+            session, input, fd, staging, mode, videoBitrateBps, audioBitrateBps,
+            targetSizeMb, sourceDurationMs, sourceSizeBytes, rotationDegrees,
+        )
+        val last = port.lastCompressResult(session)
+        if (status == 0) {
+            return last ?: BridgeOutcome.OperationFailed(-1, "native compress operation returned no result")
         }
         if (last?.cancelled == true) return last
         return BridgeOutcome.OperationFailed(status, port.lastError(session))

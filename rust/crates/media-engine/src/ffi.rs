@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::abi;
+use crate::compress::{CompressionReport, NativeCompressionMode};
 use crate::error::NativeError;
 use crate::operation::{run_stream_operation, StreamOperationConfig, StreamOperationReport};
 use crate::session::{Session, SessionState};
@@ -44,6 +45,24 @@ pub struct Phase3Mp3Result {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct Phase5CompressResult {
+    pub status: c_int,
+    pub error_code: c_int,
+    pub input_bytes: u64,
+    pub output_bytes: u64,
+    pub duration_ms: i64,
+    pub width: c_int,
+    pub height: c_int,
+    pub video_bitrate_bps: c_int,
+    pub audio_bitrate_bps: c_int,
+    pub used_hardware: c_int,
+    pub cancelled: c_int,
+    pub video_encoder_name: [c_char; 128],
+    pub audio_encoder_name: [c_char; 128],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct Phase4TrimResult {
     pub status: c_int,
     pub error_code: c_int,
@@ -54,6 +73,64 @@ pub struct Phase4TrimResult {
     pub actual_start_ms: i64,
     pub actual_end_ms: i64,
     pub cancelled: c_int,
+}
+
+impl Phase5CompressResult {
+    fn success(report: &CompressionReport) -> Self {
+        let mut video_encoder_name = [0 as c_char; 128];
+        if let Some(name) = &report.video_encoder_name {
+            let bytes = name.as_bytes();
+            let count = bytes.len().min(127);
+            for (index, value) in bytes[..count].iter().enumerate() {
+                video_encoder_name[index] = *value as c_char;
+            }
+        }
+        let mut audio_encoder_name = [0 as c_char; 128];
+        if let Some(name) = &report.audio_encoder_name {
+            let bytes = name.as_bytes();
+            let count = bytes.len().min(127);
+            for (index, value) in bytes[..count].iter().enumerate() {
+                audio_encoder_name[index] = *value as c_char;
+            }
+        }
+        Self {
+            status: 0,
+            error_code: 0,
+            input_bytes: report.input_bytes,
+            output_bytes: report.output_bytes,
+            duration_ms: report.duration_ms.map(|value| value as i64).unwrap_or(-1),
+            width: report.width.unwrap_or(0),
+            height: report.height.unwrap_or(0),
+            video_bitrate_bps: report.video_bitrate_bps,
+            audio_bitrate_bps: report.audio_bitrate_bps,
+            used_hardware: i32::from(report.used_hardware),
+            cancelled: 0,
+            video_encoder_name,
+            audio_encoder_name,
+        }
+    }
+
+    fn failure(error: &NativeError) -> Self {
+        Self {
+            status: if error.is_cancellation() { 2 } else { 1 },
+            error_code: if error.is_cancellation() {
+                0
+            } else {
+                error.code()
+            },
+            input_bytes: 0,
+            output_bytes: 0,
+            duration_ms: -1,
+            width: 0,
+            height: 0,
+            video_bitrate_bps: 0,
+            audio_bitrate_bps: 0,
+            used_hardware: 0,
+            cancelled: i32::from(error.is_cancellation()),
+            video_encoder_name: [0; 128],
+            audio_encoder_name: [0; 128],
+        }
+    }
 }
 
 impl Phase2Result {
@@ -99,6 +176,7 @@ struct SessionBox {
     last_result: Mutex<Option<Phase2Result>>,
     last_mp3_result: Mutex<Option<Phase3Mp3Result>>,
     last_trim_result: Mutex<Option<Phase4TrimResult>>,
+    last_compress_result: Mutex<Option<Phase5CompressResult>>,
     last_error: Mutex<Option<CString>>,
 }
 
@@ -180,6 +258,7 @@ fn store_failure(handle: &SessionBox, error: NativeError) {
         actual_end_ms: -1,
         cancelled: if error.is_cancellation() { 1 } else { 0 },
     };
+    let compress = Phase5CompressResult::failure(&error);
     if let Ok(mut result) = handle.last_result.lock() {
         *result = Some(Phase2Result::failure(error));
     }
@@ -188,6 +267,9 @@ fn store_failure(handle: &SessionBox, error: NativeError) {
     }
     if let Ok(mut last_trim) = handle.last_trim_result.lock() {
         *last_trim = Some(trim);
+    }
+    if let Ok(mut last_compress) = handle.last_compress_result.lock() {
+        *last_compress = Some(compress);
     }
     if let Ok(mut last_error) = handle.last_error.lock() {
         *last_error = Some(message);
@@ -218,6 +300,7 @@ pub extern "C" fn phase2_create_session() -> *mut c_void {
             last_result: Mutex::new(None),
             last_mp3_result: Mutex::new(None),
             last_trim_result: Mutex::new(None),
+            last_compress_result: Mutex::new(None),
             last_error: Mutex::new(None),
         }))
     }))
@@ -780,6 +863,174 @@ fn run_trim(
             Err(code)
         }
     }
+}
+
+#[no_mangle]
+pub extern "C" fn phase5_run_compress(
+    session: *mut c_void,
+    input: *const c_char,
+    fd: c_int,
+    staging: *const c_char,
+    mode: c_int,
+    video_bitrate_bps: c_int,
+    audio_bitrate_bps: c_int,
+    target_size_mb: c_int,
+    source_duration_ms: i64,
+    source_size_bytes: i64,
+    rotation_degrees: c_int,
+) -> c_int {
+    let source = match c_string_to_string(input) {
+        Some(path) => Some(InputSource::Path(path)),
+        None if fd >= 0 => Some(unsafe { InputSource::from_owned_fd(fd) }),
+        None => None,
+    };
+    let Some(handle) = lookup(session) else {
+        drop(source);
+        return -1;
+    };
+    let Some(source) = source else {
+        let error = NativeError::InvalidRequest("input path or owned fd required".to_string());
+        let code = error.code();
+        store_failure(&handle, error);
+        return code;
+    };
+    let staging = match c_string_to_string(staging) {
+        Some(value) if !value.is_empty() => value,
+        _ => {
+            let error = NativeError::InvalidRequest("staging path required".to_string());
+            let code = error.code();
+            store_failure(&handle, error);
+            return code;
+        }
+    };
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        run_compress(
+            &handle,
+            source,
+            staging,
+            mode,
+            video_bitrate_bps,
+            audio_bitrate_bps,
+            target_size_mb,
+            source_duration_ms,
+            source_size_bytes,
+            rotation_degrees,
+        )
+    }));
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(code)) => code,
+        Err(_) => {
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(SessionState::Failed);
+            }
+            store_failure(&handle, NativeError::Internal);
+            NativeError::Internal.code()
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_compress(
+    handle: &SessionBox,
+    source: InputSource,
+    staging: String,
+    mode: c_int,
+    video_bitrate_bps: c_int,
+    audio_bitrate_bps: c_int,
+    target_size_mb: c_int,
+    source_duration_ms: i64,
+    source_size_bytes: i64,
+    rotation_degrees: c_int,
+) -> Result<(), c_int> {
+    let native_mode = match mode {
+        0 => NativeCompressionMode::Preset,
+        1 => NativeCompressionMode::TargetSize,
+        _ => {
+            let error = NativeError::InvalidRequest("unknown compression mode".to_string());
+            let code = error.code();
+            store_failure(handle, error);
+            return Err(code);
+        }
+    };
+    let cancel_flag = {
+        let session_guard = match handle.session.lock() {
+            Ok(guard) => guard,
+            Err(_) => return Err(NativeError::Internal.code()),
+        };
+        if let Err(error) = session_guard.begin_run() {
+            let code = error.code();
+            drop(session_guard);
+            store_failure(handle, error);
+            return Err(code);
+        }
+        session_guard.cancel_flag()
+    };
+
+    let request = crate::compress::CompressionRequest {
+        mode: native_mode,
+        video_bitrate_bps,
+        audio_bitrate_bps,
+        target_size_mb,
+        source_duration_ms,
+        source_size_bytes,
+        source_rotation_degrees: rotation_degrees,
+    };
+    let sink = crate::events::BoundedEventSink::new(64);
+    match crate::compress::run_compress(source, &staging, request, &cancel_flag, &sink) {
+        Ok(report) => {
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(SessionState::Succeeded);
+            }
+            if let Ok(mut last) = handle.last_compress_result.lock() {
+                *last = Some(Phase5CompressResult::success(&report));
+            }
+            if let Ok(mut last_error) = handle.last_error.lock() {
+                *last_error = None;
+            }
+            Ok(())
+        }
+        Err(error) => {
+            let terminal = if error.is_cancellation() {
+                SessionState::Cancelled
+            } else {
+                SessionState::Failed
+            };
+            if let Ok(session_guard) = handle.session.lock() {
+                session_guard.record_terminal(terminal);
+            }
+            let code = error.code();
+            store_failure(handle, error);
+            Err(code)
+        }
+    }
+}
+
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
+#[no_mangle]
+pub extern "C" fn phase5_copy_last_compress_result(
+    session: *mut c_void,
+    out: *mut Phase5CompressResult,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if out.is_null() {
+            return -1;
+        }
+        let Some(handle) = lookup(session) else {
+            return -1;
+        };
+        let value = match handle.last_compress_result.lock() {
+            Ok(guard) => *guard,
+            Err(_) => return -1,
+        };
+        let Some(value) = value else {
+            return 1;
+        };
+        unsafe { ptr::write(out, value) };
+        0
+    }))
+    .unwrap_or(-1)
 }
 
 #[allow(clippy::not_unsafe_ptr_arg_deref)]

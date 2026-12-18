@@ -19,14 +19,14 @@ class RustNativeBridgeTest {
 
     @Test
     fun version_is_exposed() {
-        val fake = FakeRustNativeBridgePort().also { it.abiVersionValue = 2 }
+        val fake = FakeRustNativeBridgePort().also { it.abiVersionValue = 3 }
         val bridge = RustNativeBridge(fake)
-        assertEquals(2, bridge.abiVersionChecked())
+        assertEquals(3, bridge.abiVersionChecked())
     }
 
     @Test
     fun create_session_requires_version() {
-        val fake = FakeRustNativeBridgePort().also { it.abiVersionValue = 2 }
+        val fake = FakeRustNativeBridgePort().also { it.abiVersionValue = 3 }
         val bridge = RustNativeBridge(fake)
         val session = bridge.createSession()
         assertTrue(session > 0)
