@@ -395,20 +395,13 @@ int32_t watermelon_compress_video_ndk(
         set_err(out, 6);
         return -1;
     }
-    // Reject unrelated selected tracks instead of silently dropping them.
+    // This pipeline handles exactly one video and at most one audio track.
     for (size_t i = 0; i < track_count; i++) {
         if ((ssize_t)i == video_track || (ssize_t)i == audio_track) continue;
-        AMediaFormat *fmt = AMediaExtractor_getTrackFormat(ex, i);
-        const char *mime = NULL;
-        bool recognized = fmt && AMediaFormat_getString(fmt, "mime", &mime) && mime &&
-            (strcmp(mime, "video/avc") == 0 || strcmp(mime, "audio/mp4a-latm") == 0);
-        if (fmt) AMediaFormat_delete(fmt);
-        if (!recognized) {
-            free_formats(video_in, audio_in);
-            AMediaExtractor_delete(ex);
-            set_err(out, 6);
-            return -1;
-        }
+        free_formats(video_in, audio_in);
+        AMediaExtractor_delete(ex);
+        set_err(out, 6);
+        return -1;
     }
 
     int32_t width = get_i32(video_in, "width", 0);
@@ -641,6 +634,9 @@ int32_t watermelon_compress_video_ndk(
             ssize_t enc_in = AMediaCodec_dequeueInputBuffer(codecs.venc, 0);
             if (enc_in >= 0) {
                 if (v_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
+                    // This pipeline cannot currently forward payload and EOS in
+                    // the same decoder buffer without dropping the final frame.
+                    if (v_info.size > 0) { set_err(out, 6); goto fail_running; }
                     AMediaCodec_queueInputBuffer(codecs.venc, (size_t)enc_in, 0, 0, 0,
                                                  AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
                     v_enc_in_eos = true;
@@ -696,6 +692,7 @@ int32_t watermelon_compress_video_ndk(
             ssize_t enc_in = AMediaCodec_dequeueInputBuffer(codecs.aenc, 0);
             if (enc_in >= 0) {
                 if (a_info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
+                    if (a_info.size > 0) { set_err(out, 6); goto fail_running; }
                     AMediaCodec_queueInputBuffer(codecs.aenc, (size_t)enc_in, 0, 0, 0,
                                                  AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
                     a_enc_in_eos = true;
@@ -746,7 +743,12 @@ int32_t watermelon_compress_video_ndk(
             } else if (out_idx >= 0) {
                 size_t ignored_cap = 0;
                 uint8_t *buf = AMediaCodec_getOutputBuffer(codecs.venc, (size_t)out_idx, &ignored_cap);
-                if (buf && out_info.size > 0 && mux_started && mux_video >= 0) {
+                if (out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && !mux_started) {
+                    AMediaCodec_releaseOutputBuffer(codecs.venc, (size_t)out_idx, false);
+                    set_err(out, 6);
+                    goto fail_running;
+                }
+                if (buf && out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && mux_started && mux_video >= 0) {
                     if (AMediaMuxer_writeSampleData(muxer, (size_t)mux_video, buf, &out_info) != AMEDIA_OK) {
                         AMediaCodec_releaseOutputBuffer(codecs.venc, (size_t)out_idx, false);
                         set_err(out, 8);
@@ -772,7 +774,12 @@ int32_t watermelon_compress_video_ndk(
             } else if (out_idx >= 0) {
                 size_t ignored_cap = 0;
                 uint8_t *buf = AMediaCodec_getOutputBuffer(codecs.aenc, (size_t)out_idx, &ignored_cap);
-                if (buf && out_info.size > 0 && mux_started && mux_audio >= 0) {
+                if (out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && !mux_started) {
+                    AMediaCodec_releaseOutputBuffer(codecs.aenc, (size_t)out_idx, false);
+                    set_err(out, 6);
+                    goto fail_running;
+                }
+                if (buf && out_info.size > 0 && !(out_info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) && mux_started && mux_audio >= 0) {
                     if (AMediaMuxer_writeSampleData(muxer, (size_t)mux_audio, buf, &out_info) != AMEDIA_OK) {
                         AMediaCodec_releaseOutputBuffer(codecs.aenc, (size_t)out_idx, false);
                         set_err(out, 8);
@@ -811,12 +818,10 @@ int32_t watermelon_compress_video_ndk(
 
     struct stat st;
     if (stat(cfg->output_path, &st) != 0 || st.st_size <= 0) {
-        unlink(cfg->output_path);
         set_err(out, 8);
         return -1;
     }
     if (!output_is_valid(cfg, audio_track >= 0, duration_us)) {
-        unlink(cfg->output_path);
         set_err(out, 8);
         return -1;
     }
@@ -833,7 +838,8 @@ fail_running:
     delete_codecs(&codecs);
     if (muxer) AMediaMuxer_delete(muxer);
     if (out_fd >= 0) close(out_fd);
-    unlink(cfg->output_path);
+    // The manager owns staging cleanup. Never unlink a caller-supplied path
+    // here: it may alias the source or have changed since it was opened.
     goto cleanup;
 
 fail_before_start:
