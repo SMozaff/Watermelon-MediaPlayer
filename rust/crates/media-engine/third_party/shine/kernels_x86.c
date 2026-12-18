@@ -4,7 +4,7 @@
  * that the rest of the library runs on any x86-64. */
 #include "kernels_body.h"
 
-#if defined(__x86_64__) && (defined(__clang__) || __GNUC__ >= 9)
+#if !defined(SHINE_PORTABLE) && defined(__x86_64__) && (defined(__clang__) || __GNUC__ >= 9)
 #include <immintrin.h>
 
 #define TARGET_AVX2 __attribute__((target("avx2")))
