@@ -9,6 +9,7 @@ Current source snapshot: 7451ba2a88018953ba9924ef53ca9dab0f50c999, 2026-12-10. S
 
 - [Adaptive Media Engine Phase 2](adaptive-media-engine/phase-2/README.md): Rust runtime/bridge for a bounded test operation (ABI v2). Safety remediation landed but acceptance remains incomplete pending exact-candidate CI/emulator/device evidence.
 - [Adaptive Media Engine Phase 3](adaptive-media-engine/phase-3/README.md): real Rust-native MP3 extraction path (code implemented on `phase-3/native-mp3-extraction`). Not validated, not accepted, not released; Android/Java-LAME MP3 remains the production default.
+- [Adaptive Media Engine Phase 4](adaptive-media-engine/phase-4/README.md): native MP4 trim stream-copy path (code implemented on `phase-4/native-video-trim`, stacked on Phase 3). Not validated, not accepted, not released; Android/Media3 trim remains the production default.
 
 - [Architecture](ARCHITECTURE.md): module boundaries, native integration and persistence.
 - [Product and UI](PRODUCT.md): implemented features and acceptance gaps.

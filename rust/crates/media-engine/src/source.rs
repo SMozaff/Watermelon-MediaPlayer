@@ -50,6 +50,24 @@ impl InputSource {
         Self::Fd(OwnedFd::from_raw_fd(fd))
     }
 
+    /// Opens as a seekable file (needed for MP4 trim/remux). Returns file and length.
+    pub fn into_seekable_file(self) -> Result<(File, u64), NativeError> {
+        let file = match self {
+            InputSource::Path(path) => {
+                File::open(Path::new(&path)).map_err(|e| match e.kind() {
+                    io::ErrorKind::NotFound | io::ErrorKind::IsADirectory => {
+                        NativeError::InputUnreadable
+                    }
+                    io::ErrorKind::PermissionDenied => NativeError::PermissionDenied,
+                    _ => NativeError::ReadFailed,
+                })?
+            }
+            InputSource::Fd(fd) => File::from(fd),
+        };
+        let len = file.metadata().map(|m| m.len()).unwrap_or(0);
+        Ok((file, len))
+    }
+
     /// Opens the source. The returned source is owned by the caller and must be
     /// closed (dropped) by it.
     pub fn open(self) -> Result<Box<dyn SourceHandle>, NativeError> {

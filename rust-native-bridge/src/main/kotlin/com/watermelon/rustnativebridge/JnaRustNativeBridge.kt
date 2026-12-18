@@ -29,6 +29,16 @@ interface Phase2NativeLib : Library {
         bitrateKbps: Int,
     ): Int
     fun phase3_copy_last_mp3_result(session: Pointer?, out: Phase3Mp3ResultStruct.ByReference): Int
+    fun phase4_run_trim(
+        session: Pointer?,
+        input: String?,
+        fd: Int,
+        staging: String?,
+        startMs: Long,
+        endMs: Long,
+        startIsVerifiedKeyframe: Int,
+    ): Int
+    fun phase4_copy_last_trim_result(session: Pointer?, out: Phase4TrimResultStruct.ByReference): Int
     fun phase2_copy_last_error(session: Pointer?, out: ByteArray, capacity: Int): Int
 }
 
@@ -58,6 +68,23 @@ open class Phase3Mp3ResultStruct : Structure() {
     @JvmField var duration_ms: Long = -1
     @JvmField var cancelled: Int = 0
     class ByReference : Phase3Mp3ResultStruct(), Structure.ByReference
+}
+
+@Structure.FieldOrder(
+    "status", "error_code", "input_bytes", "output_bytes",
+    "requested_start_ms", "requested_end_ms", "actual_start_ms", "actual_end_ms", "cancelled",
+)
+open class Phase4TrimResultStruct : Structure() {
+    @JvmField var status: Int = 0
+    @JvmField var error_code: Int = 0
+    @JvmField var input_bytes: Long = 0
+    @JvmField var output_bytes: Long = 0
+    @JvmField var requested_start_ms: Long = -1
+    @JvmField var requested_end_ms: Long = -1
+    @JvmField var actual_start_ms: Long = -1
+    @JvmField var actual_end_ms: Long = -1
+    @JvmField var cancelled: Int = 0
+    class ByReference : Phase4TrimResultStruct(), Structure.ByReference
 }
 
 /**
@@ -101,6 +128,16 @@ class JnaRustNativeBridge(
         bitrateKbps: Int,
     ): Int = lib.phase3_run_mp3_extract(ptr(session), input, fd, staging, bitrateKbps)
 
+    override fun runTrim(
+        session: Long,
+        input: String?,
+        fd: Int,
+        staging: String?,
+        startMs: Long,
+        endMs: Long,
+        startIsVerifiedKeyframe: Boolean,
+    ): Int = lib.phase4_run_trim(ptr(session), input, fd, staging, startMs, endMs, if (startIsVerifiedKeyframe) 1 else 0)
+
     override fun lastResult(session: Long): BridgeOutcome.OperationDone? {
         val p = ptr(session) ?: return null
         val r = Phase2ResultStruct.ByReference()
@@ -124,6 +161,22 @@ class JnaRustNativeBridge(
             inputBytes = r.input_bytes,
             outputBytes = r.output_bytes,
             durationMs = if (r.duration_ms >= 0) r.duration_ms else null,
+            cancelled = r.cancelled != 0 || r.status == 2,
+        )
+    }
+
+    override fun lastTrimResult(session: Long): BridgeOutcome.TrimDone? {
+        val p = ptr(session) ?: return null
+        val r = Phase4TrimResultStruct.ByReference()
+        if (lib.phase4_copy_last_trim_result(p, r) != 0) return null
+        r.read()
+        return BridgeOutcome.TrimDone(
+            inputBytes = r.input_bytes,
+            outputBytes = r.output_bytes,
+            requestedStartMs = r.requested_start_ms,
+            requestedEndMs = r.requested_end_ms,
+            actualStartMs = r.actual_start_ms,
+            actualEndMs = r.actual_end_ms,
             cancelled = r.cancelled != 0 || r.status == 2,
         )
     }

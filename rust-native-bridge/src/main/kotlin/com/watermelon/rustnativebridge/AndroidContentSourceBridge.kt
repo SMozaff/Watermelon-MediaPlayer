@@ -61,4 +61,29 @@ class AndroidContentSourceBridge(
             )
         }
     }
+
+    fun runTrim(
+        session: Long,
+        source: Uri,
+        staging: File,
+        startMs: Long,
+        endMs: Long,
+        startIsVerifiedKeyframe: Boolean,
+    ): BridgeOutcome {
+        require(source.scheme == ContentResolver.SCHEME_CONTENT || source.scheme == ContentResolver.SCHEME_FILE)
+        resolver.openFileDescriptor(source, "r").use { original ->
+            requireNotNull(original) { "content provider returned no file descriptor" }
+            val duplicate = ParcelFileDescriptor.dup(original.fileDescriptor)
+            val ownedFd = duplicate.detachFd()
+            return bridge.runTrim(
+                session = session,
+                input = null,
+                fd = ownedFd,
+                staging = staging.absolutePath,
+                startMs = startMs,
+                endMs = endMs,
+                startIsVerifiedKeyframe = startIsVerifiedKeyframe,
+            )
+        }
+    }
 }

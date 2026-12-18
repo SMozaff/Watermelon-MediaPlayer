@@ -415,24 +415,33 @@ class MediaJobManager(
             return@withContext
         }
 
-        // For TRIM jobs, read the staging file's real duration before publish() deletes it.
-        // This verifies the produced clip length. It does NOT prove that the source start
-        // moved: Media3's startsAtKeyFrame flag is only set when that exact start was already
-        // verified as a sync sample.
+        // For TRIM jobs, determine the actual resulting range. Prefer engine-reported actual
+        // start/end (required for native keyframe-aligned stream copy); fall back to the
+        // requested start + measured output duration for legacy/Media3 paths that do not report it.
         var actualTrimRangeMs: Pair<Long, Long>? = null
         val trimParameters = request.parameters as? MediaOperationParameters.Trim
         if (request.operation == MediaOperation.TRIM && trimParameters != null) {
-            actualTrimRangeMs = outputDurationReader.readDurationMs(stagingPath)
-                ?.let { durationMs -> trimParameters.startMs to (trimParameters.startMs + durationMs) }
+            val reportedStart = result.actualTrimStartMs
+            val reportedEnd = result.actualTrimEndMs
+            val measuredDurationMs = outputDurationReader.readDurationMs(stagingPath)
+            actualTrimRangeMs = if (reportedStart != null && reportedEnd != null && reportedEnd > reportedStart) {
+                reportedStart to reportedEnd
+            } else {
+                measuredDurationMs?.let { durationMs -> trimParameters.startMs to (trimParameters.startMs + durationMs) }
+            }
 
             val requestedDurationMs = (trimParameters.endMs - trimParameters.startMs).coerceAtLeast(0L)
-            val actualDurationMs = actualTrimRangeMs?.let { (actualStart, actualEnd) ->
-                (actualEnd - actualStart).coerceAtLeast(0L)
+            val actualDurationMs = when {
+                reportedStart != null && reportedEnd != null && reportedEnd > reportedStart -> (reportedEnd - reportedStart)
+                measuredDurationMs != null -> measuredDurationMs
+                else -> null
             }
             // A successful trim should be close to the selected duration. Keep a generous
             // container/export tolerance, but never publish a full-length/unclipped copy as
             // "trimmed"; that is the user-visible bug this guard prevents.
-            val maxExpectedDurationMs = requestedDurationMs + 5_000L
+            // Native keyframe-aligned copy may expand slightly to valid boundaries.
+            val alignmentToleranceMs = if (reportedStart != null && reportedEnd != null) 15_000L else 5_000L
+            val maxExpectedDurationMs = requestedDurationMs + alignmentToleranceMs
             if (actualDurationMs == null || actualDurationMs <= 0L || actualDurationMs > maxExpectedDurationMs) {
                 failJob(
                     id,
@@ -443,7 +452,7 @@ class MediaJobManager(
                 FileLogger.e(
                     TAG,
                     "trim rejected id=$id requested=${trimParameters.startMs}-${trimParameters.endMs} " +
-                        "requestedDurationMs=$requestedDurationMs actualDurationMs=$actualDurationMs",
+                        "requestedDurationMs=$requestedDurationMs actualDurationMs=$actualDurationMs actualRange=$actualTrimRangeMs",
                 )
                 return@withContext
             }
