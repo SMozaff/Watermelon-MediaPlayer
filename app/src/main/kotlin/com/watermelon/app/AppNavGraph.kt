@@ -735,13 +735,67 @@ internal fun AppNavGraph(
                 }
                 onForcedRtlChange(newState.forcedRtl)
             }
+            val engineAvailabilitySummary = remember(settingsState.engineGlobalPreference, settingsState.engineMp3Override, settingsState.engineTrimOverride, settingsState.engineCompressOverride, settingsState.engineAutoFallbackEnabled) {
+                runCatching {
+                    val infos = deps.engineAvailabilityProvider.all()
+                    infos.joinToString(" | ") { info ->
+                        "${info.engineId.storageId}: ${info.availability.name.lowercase()}" +
+                            (info.reason?.let { " ($it)" } ?: "")
+                    }
+                }.getOrDefault("")
+            }
+            val engineCapabilityReport = remember(settingsState.engineGlobalPreference, settingsState.engineAutoFallbackEnabled) {
+                runCatching {
+                    val policy = deps.readRoutingPolicy()
+                    val report = deps.deviceCapabilityService.report(policy)
+                    buildString {
+                        appendLine("Device: API ${report.runtime.apiLevel}, ABIs=${report.runtime.supportedAbis.joinToString()}, TV=${report.runtime.isTelevision}, lowRam=${report.runtime.lowRamDevice}, availMemMb=${report.runtime.availableMemoryMb ?: "unknown"}, thermal=${report.runtime.thermalStatus ?: "unknown"}")
+                        appendLine("Policy: global=${policy.globalPreference.storageId}, mp3=${policy.mp3Override.storageId}, trim=${policy.trimOverride.storageId}, compress=${policy.compressOverride.storageId}, fallback=${policy.autoFallbackEnabled}, rustGate=${policy.rustExperimentalEnabled}")
+                        report.engines.forEach { e ->
+                            appendLine("Engine ${e.engineId.storageId}: ${e.availability.name} experimental=${e.experimental} mp3=${e.supportsMp3} trim=${e.supportsTrim} compress=${e.supportsCompress} reason=${e.reason ?: "-"}")
+                        }
+                        val codecLines = report.codecs.filter { it.mimeType.contains("avc") || it.mimeType.contains("hevc") || it.mimeType.contains("mp4a") || it.mimeType.contains("mpeg") }
+                            .take(20)
+                        if (codecLines.isNotEmpty()) {
+                            appendLine("Codecs:")
+                            codecLines.forEach { c ->
+                                appendLine("- ${c.mimeType} enc=${c.encoder} dec=${c.decoder} hw=${c.hardwareAccelerated} swOnly=${c.softwareOnly} maxCh=${c.maxChannels}")
+                            }
+                        }
+                        val health = deps.engineHealthStore.snapshot()
+                        appendLine("Engine health records: ${health.records.size}")
+                        health.records.take(10).forEach { r ->
+                            appendLine("- ${r.key.engineId}/${r.key.operation}: failures=${r.failureCount} degradedUntil=${r.degradedUntilEpochMs} last=${r.lastFailureCategory ?: "-"}")
+                        }
+                    }.trim()
+                }.getOrDefault("Capability report unavailable.")
+            }
+            val onResetEngineHealth = {
+                runCatching { deps.engineHealthStore.reset() }
+                android.widget.Toast.makeText(activity, "Engine health reset", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            val onRestoreEngineDefaults = {
+                onSettingsStateChange(
+                    settingsState.copy(
+                        engineGlobalPreference = "auto",
+                        engineMp3Override = "inherit",
+                        engineTrimOverride = "inherit",
+                        engineCompressOverride = "inherit",
+                        engineAutoFallbackEnabled = false,
+                    )
+                )
+            }
             if (isTelevision) {
                 com.watermelon.ui.tv.TvSettingsScreen(
                     state = settingsState,
                     onStateChange = onSettingsStateChange,
                     onFolderVisibilityClick = { navController.navigate(Routes.FOLDER_VISIBILITY) },
                     onDiagnostics = { activity.openDiagnostics() },
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    engineAvailabilitySummary = engineAvailabilitySummary,
+                    engineCapabilityReport = engineCapabilityReport,
+                    onResetEngineHealth = onResetEngineHealth,
+                    onRestoreEngineDefaults = onRestoreEngineDefaults,
                 )
             } else {
                 com.watermelon.ui.screens.SettingsScreen(
@@ -749,7 +803,11 @@ internal fun AppNavGraph(
                     onStateChange = onSettingsStateChange,
                     onFolderVisibilityClick = { navController.navigate(Routes.FOLDER_VISIBILITY) },
                     onDiagnostics = { activity.openDiagnostics() },
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    engineAvailabilitySummary = engineAvailabilitySummary,
+                    engineCapabilityReport = engineCapabilityReport,
+                    onResetEngineHealth = onResetEngineHealth,
+                    onRestoreEngineDefaults = onRestoreEngineDefaults,
                 )
             }
         }

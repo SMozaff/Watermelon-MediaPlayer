@@ -58,6 +58,13 @@ data class SettingsState(
      *  phone Quick Tools sheet and the TV player controls. Manual ±100 ms nudging and any
      *  previously-saved automatic or manual offset still apply either way. */
     val autoSyncEnabled: Boolean = true,
+
+    // Phase 6: adaptive media engine routing (stable storage ids; see EngineRoutingPolicy).
+    val engineGlobalPreference: String = "auto",
+    val engineMp3Override: String = "inherit",
+    val engineTrimOverride: String = "inherit",
+    val engineCompressOverride: String = "inherit",
+    val engineAutoFallbackEnabled: Boolean = false,
 )
 
 enum class VhsIntensity { OFF, LOW, MED, HIGH }
@@ -71,7 +78,21 @@ fun SettingsScreen(
     onFolderVisibilityClick: () -> Unit = {},
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
-    onDiagnostics: () -> Unit = {}
+    onDiagnostics: () -> Unit = {},
+    engineAvailabilitySummary: String = "",
+    engineCapabilityReport: String = "",
+    onResetEngineHealth: () -> Unit = {},
+    onRestoreEngineDefaults: () -> Unit = {
+        onStateChange(
+            state.copy(
+                engineGlobalPreference = "auto",
+                engineMp3Override = "inherit",
+                engineTrimOverride = "inherit",
+                engineCompressOverride = "inherit",
+                engineAutoFallbackEnabled = false,
+            )
+        )
+    },
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         WatermelonHeader(
@@ -95,6 +116,16 @@ fun SettingsScreen(
             item(key = "continue") { ContinueWatchingSection(state, onStateChange) }
             item(key = "autosync") { AutoSyncSection(state, onStateChange) }
             item(key = "tools") { MediaToolsSection(state, onStateChange) }
+            item(key = "engine") {
+                EngineSection(
+                    state = state,
+                    onStateChange = onStateChange,
+                    availabilitySummary = engineAvailabilitySummary,
+                    capabilityReport = engineCapabilityReport,
+                    onResetEngineHealth = onResetEngineHealth,
+                    onRestoreEngineDefaults = onRestoreEngineDefaults,
+                )
+            }
             item(key = "player") { PlayerSection(state, onStateChange) }
             item(key = "subtitles") { SubtitlesSection(state, onStateChange) }
             item(key = "access") { LibraryAccessSection(onFolderVisibilityClick) }

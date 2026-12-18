@@ -71,6 +71,11 @@ fun loadSettingsState(prefs: SharedPreferences): SettingsState = SettingsState(
         ?: "Movies/Watermelon/trimmed",
     isPremiumUnlocked = prefs.getBoolean("mt_premium_unlocked", true),
     autoSyncEnabled = prefs.getBoolean("subtitle_auto_sync_enabled", true),
+    engineGlobalPreference = prefs.getString("mt_engine_preference", "auto") ?: "auto",
+    engineMp3Override = prefs.getString("mt_engine_mp3_override", "inherit") ?: "inherit",
+    engineTrimOverride = prefs.getString("mt_engine_trim_override", "inherit") ?: "inherit",
+    engineCompressOverride = prefs.getString("mt_engine_compress_override", "inherit") ?: "inherit",
+    engineAutoFallbackEnabled = prefs.getBoolean("mt_engine_auto_fallback", false),
     subtitleStyle = SubtitleStyle(
         enabled = prefs.getBoolean("subtitle_enabled", true),
         sizeSp = prefs.getInt("subtitle_size_sp", 18),
@@ -118,6 +123,11 @@ fun saveSettingsState(prefs: SharedPreferences, state: SettingsState) {
         .putString("mt_trimmed_output_path", state.trimmedOutputPath)
         .putBoolean("mt_premium_unlocked", state.isPremiumUnlocked)
         .putBoolean("subtitle_auto_sync_enabled", state.autoSyncEnabled)
+        .putString("mt_engine_preference", state.engineGlobalPreference)
+        .putString("mt_engine_mp3_override", state.engineMp3Override)
+        .putString("mt_engine_trim_override", state.engineTrimOverride)
+        .putString("mt_engine_compress_override", state.engineCompressOverride)
+        .putBoolean("mt_engine_auto_fallback", state.engineAutoFallbackEnabled)
         .putBoolean("subtitle_enabled", state.subtitleStyle.enabled)
         .putInt("subtitle_size_sp", state.subtitleStyle.sizeSp)
         .putLong("subtitle_color_argb", state.subtitleStyle.textColorArgb)
