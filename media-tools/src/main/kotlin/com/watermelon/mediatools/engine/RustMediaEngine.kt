@@ -39,10 +39,27 @@ class RustMediaEngine @JvmOverloads constructor(
     override val availability: MediaEngineAvailability = MediaEngineAvailability.AVAILABLE
 
     override suspend fun evaluate(request: MediaWorkRequest): EngineCapability {
+        val probe = probeNativeAvailability()
+        if (probe != null) return probe
         return when (request.operation) {
             MediaOperation.EXTRACT_MP3 -> evaluateMp3(request)
             MediaOperation.TRIM -> evaluateTrim(request)
             MediaOperation.COMPRESS -> evaluateCompress(request)
+        }
+    }
+
+    fun probeNativeAvailability(): EngineCapability? {
+        return try {
+            bridge.abiVersionChecked()
+            null
+        } catch (e: UnsatisfiedLinkError) {
+            EngineCapability.unsupported(EngineCapabilityReasonCode.ENGINE_NOT_REGISTERED, "native library unavailable: ${e.message}")
+        } catch (e: LinkageError) {
+            EngineCapability.unsupported(EngineCapabilityReasonCode.ENGINE_NOT_REGISTERED, "native library incompatible: ${e.message}")
+        } catch (e: IllegalStateException) {
+            EngineCapability.unsupported(EngineCapabilityReasonCode.ENGINE_NOT_REGISTERED, "native ABI incompatible: ${e.message}")
+        } catch (e: Throwable) {
+            EngineCapability.unsupported(EngineCapabilityReasonCode.ENGINE_NOT_REGISTERED, "native engine unavailable: ${e.message}")
         }
     }
 
