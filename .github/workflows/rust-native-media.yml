@@ -136,7 +136,7 @@ jobs:
         working-directory: rust
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-        run: cargo ndk -t x86_64 -P 24 -o ../rust-native-bridge/src/main/jniLibs build -p watermelon-media-engine --release
+        run: cargo ndk -t x86_64 -p 24 -o ../rust-native-bridge/src/main/jniLibs build -p watermelon-media-engine --release
       - name: Verify packaged native artifact
         run: |
           file rust-native-bridge/src/main/jniLibs/x86_64/libwatermelon_media_engine.so
