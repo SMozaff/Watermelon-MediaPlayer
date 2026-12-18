@@ -229,11 +229,9 @@ mod android_impl {
         drop(file);
 
         if cancel.load(Ordering::SeqCst) || out.status == 2 {
-            let _ = std::fs::remove_file(staging_path);
             return Err(NativeError::Cancelled);
         }
         if rc != 0 || out.status != 0 {
-            let _ = std::fs::remove_file(staging_path);
             return Err(match out.error_code {
                 1 => NativeError::InvalidRequest("native compression invalid request".to_string()),
                 4 => NativeError::InputUnreadable,
@@ -252,11 +250,9 @@ mod android_impl {
             .map(|metadata| metadata.len())
             .unwrap_or(0);
         if output_bytes == 0 {
-            let _ = std::fs::remove_file(staging_path);
             return Err(NativeError::WriteFailed);
         }
         if req.source_size_bytes > 0 && output_bytes as i64 >= req.source_size_bytes {
-            let _ = std::fs::remove_file(staging_path);
             return Err(NativeError::InvalidRequest(
                 "compressed output was not smaller than source".to_string(),
             ));
@@ -265,7 +261,6 @@ mod android_impl {
             let target_bytes = (req.target_size_mb as u128) * 1024u128 * 1024u128;
             let limit = (target_bytes * 105u128) / 100u128;
             if output_bytes as u128 > limit {
-                let _ = std::fs::remove_file(staging_path);
                 return Err(NativeError::InvalidRequest(
                     "compressed output exceeded target size".to_string(),
                 ));
