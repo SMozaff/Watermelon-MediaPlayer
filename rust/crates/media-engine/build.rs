@@ -7,11 +7,15 @@ fn main() {
         .include("third_party/shine")
         .file("third_party/shine/bitstream.c")
         .file("third_party/shine/huffman.c")
+        .file("third_party/shine/info.c")
         .file("third_party/shine/l3bitstream.c")
         .file("third_party/shine/l3loop.c")
         .file("third_party/shine/l3mdct.c")
         .file("third_party/shine/l3subband.c")
         .file("third_party/shine/layer3.c")
+        .file("third_party/shine/precomputed_tables.c")
+        .file("third_party/shine/psy.c")
+        .file("third_party/shine/resample.c")
         .file("third_party/shine/reservoir.c")
         .file("third_party/shine/tables.c")
         // kernels.c provides portable C implementations; arch-specific kernels are excluded.
@@ -32,6 +36,7 @@ fn main() {
     // Cargo exports the actual target OS for cross-compilation.
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os == "android" {
+        println!("cargo:rustc-cdylib-link-arg=-Wl,--no-undefined");
         println!("cargo:rustc-link-lib=mediandk");
         // dlsym resolves API-28-only codec introspection symbols at runtime
         // while the library remains loadable on the minSdk 24 baseline.
