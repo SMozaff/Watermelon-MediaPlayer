@@ -216,8 +216,12 @@ pub fn run_trim_stream_copy(
     #[cfg(unix)]
     {
         let output_metadata = out_file.metadata().map_err(|_| NativeError::WriteFailed)?;
-        if input_metadata.dev() == output_metadata.dev() && input_metadata.ino() == output_metadata.ino() {
-            return Err(NativeError::InvalidRequest("staging destination aliases the source".to_string()));
+        if input_metadata.dev() == output_metadata.dev()
+            && input_metadata.ino() == output_metadata.ino()
+        {
+            return Err(NativeError::InvalidRequest(
+                "staging destination aliases the source".to_string(),
+            ));
         }
     }
     #[cfg(not(unix))]
@@ -291,7 +295,10 @@ pub fn run_trim_stream_copy(
     }
 
     mp4_writer.write_end().map_err(map_mp4_err)?;
-    mp4_writer.into_writer().flush().map_err(|_| NativeError::WriteFailed)?;
+    mp4_writer
+        .into_writer()
+        .flush()
+        .map_err(|_| NativeError::WriteFailed)?;
     sink.emit(&progress_event(ProgressPhase::Finalizing, Some(100)));
 
     let output_bytes = std::fs::metadata(staging_path)

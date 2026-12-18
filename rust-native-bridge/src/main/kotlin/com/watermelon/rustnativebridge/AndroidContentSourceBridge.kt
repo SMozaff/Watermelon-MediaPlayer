@@ -86,4 +86,37 @@ class AndroidContentSourceBridge(
             )
         }
     }
+
+    fun runCompress(
+        session: Long,
+        source: Uri,
+        staging: File,
+        mode: Int,
+        videoBitrateBps: Int,
+        audioBitrateBps: Int,
+        targetSizeMb: Int,
+        sourceDurationMs: Long,
+        sourceSizeBytes: Long,
+        rotationDegrees: Int,
+    ): BridgeOutcome {
+        require(source.scheme == ContentResolver.SCHEME_CONTENT || source.scheme == ContentResolver.SCHEME_FILE)
+        resolver.openFileDescriptor(source, "r").use { original ->
+            requireNotNull(original) { "content provider returned no file descriptor" }
+            val duplicate = ParcelFileDescriptor.dup(original.fileDescriptor)
+            val ownedFd = duplicate.detachFd()
+            return bridge.runCompress(
+                session = session,
+                input = null,
+                fd = ownedFd,
+                staging = staging.absolutePath,
+                mode = mode,
+                videoBitrateBps = videoBitrateBps,
+                audioBitrateBps = audioBitrateBps,
+                targetSizeMb = targetSizeMb,
+                sourceDurationMs = sourceDurationMs,
+                sourceSizeBytes = sourceSizeBytes,
+                rotationDegrees = rotationDegrees,
+            )
+        }
+    }
 }

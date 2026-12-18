@@ -54,7 +54,7 @@ fn temp_path(name: &str) -> String {
 
 #[test]
 fn abi_version_is_exported_and_stable() {
-    assert_eq!(unsafe { phase2_abi_version() }, 2);
+    assert_eq!(unsafe { phase2_abi_version() }, 3);
 }
 
 #[test]

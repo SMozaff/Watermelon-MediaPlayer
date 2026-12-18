@@ -21,5 +21,17 @@ fn main() {
     build.define("SHINE_PORTABLE", None);
     build.compile("shine_mp3");
     println!("cargo:rerun-if-changed=third_party/shine");
+
+    // Phase 5 experimental compression shim. On Android this calls the real NDK
+    // media APIs (MediaExtractor/MediaCodec/MediaMuxer); on host it compiles a
+    // non-functional stub so host tests can still link the crate.
+    let mut ndk = cc::Build::new();
+    ndk.file("third_party/ndk_compress.c").warnings(false);
+    ndk.compile("ndk_compress");
+    if cfg!(target_os = "android") {
+        println!("cargo:rustc-link-lib=mediandk");
+        println!("cargo:rustc-link-lib=log");
+    }
+    println!("cargo:rerun-if-changed=third_party/ndk_compress.c");
     println!("cargo:rerun-if-changed=build.rs");
 }
