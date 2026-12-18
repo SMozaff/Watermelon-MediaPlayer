@@ -49,22 +49,22 @@ class RustMediaEngine @JvmOverloads constructor(
     private fun evaluateMp3(request: MediaWorkRequest): EngineCapability {
         val params = request.parameters as? MediaOperationParameters.ExtractMp3
             ?: return EngineCapability.unsupported(
-                EngineCapabilityReason(EngineCapabilityReasonCode.INVALID_PARAMETERS, "EXTRACT_MP3 params required"),
+                EngineCapabilityReasonCode.INVALID_PARAMETERS, "EXTRACT_MP3 params required",
             )
         if (params.bitrateKbps !in 32..320) {
             return EngineCapability.unsupported(
-                EngineCapabilityReason(EngineCapabilityReasonCode.INVALID_PARAMETERS, "bitrate must be 32..320"),
+                EngineCapabilityReasonCode.INVALID_PARAMETERS, "bitrate must be 32..320",
             )
         }
         val uri = runCatching { Uri.parse(request.source.uri) }.getOrNull()
             ?: return EngineCapability.unsupported(
-                EngineCapabilityReason(EngineCapabilityReasonCode.SOURCE_UNREADABLE, "invalid source uri"),
+                EngineCapabilityReasonCode.SOURCE_UNREADABLE, "invalid source uri",
             )
         val scheme = uri.scheme
         val supportedScheme = scheme == null || scheme == "file" || scheme == "content" || scheme == "android.resource"
         if (!supportedScheme) {
             return EngineCapability.unsupported(
-                EngineCapabilityReason(EngineCapabilityReasonCode.SOURCE_UNSUPPORTED, "unsupported uri scheme"),
+                EngineCapabilityReasonCode.SOURCE_UNREADABLE, "unsupported uri scheme",
             )
         }
         return EngineCapability.supported(
@@ -77,22 +77,22 @@ class RustMediaEngine @JvmOverloads constructor(
     private fun evaluateTrim(request: MediaWorkRequest): EngineCapability {
         val params = request.parameters as? MediaOperationParameters.Trim
             ?: return EngineCapability.unsupported(
-                EngineCapabilityReason(EngineCapabilityReasonCode.INVALID_PARAMETERS, "TRIM params required"),
+                EngineCapabilityReasonCode.INVALID_PARAMETERS, "TRIM params required",
             )
         if (params.startMs < 0 || params.endMs <= params.startMs) {
             return EngineCapability.unsupported(
-                EngineCapabilityReason(EngineCapabilityReasonCode.INVALID_PARAMETERS, "invalid trim range"),
+                EngineCapabilityReasonCode.INVALID_PARAMETERS, "invalid trim range",
             )
         }
         val uri = runCatching { Uri.parse(request.source.uri) }.getOrNull()
             ?: return EngineCapability.unsupported(
-                EngineCapabilityReason(EngineCapabilityReasonCode.SOURCE_UNREADABLE, "invalid source uri"),
+                EngineCapabilityReasonCode.SOURCE_UNREADABLE, "invalid source uri",
             )
         val scheme = uri.scheme
         val supportedScheme = scheme == null || scheme == "file" || scheme == "content" || scheme == "android.resource"
         if (!supportedScheme) {
             return EngineCapability.unsupported(
-                EngineCapabilityReason(EngineCapabilityReasonCode.SOURCE_UNSUPPORTED, "unsupported uri scheme"),
+                EngineCapabilityReasonCode.SOURCE_UNREADABLE, "unsupported uri scheme",
             )
         }
         // Conservative: claim support only for MP4 stream-copy path (H.264+AAC). Actual codec
@@ -110,10 +110,7 @@ class RustMediaEngine @JvmOverloads constructor(
             )
         } else {
             EngineCapability.unsupported(
-                EngineCapabilityReason(
-                    EngineCapabilityReasonCode.SOURCE_CONTAINER_UNSUPPORTED,
-                    "Phase 4 native trim currently supports MP4 (H.264/AAC) stream copy only",
-                ),
+                EngineCapabilityReasonCode.SOURCE_CONTAINER_UNSUPPORTED, "Phase 4 native trim currently supports MP4 (H.264/AAC) stream copy only",
             )
         }
     }
@@ -141,7 +138,7 @@ class RustMediaEngine @JvmOverloads constructor(
         val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
             if (cause is CancellationException) { runCatching { bridge.cancel(session) } }
         }
-        try {
+        return try {
             coroutineContext.ensureActive()
             val outcome = if (sourceUri.scheme == "file" || sourceUri.scheme == null) {
                 val path = sourceUri.path ?: request.source.uri
@@ -205,7 +202,7 @@ class RustMediaEngine @JvmOverloads constructor(
         val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
             if (cause is CancellationException) { runCatching { bridge.cancel(session) } }
         }
-        try {
+        return try {
             coroutineContext.ensureActive()
             val outcome = if (sourceUri.scheme == "file" || sourceUri.scheme == null) {
                 val path = sourceUri.path ?: request.source.uri
@@ -359,7 +356,7 @@ class RustMediaEngine @JvmOverloads constructor(
         val scheme = uri.scheme
         if (scheme != null && scheme != "file" && scheme != "content" && scheme != "android.resource") {
             return EngineCapability.unsupported(
-                EngineCapabilityReasonCode.SOURCE_UNSUPPORTED,
+                EngineCapabilityReasonCode.SOURCE_UNREADABLE,
                 "unsupported uri scheme",
             )
         }
@@ -373,7 +370,7 @@ class RustMediaEngine @JvmOverloads constructor(
         val info = readNativeSourceInfo(uri)
         val plan = compressionPlan(params, request, info)
             ?: return EngineCapability.unsupported(
-                EngineCapabilityReasonCode.SOURCE_UNSUPPORTED,
+                EngineCapabilityReasonCode.SOURCE_UNREADABLE,
                 "dimensions/orientation unavailable or requested resolution requires scaling",
             )
         return EngineCapability.supported(
@@ -418,7 +415,7 @@ class RustMediaEngine @JvmOverloads constructor(
         val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
             if (cause is CancellationException) { runCatching { bridge.cancel(session) } }
         }
-        try {
+        return try {
             coroutineContext.ensureActive()
             val outcome = if (uri.scheme == "file" || uri.scheme == null) {
                 val path = uri.path ?: request.source.uri
@@ -522,7 +519,7 @@ class RustMediaEngine @JvmOverloads constructor(
         5 -> MediaFailureCategory.PERMISSION_DENIED
         6 -> MediaFailureCategory.SOURCE_UNSUPPORTED
         7 -> MediaFailureCategory.SOURCE_UNREADABLE
-        8 -> MediaFailureCategory.OUTPUT_IO
+        8 -> MediaFailureCategory.MUXER_FAILED
         9 -> MediaFailureCategory.UNKNOWN
         10 -> MediaFailureCategory.ENGINE_UNAVAILABLE
         11 -> MediaFailureCategory.ENGINE_UNAVAILABLE
