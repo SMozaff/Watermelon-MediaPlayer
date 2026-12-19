@@ -4,6 +4,7 @@ import com.watermelon.common.util.FileLogger
 import com.watermelon.mediatools.engine.CompressionPreset
 import com.watermelon.mediatools.engine.EngineAvailabilityInfo
 import com.watermelon.mediatools.engine.EngineAvailabilityProvider
+import com.watermelon.mediatools.engine.EngineCapabilityStatus
 import com.watermelon.mediatools.engine.EngineHealthStore
 import com.watermelon.mediatools.engine.EnginePreferenceResolver
 import com.watermelon.mediatools.engine.EngineRoutingPolicy
@@ -349,24 +350,25 @@ class MediaJobManager(
             }
             initialSelection as MediaEngineSelection.Selected
 
-            var currentSelection = initialSelection
+            var currentSelection: MediaEngineSelection.Selected = initialSelection
             updateJob(id) {
                 it.copy(
-                    effectiveEngineId = currentSelection.engine.id,
-                    initialEngineId = currentSelection.engine.id,
-                    selectionReason = currentSelection.reason,
+                    effectiveEngineId = initialSelection.engine.id,
+                    initialEngineId = initialSelection.engine.id,
+                    selectionReason = initialSelection.reason,
                     attemptCount = 0,
                 )
             }
 
             var attempt = 1
             while (true) {
-                val engine = currentSelection.engine
+                val selection = currentSelection
+                val engine = selection.engine
                 val startedAt = System.currentTimeMillis()
                 updateJob(id) {
                     it.copy(
                         effectiveEngineId = engine.id,
-                        selectionReason = if (attempt == 1) currentSelection.reason else EngineSelectionReason.FALLBACK_SELECTED,
+                        selectionReason = if (attempt == 1) selection.reason else EngineSelectionReason.FALLBACK_SELECTED,
                         attemptCount = attempt,
                         fallbackReason = if (attempt > 1) attemptSummaries.lastOrNull()?.failureCategory else null,
                         attemptSummaries = attemptSummaries.toList(),
