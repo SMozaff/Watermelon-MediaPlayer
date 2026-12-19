@@ -19,6 +19,7 @@ pub mod events;
 pub mod ffi;
 pub mod mp3;
 pub mod operation;
+pub mod playback;
 pub mod session;
 pub mod sha256;
 pub mod source;

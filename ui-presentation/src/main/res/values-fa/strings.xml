@@ -523,4 +523,11 @@
     <string name="settings_collapse_group">بستن %1$s</string>
     <string name="jobs_active_count">%1$d پردازش رسانه فعال</string>
     <string name="jobs_running_queued_counts">%1$d در حال اجرا · %2$d در صف</string>
+    <string name="settings_playback_backend_title">Playback backend</string>
+    <string name="settings_playback_backend_auto">Auto (Media3)</string>
+    <string name="settings_playback_backend_media3">Media3 (default)</string>
+    <string name="settings_playback_backend_rust">Rust Native (experimental)</string>
+    <string name="settings_playback_backend_summary">Selects the local playback backend. Auto and Media3 use the stable Media3/ExoPlayer path. Rust Native is experimental, local-only, and never used unless the experimental gate is enabled.</string>
+    <string name="settings_playback_rust_experimental">Enable experimental Rust playback</string>
+    <string name="settings_playback_rust_experimental_summary">Off by default. Enables the Rust Native playback backend for local, non-DRM playback when selected. Media3 remains the production fallback.</string>
 </resources>

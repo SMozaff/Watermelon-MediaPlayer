@@ -1058,3 +1058,339 @@ pub extern "C" fn phase4_copy_last_trim_result(
     }))
     .unwrap_or(-1)
 }
+
+// -----------------------------------------------------------------------------
+// Phase 7 native playback ABI (experimental). Separate handle registry.
+// -----------------------------------------------------------------------------
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Phase7PlaybackSnapshot {
+    pub state: c_int,
+    pub error_code: c_int,
+    pub position_ms: i64,
+    pub duration_ms: i64,
+    pub buffered_ms: i64,
+    pub has_video: c_int,
+    pub has_audio: c_int,
+    pub width: c_int,
+    pub height: c_int,
+    pub rotation_degrees: c_int,
+    pub sample_rate: c_int,
+    pub channel_count: c_int,
+    pub audio_tracks: c_int,
+    pub selected_audio_track: c_int,
+    pub ended: c_int,
+    pub video_codec: [c_char; 64],
+    pub audio_codec: [c_char; 64],
+    pub message: [c_char; 256],
+}
+
+impl Default for Phase7PlaybackSnapshot {
+    fn default() -> Self {
+        Self {
+            state: 0,
+            error_code: 0,
+            position_ms: 0,
+            duration_ms: 0,
+            buffered_ms: 0,
+            has_video: 0,
+            has_audio: 0,
+            width: 0,
+            height: 0,
+            rotation_degrees: 0,
+            sample_rate: 0,
+            channel_count: 0,
+            audio_tracks: 0,
+            selected_audio_track: -1,
+            ended: 0,
+            video_codec: [0; 64],
+            audio_codec: [0; 64],
+            message: [0; 256],
+        }
+    }
+}
+
+#[allow(improper_ctypes)]
+extern "C" {
+    fn wm_playback_create() -> *mut c_void;
+    fn wm_playback_prepare_fd(session: *mut c_void, fd: c_int, offset: i64, length: i64) -> c_int;
+    fn wm_playback_prepare_path(session: *mut c_void, path: *const c_char) -> c_int;
+    fn wm_playback_attach_surface(session: *mut c_void, window: *mut c_void) -> c_int;
+    fn wm_playback_detach_surface(session: *mut c_void) -> c_int;
+    fn wm_playback_play(session: *mut c_void) -> c_int;
+    fn wm_playback_pause(session: *mut c_void) -> c_int;
+    fn wm_playback_seek(session: *mut c_void, position_ms: i64) -> c_int;
+    fn wm_playback_set_speed(session: *mut c_void, speed: f32) -> c_int;
+    fn wm_playback_select_audio_track(session: *mut c_void, index: c_int) -> c_int;
+    fn wm_playback_get_snapshot(session: *mut c_void, out: *mut Phase7PlaybackSnapshot) -> c_int;
+    fn wm_playback_read_audio(
+        session: *mut c_void,
+        out: *mut u8,
+        cap: c_int,
+        pts_us: *mut i64,
+    ) -> c_int;
+    fn wm_playback_release(session: *mut c_void) -> c_int;
+}
+
+struct PlaybackHandle {
+    inner: Mutex<*mut c_void>,
+}
+unsafe impl Send for PlaybackHandle {}
+unsafe impl Sync for PlaybackHandle {}
+
+static PLAYBACK_REGISTRY: OnceLock<Mutex<HashMap<usize, Arc<PlaybackHandle>>>> = OnceLock::new();
+static NEXT_PLAYBACK_HANDLE: AtomicUsize = AtomicUsize::new(1);
+fn playback_registry() -> &'static Mutex<HashMap<usize, Arc<PlaybackHandle>>> {
+    PLAYBACK_REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+fn playback_lookup(session: *mut c_void) -> Option<Arc<PlaybackHandle>> {
+    let id = session as usize;
+    if id == 0 {
+        return None;
+    }
+    playback_registry().lock().ok()?.get(&id).cloned()
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_create() -> *mut c_void {
+    catch_unwind(AssertUnwindSafe(|| {
+        let inner = unsafe { wm_playback_create() };
+        if inner.is_null() {
+            return ptr::null_mut();
+        }
+        let handle = Arc::new(PlaybackHandle {
+            inner: Mutex::new(inner),
+        });
+        loop {
+            let id = NEXT_PLAYBACK_HANDLE.fetch_add(1, Ordering::Relaxed);
+            if id == 0 {
+                continue;
+            }
+            if let Ok(mut entries) = playback_registry().lock() {
+                if let std::collections::hash_map::Entry::Vacant(slot) = entries.entry(id) {
+                    slot.insert(handle);
+                    return id as *mut c_void;
+                }
+            } else {
+                return ptr::null_mut();
+            }
+        }
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_prepare_fd(
+    session: *mut c_void,
+    fd: c_int,
+    offset: i64,
+    length: i64,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_prepare_fd(inner, fd, offset, length) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
+#[no_mangle]
+pub extern "C" fn phase7_playback_prepare_path(session: *mut c_void, path: *const c_char) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_prepare_path(inner, path) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_attach_window(
+    session: *mut c_void,
+    window: *mut c_void,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_attach_surface(inner, window) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_detach_window(session: *mut c_void) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_detach_surface(inner) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_play(session: *mut c_void) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_play(inner) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_pause(session: *mut c_void) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_pause(inner) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_seek(session: *mut c_void, position_ms: i64) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_seek(inner, position_ms) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_set_speed(session: *mut c_void, speed_milli: c_int) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_set_speed(inner, speed_milli as f32 / 1000.0) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_select_audio_track(session: *mut c_void, index: c_int) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_select_audio_track(inner, index) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
+#[no_mangle]
+pub extern "C" fn phase7_playback_get_snapshot(
+    session: *mut c_void,
+    out: *mut Phase7PlaybackSnapshot,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if out.is_null() {
+            return -1;
+        }
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_get_snapshot(inner, out) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
+#[no_mangle]
+pub extern "C" fn phase7_playback_read_audio(
+    session: *mut c_void,
+    out: *mut u8,
+    cap: c_int,
+    pts_us: *mut i64,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if out.is_null() || cap <= 0 {
+            return 0;
+        }
+        let Some(handle) = playback_lookup(session) else {
+            return -1;
+        };
+        let inner = *handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.is_null() {
+            return -1;
+        }
+        unsafe { wm_playback_read_audio(inner, out, cap, pts_us) }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn phase7_playback_release(session: *mut c_void) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        let id = session as usize;
+        if id == 0 {
+            return -1;
+        }
+        let removed = playback_registry()
+            .lock()
+            .ok()
+            .and_then(|mut m| m.remove(&id));
+        let Some(handle) = removed else {
+            return -1;
+        };
+        let mut guard = handle.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let inner = *guard;
+        *guard = ptr::null_mut();
+        if inner.is_null() {
+            return 0;
+        }
+        unsafe { wm_playback_release(inner) }
+    }))
+    .unwrap_or(-1)
+}

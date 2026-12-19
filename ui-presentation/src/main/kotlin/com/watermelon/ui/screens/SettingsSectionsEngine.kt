@@ -124,6 +124,44 @@ internal fun EngineSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = WatermelonSpacing.sm),
         )
+
+        Text(
+            text = stringResource(R.string.settings_playback_backend_title),
+            style = WatermelonTypography.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = WatermelonSpacing.md),
+        )
+        Text(
+            text = stringResource(R.string.settings_playback_backend_summary),
+            style = WatermelonTypography.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = WatermelonSpacing.sm),
+        )
+        val playbackMap = linkedMapOf(
+            stringResource(R.string.settings_playback_backend_auto) to "auto",
+            stringResource(R.string.settings_playback_backend_media3) to "media3",
+            stringResource(R.string.settings_playback_backend_rust) to "rust_native",
+        )
+        DropdownNavRow(
+            label = stringResource(R.string.settings_playback_backend_title),
+            value = playbackMap.entries.firstOrNull { it.value == state.playbackBackendPreference }?.key
+                ?: stringResource(R.string.settings_playback_backend_auto),
+            options = playbackMap.keys.toList(),
+            onSelect = { selected ->
+                onStateChange(state.copy(playbackBackendPreference = playbackMap[selected] ?: "auto"))
+            },
+        )
+        ToggleRow(
+            label = stringResource(R.string.settings_playback_rust_experimental),
+            checked = state.experimentalRustPlaybackEnabled,
+            onChange = { onStateChange(state.copy(experimentalRustPlaybackEnabled = it)) },
+        )
+        Text(
+            text = stringResource(R.string.settings_playback_rust_experimental_summary),
+            style = WatermelonTypography.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = WatermelonSpacing.sm),
+        )
     }
 }
 

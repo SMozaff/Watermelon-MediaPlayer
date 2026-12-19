@@ -482,16 +482,40 @@ internal fun AppNavGraph(
                             }
                         },
                         surface = { modifier ->
-                            AndroidView(
-                                modifier = modifier,
-                                factory = { ctx ->
-                                    val view = android.view.LayoutInflater.from(ctx)
-                                        .inflate(R.layout.player_view_texture, null) as PlayerView
-                                    view.player = controller
-                                    view.useController = false
-                                    view
-                                }
-                            )
+                            val useRust = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.resolve() ==
+                                com.watermelon.common.playback.PlaybackBackendId.RUST_NATIVE
+                            if (useRust) {
+                                val native = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.peekNativeBackend()
+                                AndroidView(
+                                    modifier = modifier,
+                                    factory = { ctx ->
+                                        android.view.SurfaceView(ctx).apply {
+                                            holder.addCallback(object : android.view.SurfaceHolder.Callback {
+                                                override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                                                    native?.attachSurface(holder.surface)
+                                                }
+                                                override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {
+                                                    native?.attachSurface(holder.surface)
+                                                }
+                                                override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+                                                    native?.detachSurface()
+                                                }
+                                            })
+                                        }
+                                    }
+                                )
+                            } else {
+                                AndroidView(
+                                    modifier = modifier,
+                                    factory = { ctx ->
+                                        val view = android.view.LayoutInflater.from(ctx)
+                                            .inflate(R.layout.player_view_texture, null) as PlayerView
+                                        view.player = controller
+                                        view.useController = false
+                                        view
+                                    }
+                                )
+                            }
                         }
                     )
                     return@composable
@@ -629,16 +653,40 @@ internal fun AppNavGraph(
                     },
                     mediaItem = playerMedia,
                     surface = { modifier ->
-                        AndroidView(
-                            modifier = modifier,
-                            factory = { ctx ->
-                                val view = android.view.LayoutInflater.from(ctx)
-                                    .inflate(R.layout.player_view_texture, null) as PlayerView
-                                view.player = controller
-                                view.useController = false
-                                view
-                            }
-                        )
+                        val useRust = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.resolve() ==
+                            com.watermelon.common.playback.PlaybackBackendId.RUST_NATIVE
+                        if (useRust) {
+                            val native = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.peekNativeBackend()
+                            AndroidView(
+                                modifier = modifier,
+                                factory = { ctx ->
+                                    android.view.SurfaceView(ctx).apply {
+                                        holder.addCallback(object : android.view.SurfaceHolder.Callback {
+                                            override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                                                native?.attachSurface(holder.surface)
+                                            }
+                                            override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {
+                                                native?.attachSurface(holder.surface)
+                                            }
+                                            override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+                                                native?.detachSurface()
+                                            }
+                                        })
+                                    }
+                                }
+                            )
+                        } else {
+                            AndroidView(
+                                modifier = modifier,
+                                factory = { ctx ->
+                                    val view = android.view.LayoutInflater.from(ctx)
+                                        .inflate(R.layout.player_view_texture, null) as PlayerView
+                                    view.player = controller
+                                    view.useController = false
+                                    view
+                                }
+                            )
+                        }
                     }
                 )
             }
@@ -684,16 +732,40 @@ internal fun AppNavGraph(
                     onRequestUpsell = { showPremiumUpsell = true },
                     onBack = { navController.popBackStack() },
                     surface = { modifier ->
-                        AndroidView(
-                            modifier = modifier,
-                            factory = { ctx ->
-                                val view = android.view.LayoutInflater.from(ctx)
-                                    .inflate(R.layout.player_view_texture, null) as PlayerView
-                                view.player = controller
-                                view.useController = false
-                                view
-                            }
-                        )
+                        val useRust = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.resolve() ==
+                            com.watermelon.common.playback.PlaybackBackendId.RUST_NATIVE
+                        if (useRust) {
+                            val native = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.peekNativeBackend()
+                            AndroidView(
+                                modifier = modifier,
+                                factory = { ctx ->
+                                    android.view.SurfaceView(ctx).apply {
+                                        holder.addCallback(object : android.view.SurfaceHolder.Callback {
+                                            override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                                                native?.attachSurface(holder.surface)
+                                            }
+                                            override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {
+                                                native?.attachSurface(holder.surface)
+                                            }
+                                            override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+                                                native?.detachSurface()
+                                            }
+                                        })
+                                    }
+                                }
+                            )
+                        } else {
+                            AndroidView(
+                                modifier = modifier,
+                                factory = { ctx ->
+                                    val view = android.view.LayoutInflater.from(ctx)
+                                        .inflate(R.layout.player_view_texture, null) as PlayerView
+                                    view.player = controller
+                                    view.useController = false
+                                    view
+                                }
+                            )
+                        }
                     }
                 )
             }

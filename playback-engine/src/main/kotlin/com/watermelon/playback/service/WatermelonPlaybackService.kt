@@ -38,18 +38,21 @@ class WatermelonPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        FileLogger.i("Service", "onCreate — building ExoPlayer + MediaSession")
+        val useRustNative = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.resolve() ==
+            com.watermelon.common.playback.PlaybackBackendId.RUST_NATIVE
+        FileLogger.i("Service", "onCreate — building player + MediaSession (backend=${if (useRustNative) "rust_native" else "media3"})")
 
-        val player = ExoPlayer.Builder(this)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .build(),
-                /* handleAudioFocus = */ true
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .build()
+        val player: Player = if (useRustNative) {
+            runCatching {
+                val backend = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.getOrCreateNativeBackend(this)
+                backend.getOrCreatePlayer()
+            }.getOrElse {
+                FileLogger.e("Service", "Rust native backend unavailable, falling back to Media3", it)
+                buildMedia3Player()
+            }
+        } else {
+            buildMedia3Player()
+        }
 
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -63,20 +66,22 @@ class WatermelonPlaybackService : MediaSessionService() {
                 FileLogger.e("Playback", "player error", error)
             }
         })
-        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
-            override fun onDroppedVideoFrames(
-                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-                droppedFrames: Int, elapsedMs: Long
-            ) {
-                FileLogger.diagnostic("Playback", "dropped_video_frames", droppedFrames.toLong())
-            }
-            override fun onAudioUnderrun(
-                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-                bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long
-            ) {
-                FileLogger.diagnostic("Playback", "audio_underrun_ms", elapsedSinceLastFeedMs)
-            }
-        })
+        if (player is ExoPlayer) {
+            player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+                override fun onDroppedVideoFrames(
+                    eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                    droppedFrames: Int, elapsedMs: Long
+                ) {
+                    FileLogger.diagnostic("Playback", "dropped_video_frames", droppedFrames.toLong())
+                }
+                override fun onAudioUnderrun(
+                    eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                    bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long
+                ) {
+                    FileLogger.diagnostic("Playback", "audio_underrun_ms", elapsedSinceLastFeedMs)
+                }
+            })
+        }
 
         // Tapping the notification opens the app and routes to the player screen.
         // The launch intent carries a flag the Activity reads to navigate to player.
@@ -100,6 +105,19 @@ class WatermelonPlaybackService : MediaSessionService() {
             .build()
 
         FileLogger.i("Service", "MediaSession ready")
+    }
+
+    private fun buildMedia3Player(): ExoPlayer {
+        return ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                /* handleAudioFocus = */ true
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
