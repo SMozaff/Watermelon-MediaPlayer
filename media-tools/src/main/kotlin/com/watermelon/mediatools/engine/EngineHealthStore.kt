@@ -45,7 +45,7 @@ interface EngineHealthStore {
     fun snapshot(): EngineHealthState
 }
 
-class InMemoryEngineHealthStore(
+open class InMemoryEngineHealthStore(
     private val recoveryWindowMs: Long = 10 * 60 * 1000L,
     private val maxFailures: Int = 3,
 ) : EngineHealthStore {
