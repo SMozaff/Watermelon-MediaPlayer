@@ -1,5 +1,6 @@
 package com.watermelon.mediatools.engine
 
+import com.watermelon.mediatools.diagnostics.DeviceCapabilityService
 import kotlinx.coroutines.CancellationException
 
 /** Why the selector did or did not pick an engine. Persisted as a stable string id. */
@@ -27,6 +28,27 @@ enum class EngineSelectionReason(val storageId: String) {
 
     /** The request failed validation before any engine was considered. */
     REQUEST_INVALID("request_invalid"),
+
+    /** Engine is present but disabled by owner-controlled experimental gate. */
+    EXPERIMENTAL_ENGINE_DISABLED("experimental_engine_disabled"),
+
+    /** Engine is temporarily degraded due to recent local failures. */
+    ENGINE_TEMPORARILY_DEGRADED("engine_temporarily_degraded"),
+
+    /** Engine cannot satisfy resource/capability constraints for this request. */
+    RESOURCE_CONSTRAINT("resource_constraint"),
+
+    /** Source/operation capability did not match this engine. */
+    CAPABILITY_MISMATCH("capability_mismatch"),
+
+    /** An alternate engine was selected after a controlled fallback. */
+    FALLBACK_SELECTED("fallback_selected"),
+
+    /** Auto selection preferred a stable compatible Android backend. */
+    AUTO_PREFERRED_STABLE_ANDROID("auto_preferred_stable_android"),
+
+    /** Auto selection chose Rust because policy/compatibility allowed it. */
+    AUTO_SELECTED_RUST("auto_selected_rust"),
     ;
 
     companion object {
@@ -64,25 +86,35 @@ sealed interface MediaEngineSelection {
 }
 
 /**
- * Deterministic Phase 1 selector. It establishes the routing seam; it deliberately does not
- * implement adaptive intelligence, performance scoring, thermal policy or learned failure
- * routing (Phase 6).
+ * Deterministic capability-aware selector.
  *
  * Policy:
- * 1. An invalid request is rejected before any engine is asked (`REQUEST_INVALID`).
- * 2. An explicit preference only consults that engine. A missing registration yields
- *    `ENGINE_NOT_REGISTERED`; it never silently falls back to another backend.
- * 3. `AUTO` walks the registry in construction order. `SUPPORTED` and `UNKNOWN` capability
- *    both allow an attempt (unknown capability is not equivalent to unsupported, which
- *    preserves the historical Android behavior when metadata is incomplete); `UNSUPPORTED`
- *    is rejected with its structured reasons.
- * 4. The winning reason is recorded so job history can explain the effective engine.
+ * 1. Invalid request is rejected before any engine is asked (`REQUEST_INVALID`).
+ * 2. Explicit preference consults that engine. Missing registration / ineligibility yields a
+ *    structured unavailability; it never silently falls back to another backend.
+ * 3. AUTO evaluates compatible eligible engines. Android System remains preferred whenever
+ *    compatible (production stability policy). Rust automatic routing is only considered when
+ *    Android is not compatible and Rust is experimentally authorized/eligible.
+ * 4. UNKNOWN capability may allow an attempt only when no better supported candidate exists.
  */
-class MediaEngineSelector(private val registry: MediaEngineRegistry) {
+class MediaEngineSelector(
+    private val registry: MediaEngineRegistry,
+    private val availabilityProvider: EngineAvailabilityProvider? = null,
+    private val capabilityService: DeviceCapabilityService? = null,
+    private val healthStore: EngineHealthStore? = null,
+) {
 
     suspend fun select(
         request: MediaWorkRequest,
         preference: MediaEnginePreference = MediaEnginePreference.AUTO,
+    ): MediaEngineSelection {
+        return select(request, preference, EngineRoutingPolicy.ProductionDefault)
+    }
+
+    suspend fun select(
+        request: MediaWorkRequest,
+        preference: MediaEnginePreference,
+        policy: EngineRoutingPolicy,
     ): MediaEngineSelection {
         val validation = request.validate()
         if (validation is MediaRequestValidation.Invalid) {
@@ -104,7 +136,7 @@ class MediaEngineSelector(private val registry: MediaEngineRegistry) {
                         explicitEngineId.storageId,
                     ),
                 )
-            return selectFrom(listOf(engine), request, preference)
+            return selectExplicit(engine, request, policy)
         }
 
         if (registry.isEmpty) {
@@ -118,80 +150,185 @@ class MediaEngineSelector(private val registry: MediaEngineRegistry) {
             )
         }
 
-        return selectFrom(registry.engines, request, preference)
+        return selectAuto(registry.engines, request, policy)
     }
 
-    private suspend fun selectFrom(
+    private suspend fun selectExplicit(
+        engine: MediaEngine,
+        request: MediaWorkRequest,
+        policy: EngineRoutingPolicy,
+    ): MediaEngineSelection {
+        val availability = availabilityProvider?.availability(engine.id)
+        if (availability != null && availability.availability != MediaEngineAvailability.AVAILABLE) {
+            val reason = when (availability.availability) {
+                MediaEngineAvailability.DISABLED -> EngineSelectionReason.EXPERIMENTAL_ENGINE_DISABLED
+                MediaEngineAvailability.TEMPORARILY_DEGRADED -> EngineSelectionReason.ENGINE_TEMPORARILY_DEGRADED
+                MediaEngineAvailability.NATIVE_LIBRARY_UNAVAILABLE,
+                MediaEngineAvailability.ABI_INCOMPATIBLE,
+                MediaEngineAvailability.UNSUPPORTED,
+                MediaEngineAvailability.OPERATION_UNSUPPORTED,
+                MediaEngineAvailability.UNAVAILABLE -> EngineSelectionReason.NO_COMPATIBLE_ENGINE
+                else -> EngineSelectionReason.NO_COMPATIBLE_ENGINE
+            }
+            return MediaEngineSelection.Unavailable(
+                reason = reason,
+                message = availability.reason ?: "The ${engine.id.storageId} engine is not available",
+                capability = EngineCapability.unsupported(
+                    EngineCapabilityReasonCode.ENGINE_NOT_REGISTERED,
+                    availability.reason ?: availability.availability.name,
+                ),
+            )
+        }
+        if (healthStore?.isDegraded(engine.id, request.operation) == true) {
+            return MediaEngineSelection.Unavailable(
+                reason = EngineSelectionReason.ENGINE_TEMPORARILY_DEGRADED,
+                message = "The ${engine.id.storageId} engine is temporarily degraded for this operation",
+                capability = EngineCapability.unsupported(EngineCapabilityReasonCode.ENGINE_NOT_REGISTERED, "temporarily_degraded"),
+            )
+        }
+        val capability = evaluate(engine, request)
+        return when (capability.status) {
+            EngineCapabilityStatus.SUPPORTED, EngineCapabilityStatus.UNKNOWN -> MediaEngineSelection.Selected(
+                engine = engine,
+                reason = if (capability.isUnknown) EngineSelectionReason.CAPABILITY_UNKNOWN_ACCEPTED else EngineSelectionReason.EXPLICIT_PREFERENCE,
+                capability = capability,
+            )
+            EngineCapabilityStatus.UNSUPPORTED -> MediaEngineSelection.Unavailable(
+                reason = EngineSelectionReason.NO_COMPATIBLE_ENGINE,
+                message = capability.reasons.firstOrNull()?.detail ?: "The requested engine cannot process this request",
+                capability = capability,
+                rejected = listOf(RejectedEngineCandidate(engine.id, capability.reasons.joinToString { it.code.name }, capability)),
+            )
+        }
+    }
+
+    private suspend fun selectAuto(
         candidates: List<MediaEngine>,
         request: MediaWorkRequest,
-        preference: MediaEnginePreference,
+        policy: EngineRoutingPolicy,
     ): MediaEngineSelection {
         val rejected = mutableListOf<RejectedEngineCandidate>()
+        val supported = mutableListOf<Pair<MediaEngine, EngineCapability>>()
+        val unknown = mutableListOf<Pair<MediaEngine, EngineCapability>>()
 
         for (engine in candidates) {
+            val availability = availabilityProvider?.availability(engine.id)
+            if (availability != null && availability.availability != MediaEngineAvailability.AVAILABLE) {
+                rejected += RejectedEngineCandidate(engine.id, "availability=${availability.availability.name}:${availability.reason ?: ""}")
+                continue
+            }
             if (engine.availability != MediaEngineAvailability.AVAILABLE) {
-                rejected += RejectedEngineCandidate(
-                    engineId = engine.id,
-                    reason = "availability=${engine.availability.name}",
-                )
+                rejected += RejectedEngineCandidate(engine.id, "availability=${engine.availability.name}")
+                continue
+            }
+            if (engine.id == MediaEngineId.RUST_NATIVE && !policy.rustExperimentalEnabled) {
+                rejected += RejectedEngineCandidate(engine.id, "experimental_gate_disabled")
+                continue
+            }
+            if (healthStore?.isDegraded(engine.id, request.operation) == true) {
+                rejected += RejectedEngineCandidate(engine.id, "temporarily_degraded")
                 continue
             }
 
-            val capability = try {
-                engine.evaluate(request)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (failure: Exception) {
-                // A capability probe that cannot answer is UNKNOWN, not UNSUPPORTED: the
-                // engine may still be able to attempt the operation.
-                EngineCapability.unknown(failure.message)
-            }
-
+            val capability = evaluate(engine, request)
             when (capability.status) {
-                EngineCapabilityStatus.SUPPORTED,
-                EngineCapabilityStatus.UNKNOWN -> {
-                    val reason = selectionReason(
-                        preference = preference,
-                        engine = engine,
-                        capability = capability,
-                        candidateCount = candidates.size,
-                    )
-                    return MediaEngineSelection.Selected(
-                        engine = engine,
-                        reason = reason,
-                        capability = capability,
-                        rejected = rejected.toList(),
-                    )
-                }
-
-                EngineCapabilityStatus.UNSUPPORTED -> {
-                    rejected += RejectedEngineCandidate(
-                        engineId = engine.id,
-                        reason = capability.reasons.joinToString { it.code.name },
-                        capability = capability,
-                    )
-                }
+                EngineCapabilityStatus.SUPPORTED -> supported += engine to capability
+                EngineCapabilityStatus.UNKNOWN -> unknown += engine to capability
+                EngineCapabilityStatus.UNSUPPORTED -> rejected += RejectedEngineCandidate(
+                    engine.id,
+                    capability.reasons.joinToString { it.code.name }.ifBlank { "unsupported" },
+                    capability,
+                )
             }
+        }
+
+        // Stability policy: prefer Android whenever compatible.
+        val androidSupported = supported.firstOrNull { it.first.id == MediaEngineId.ANDROID_SYSTEM }
+        if (androidSupported != null) {
+            return MediaEngineSelection.Selected(
+                engine = androidSupported.first,
+                reason = EngineSelectionReason.AUTO_PREFERRED_STABLE_ANDROID,
+                capability = androidSupported.second,
+                rejected = rejected.toList(),
+            )
+        }
+
+        // If Android is unknown but Rust is not clearly better/supported, keep Android attempt.
+        val androidUnknown = unknown.firstOrNull { it.first.id == MediaEngineId.ANDROID_SYSTEM }
+        val rustSupported = supported.firstOrNull { it.first.id == MediaEngineId.RUST_NATIVE }
+        if (androidUnknown != null && rustSupported == null) {
+            return MediaEngineSelection.Selected(
+                engine = androidUnknown.first,
+                reason = EngineSelectionReason.CAPABILITY_UNKNOWN_ACCEPTED,
+                capability = androidUnknown.second,
+                rejected = rejected.toList(),
+            )
+        }
+
+        // Android not compatible/known-safe: allow Rust only when supported and authorized.
+        if (rustSupported != null) {
+            val resourceReasons = capabilityService?.evaluateRequestConstraints(request).orEmpty()
+            val severe = resourceReasons.contains("thermal_severe")
+            if (severe) {
+                rejected += RejectedEngineCandidate(rustSupported.first.id, "resource_constraint=${resourceReasons.joinToString(",")}")
+            } else {
+                return MediaEngineSelection.Selected(
+                    engine = rustSupported.first,
+                    reason = EngineSelectionReason.AUTO_SELECTED_RUST,
+                    capability = rustSupported.second,
+                    rejected = rejected.toList(),
+                )
+            }
+        }
+
+        val rustUnknown = unknown.firstOrNull { it.first.id == MediaEngineId.RUST_NATIVE }
+        if (rustUnknown != null && androidUnknown == null) {
+            return MediaEngineSelection.Selected(
+                engine = rustUnknown.first,
+                reason = EngineSelectionReason.CAPABILITY_UNKNOWN_ACCEPTED,
+                capability = rustUnknown.second,
+                rejected = rejected.toList(),
+            )
+        }
+
+        // Fallback to any other supported/unknown candidate deterministically.
+        val anySupported = supported.firstOrNull()
+        if (anySupported != null) {
+            return MediaEngineSelection.Selected(
+                engine = anySupported.first,
+                reason = when {
+                    policy.globalPreference.preferredEngine == null -> EngineSelectionReason.COMPATIBILITY_MATCH
+                    else -> EngineSelectionReason.COMPATIBILITY_MATCH
+                },
+                capability = anySupported.second,
+                rejected = rejected.toList(),
+            )
+        }
+        val anyUnknown = unknown.firstOrNull()
+        if (anyUnknown != null) {
+            return MediaEngineSelection.Selected(
+                engine = anyUnknown.first,
+                reason = EngineSelectionReason.CAPABILITY_UNKNOWN_ACCEPTED,
+                capability = anyUnknown.second,
+                rejected = rejected.toList(),
+            )
         }
 
         return MediaEngineSelection.Unavailable(
             reason = EngineSelectionReason.NO_COMPATIBLE_ENGINE,
             message = "No registered media engine can process this request",
-            capability = rejected.firstOrNull()?.capability,
+            capability = rejected.lastOrNull()?.capability,
             rejected = rejected.toList(),
         )
     }
 
-    private fun selectionReason(
-        preference: MediaEnginePreference,
-        engine: MediaEngine,
-        capability: EngineCapability,
-        candidateCount: Int,
-    ): EngineSelectionReason = when {
-        preference.preferredEngine != null -> EngineSelectionReason.EXPLICIT_PREFERENCE
-        capability.isUnknown -> EngineSelectionReason.CAPABILITY_UNKNOWN_ACCEPTED
-        engine.id == MediaEngineId.ANDROID_SYSTEM -> EngineSelectionReason.DEFAULT_ANDROID
-        candidateCount == 1 -> EngineSelectionReason.ONLY_AVAILABLE_ENGINE
-        else -> EngineSelectionReason.COMPATIBILITY_MATCH
+    private suspend fun evaluate(engine: MediaEngine, request: MediaWorkRequest): EngineCapability {
+        return try {
+            engine.evaluate(request)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Exception) {
+            EngineCapability.unknown(failure.message)
+        }
     }
 }

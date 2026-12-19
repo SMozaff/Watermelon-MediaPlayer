@@ -18,6 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -249,6 +253,45 @@ private fun MediaJobHistoryRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
+        val summary = buildList {
+            entry.requestedEnginePreference?.let { add("Requested: $it") }
+            (entry.effectiveEngineId ?: entry.initialEngineId)?.let { add("Engine: $it") }
+            entry.processingPath?.let { add("Path: $it") }
+            if (entry.attemptCount > 0) add("Attempts: ${entry.attemptCount}")
+            entry.fallbackReason?.let { add("Fallback: $it") }
+        }.joinToString(" · ")
+        if (summary.isNotBlank()) {
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        var showDetails by remember(entry.id) { mutableStateOf(false) }
+        if (entry.attemptSummaries.isNotEmpty() || entry.selectionReason != null || entry.codecInfo != null) {
+            TextButton(onClick = { showDetails = !showDetails }) {
+                Text(if (showDetails) "Hide details" else "Details")
+            }
+            if (showDetails) {
+                entry.selectionReason?.let {
+                    Text("Selection: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                entry.codecInfo?.let { info ->
+                    val codec = listOfNotNull(info.videoMimeType, info.audioMimeType, info.videoEncoderName, info.audioEncoderName, info.audioDecoderName).joinToString(", ")
+                    if (codec.isNotBlank()) Text("Codecs: $codec", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                entry.attemptSummaries.forEachIndexed { index, attempt ->
+                    Text(
+                        "Attempt ${index + 1}: ${attempt.engineId} ${attempt.status}${attempt.failureCategory?.let { " ($it)" } ?: ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                entry.finalFailureCategory?.let {
+                    Text("Final failure: ${it.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         when (entry.terminalState) {
             MediaJobTerminalState.COMPLETED -> {
                 entry.outputUri?.let { outputUri ->

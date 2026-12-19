@@ -109,4 +109,9 @@ internal class AppDependencies(
     val mediaJobsViewModel by lazy {
         com.watermelon.ui.viewmodel.MediaJobsViewModel(mediaJobManager)
     }
+
+    val engineAvailabilityProvider by lazy { application.engineAvailabilityProvider }
+    val engineHealthStore by lazy { application.engineHealthStore }
+    val deviceCapabilityService by lazy { application.deviceCapabilityService }
+    fun readRoutingPolicy() = application.readRoutingPolicy()
 }

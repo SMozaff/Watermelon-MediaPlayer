@@ -56,6 +56,10 @@ enum class MediaEngineAvailability {
     DISABLED,
     UNSUPPORTED,
     UNKNOWN,
+    NATIVE_LIBRARY_UNAVAILABLE,
+    ABI_INCOMPATIBLE,
+    TEMPORARILY_DEGRADED,
+    OPERATION_UNSUPPORTED,
 }
 
 /** Phase of a normalized engine progress event. */

@@ -45,7 +45,21 @@ fun TvSettingsScreen(
     onFolderVisibilityClick: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onDiagnostics: () -> Unit = {}
+    onDiagnostics: () -> Unit = {},
+    engineAvailabilitySummary: String = "",
+    engineCapabilityReport: String = "",
+    onResetEngineHealth: () -> Unit = {},
+    onRestoreEngineDefaults: () -> Unit = {
+        onStateChange(
+            state.copy(
+                engineGlobalPreference = "auto",
+                engineMp3Override = "inherit",
+                engineTrimOverride = "inherit",
+                engineCompressOverride = "inherit",
+                engineAutoFallbackEnabled = false,
+            )
+        )
+    },
 ) {
     var editingPath by remember { mutableStateOf<OutputPathField?>(null) }
 
@@ -163,6 +177,90 @@ fun TvSettingsScreen(
                 TvStaticNote(stringResource(R.string.tv_settings_custom_folders_note))
             }
         }
+
+        item { TvSettingsSection(stringResource(R.string.settings_engine_title)) }
+        item {
+            TvChoiceSetting(
+                label = stringResource(R.string.settings_engine_default),
+                value = tvEngineGlobalLabel(state.engineGlobalPreference),
+                options = listOf("auto", "android", "rust"),
+                current = state.engineGlobalPreference,
+                labelFor = { tvEngineGlobalLabel(it) },
+                onSelect = { onStateChange(state.copy(engineGlobalPreference = it)) },
+            )
+        }
+        item {
+            TvChoiceSetting(
+                label = stringResource(R.string.settings_engine_mp3),
+                value = tvEngineOverrideLabel(state.engineMp3Override),
+                options = listOf("inherit", "auto", "android", "rust"),
+                current = state.engineMp3Override,
+                labelFor = { tvEngineOverrideLabel(it) },
+                onSelect = { onStateChange(state.copy(engineMp3Override = it)) },
+            )
+        }
+        item {
+            TvChoiceSetting(
+                label = stringResource(R.string.settings_engine_trim),
+                value = tvEngineOverrideLabel(state.engineTrimOverride),
+                options = listOf("inherit", "auto", "android", "rust"),
+                current = state.engineTrimOverride,
+                labelFor = { tvEngineOverrideLabel(it) },
+                onSelect = { onStateChange(state.copy(engineTrimOverride = it)) },
+            )
+        }
+        item {
+            TvChoiceSetting(
+                label = stringResource(R.string.settings_engine_compress),
+                value = tvEngineOverrideLabel(state.engineCompressOverride),
+                options = listOf("inherit", "auto", "android", "rust"),
+                current = state.engineCompressOverride,
+                labelFor = { tvEngineOverrideLabel(it) },
+                onSelect = { onStateChange(state.copy(engineCompressOverride = it)) },
+            )
+        }
+        item {
+            TvToggleSetting(
+                label = stringResource(R.string.settings_engine_auto_fallback),
+                enabled = state.engineAutoFallbackEnabled,
+                supportingText = stringResource(R.string.settings_engine_auto_fallback_summary),
+                onClick = { onStateChange(state.copy(engineAutoFallbackEnabled = !state.engineAutoFallbackEnabled)) },
+            )
+        }
+        if (engineAvailabilitySummary.isNotBlank()) {
+            item { TvStaticNote(engineAvailabilitySummary) }
+        }
+        item {
+            var showReport by remember { mutableStateOf(false) }
+            Column {
+                TvActionSetting(
+                    label = stringResource(R.string.settings_engine_report),
+                    value = if (showReport) "Hide" else stringResource(R.string.tv_settings_manage),
+                    supportingText = stringResource(R.string.settings_engine_report_summary),
+                    onClick = { showReport = !showReport },
+                )
+                if (showReport && engineCapabilityReport.isNotBlank()) {
+                    TvStaticNote(engineCapabilityReport)
+                }
+            }
+        }
+        item {
+            TvActionSetting(
+                label = stringResource(R.string.settings_engine_reset_health),
+                value = stringResource(R.string.tv_settings_manage),
+                supportingText = stringResource(R.string.settings_engine_reset_health_summary),
+                onClick = onResetEngineHealth,
+            )
+        }
+        item {
+            TvActionSetting(
+                label = stringResource(R.string.settings_engine_restore_defaults),
+                value = stringResource(R.string.tv_settings_manage),
+                supportingText = stringResource(R.string.settings_engine_restore_defaults_summary),
+                onClick = onRestoreEngineDefaults,
+            )
+        }
+        item { TvStaticNote(stringResource(R.string.settings_engine_rust_disabled)) }
 
         item { TvSettingsSection(stringResource(R.string.settings_player_title)) }
         item {
@@ -531,6 +629,22 @@ private fun SubtitleDirection.tvLabel(): String = when (this) {
 
 @Composable
 private fun SubtitleStyle.textColorName(): String = colorName(textColorArgb)
+
+@Composable
+private fun tvEngineGlobalLabel(id: String): String = when (id) {
+    "android" -> stringResource(R.string.settings_engine_option_android)
+    "rust" -> stringResource(R.string.settings_engine_option_rust)
+    else -> stringResource(R.string.settings_engine_option_auto)
+}
+
+@Composable
+private fun tvEngineOverrideLabel(id: String): String = when (id) {
+    "inherit" -> stringResource(R.string.settings_engine_option_inherit)
+    "android" -> stringResource(R.string.settings_engine_option_android)
+    "rust" -> stringResource(R.string.settings_engine_option_rust)
+    "auto" -> stringResource(R.string.settings_engine_option_auto)
+    else -> stringResource(R.string.settings_engine_option_inherit)
+}
 
 @Composable
 private fun colorName(color: Long): String = when (color) {

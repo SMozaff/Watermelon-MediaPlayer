@@ -75,6 +75,34 @@
     <!-- Media tools -->
     <string name="settings_media_tools_title">Media tools</string>
     <string name="settings_media_tools_summary">Where exported audio and video are saved</string>
+
+    <string name="settings_engine_title">Media processing engine</string>
+    <string name="settings_engine_summary">Choose which backend processes media tools. Rust Native is experimental.</string>
+    <string name="settings_engine_default">Default engine</string>
+    <string name="settings_engine_mp3">MP3 extraction engine</string>
+    <string name="settings_engine_trim">Video trimming engine</string>
+    <string name="settings_engine_compress">Video compression engine</string>
+    <string name="settings_engine_auto_fallback">Automatic fallback</string>
+    <string name="settings_engine_auto_fallback_summary">Allow one compatible alternate engine when a recoverable backend failure occurs.</string>
+    <string name="settings_engine_option_auto">Automatic</string>
+    <string name="settings_engine_option_android">Android System</string>
+    <string name="settings_engine_option_rust">Rust Native (experimental)</string>
+    <string name="settings_engine_option_inherit">Inherit global preference</string>
+    <string name="settings_engine_option_inherit_auto">Inherit global (Automatic)</string>
+    <string name="settings_engine_option_inherit_android">Inherit global (Android System)</string>
+    <string name="settings_engine_option_inherit_rust">Inherit global (Rust Native)</string>
+    <string name="settings_engine_report">Engine capability report</string>
+    <string name="settings_engine_report_summary">View local engine availability and device capabilities.</string>
+    <string name="settings_engine_reset_health">Reset engine health</string>
+    <string name="settings_engine_reset_health_summary">Clear local degraded-backend records.</string>
+    <string name="settings_engine_restore_defaults">Restore engine defaults</string>
+    <string name="settings_engine_restore_defaults_summary">Use Automatic selection with fallback off.</string>
+    <string name="settings_engine_rust_unavailable">Rust Native is unavailable on this device/build.</string>
+    <string name="settings_engine_rust_disabled">Rust Native is disabled by the experimental gate.</string>
+    <string name="settings_engine_status_available">Available</string>
+    <string name="settings_engine_status_disabled">Disabled</string>
+    <string name="settings_engine_status_unsupported">Unsupported</string>
+    <string name="settings_engine_status_unavailable">Unavailable</string>
     <string name="settings_mp3_folder">MP3 audio folder</string>
     <string name="settings_compressed_folder">Compressed video folder</string>
     <string name="settings_trimmed_folder">Trimmed video folder</string>

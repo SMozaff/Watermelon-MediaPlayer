@@ -1,0 +1,129 @@
+package com.watermelon.ui.screens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.watermelon.ui.R
+import com.watermelon.ui.theme.WatermelonSpacing
+import com.watermelon.ui.theme.WatermelonTypography
+
+@Composable
+internal fun EngineSection(
+    state: SettingsState,
+    onStateChange: (SettingsState) -> Unit,
+    availabilitySummary: String,
+    capabilityReport: String,
+    onResetEngineHealth: () -> Unit,
+    onRestoreEngineDefaults: () -> Unit,
+) {
+    val showReport = remember { mutableStateOf(false) }
+    val globalMap = linkedMapOf(
+        stringResource(R.string.settings_engine_option_auto) to "auto",
+        stringResource(R.string.settings_engine_option_android) to "android",
+        stringResource(R.string.settings_engine_option_rust) to "rust",
+    )
+    val overrideMap = linkedMapOf(
+        stringResource(R.string.settings_engine_option_inherit) to "inherit",
+        stringResource(R.string.settings_engine_option_auto) to "auto",
+        stringResource(R.string.settings_engine_option_android) to "android",
+        stringResource(R.string.settings_engine_option_rust) to "rust",
+    )
+
+    SettingsGroup(
+        title = stringResource(R.string.settings_engine_title),
+        summary = stringResource(R.string.settings_engine_summary),
+    ) {
+        DropdownNavRow(
+            label = stringResource(R.string.settings_engine_default),
+            value = globalMap.entries.firstOrNull { it.value == state.engineGlobalPreference }?.key ?: stringResource(R.string.settings_engine_option_auto),
+            options = globalMap.keys.toList(),
+            onSelect = { selected ->
+                onStateChange(state.copy(engineGlobalPreference = globalMap[selected] ?: "auto"))
+            },
+        )
+        DropdownNavRow(
+            label = stringResource(R.string.settings_engine_mp3),
+            value = overrideMap.entries.firstOrNull { it.value == state.engineMp3Override }?.key ?: stringResource(R.string.settings_engine_option_inherit),
+            options = overrideMap.keys.toList(),
+            onSelect = { selected ->
+                onStateChange(state.copy(engineMp3Override = overrideMap[selected] ?: "inherit"))
+            },
+        )
+        DropdownNavRow(
+            label = stringResource(R.string.settings_engine_trim),
+            value = overrideMap.entries.firstOrNull { it.value == state.engineTrimOverride }?.key ?: stringResource(R.string.settings_engine_option_inherit),
+            options = overrideMap.keys.toList(),
+            onSelect = { selected ->
+                onStateChange(state.copy(engineTrimOverride = overrideMap[selected] ?: "inherit"))
+            },
+        )
+        DropdownNavRow(
+            label = stringResource(R.string.settings_engine_compress),
+            value = overrideMap.entries.firstOrNull { it.value == state.engineCompressOverride }?.key ?: stringResource(R.string.settings_engine_option_inherit),
+            options = overrideMap.keys.toList(),
+            onSelect = { selected ->
+                onStateChange(state.copy(engineCompressOverride = overrideMap[selected] ?: "inherit"))
+            },
+        )
+
+        ToggleRow(
+            label = stringResource(R.string.settings_engine_auto_fallback),
+            checked = state.engineAutoFallbackEnabled,
+            onChange = { onStateChange(state.copy(engineAutoFallbackEnabled = it)) },
+        )
+        Text(
+            text = stringResource(R.string.settings_engine_auto_fallback_summary),
+            style = WatermelonTypography.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = WatermelonSpacing.sm),
+        )
+
+        if (availabilitySummary.isNotBlank()) {
+            Text(
+                text = availabilitySummary,
+                style = WatermelonTypography.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = WatermelonSpacing.xs),
+            )
+        }
+
+        NavRow(
+            label = stringResource(R.string.settings_engine_report),
+            value = if (showReport.value) "Hide" else stringResource(R.string.tv_settings_manage),
+            onClick = { showReport.value = !showReport.value },
+        )
+        if (showReport.value && capabilityReport.isNotBlank()) {
+            Text(
+                text = capabilityReport,
+                style = WatermelonTypography.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = WatermelonSpacing.sm),
+            )
+        }
+
+        NavRow(
+            label = stringResource(R.string.settings_engine_reset_health),
+            value = stringResource(R.string.tv_settings_manage),
+            onClick = onResetEngineHealth,
+        )
+        NavRow(
+            label = stringResource(R.string.settings_engine_restore_defaults),
+            value = stringResource(R.string.tv_settings_manage),
+            onClick = onRestoreEngineDefaults,
+        )
+
+        Text(
+            text = stringResource(R.string.settings_engine_rust_disabled),
+            style = WatermelonTypography.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = WatermelonSpacing.sm),
+        )
+    }
+}
+

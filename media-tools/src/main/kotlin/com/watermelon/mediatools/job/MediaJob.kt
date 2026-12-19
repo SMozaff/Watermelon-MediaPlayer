@@ -7,6 +7,16 @@ import com.watermelon.mediatools.engine.MediaEnginePreference
 import com.watermelon.mediatools.engine.MediaProcessingPath
 import kotlinx.serialization.Serializable
 
+@Serializable
+data class EngineAttemptSummary(
+    val engineId: String,
+    val status: String,
+    val failureCategory: String? = null,
+    val failureMessage: String? = null,
+    val startedAtEpochMs: Long? = null,
+    val endedAtEpochMs: Long? = null,
+)
+
 /**
  * One in-flight or finished media processing job (extract audio / trim / compress).
  *
@@ -45,6 +55,11 @@ data class MediaJob(
     val processingPath: MediaProcessingPath? = null,
     val selectionReason: EngineSelectionReason? = null,
     val codecInfo: MediaCodecInfo? = null,
+    val initialEngineId: MediaEngineId? = null,
+    val attemptCount: Int = 0,
+    val fallbackReason: String? = null,
+    val attemptSummaries: List<EngineAttemptSummary> = emptyList(),
+    val finalFailureCategory: MediaFailureCategory? = null,
 )
 
 /**

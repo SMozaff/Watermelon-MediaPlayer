@@ -128,12 +128,15 @@ open class Phase5CompressResultStruct : Structure() {
  * dereferences it. ConcurrentHashMap prevents Kotlin-side session-map races.
  */
 class JnaRustNativeBridge(
-    libraryName: String = "watermelon_media_engine",
+    private val libraryName: String = "watermelon_media_engine",
 ) : RustNativeBridgePort {
-    private val lib: Phase2NativeLib = Native.load(libraryName, Phase2NativeLib::class.java)
+    private val lib: Phase2NativeLib by lazy { Native.load(libraryName, Phase2NativeLib::class.java) }
     private val sessions = ConcurrentHashMap<Long, Pointer>()
 
-    override fun abiVersion(): Int = lib.phase2_abi_version()
+    @Synchronized
+    private fun ensureLoaded(): Phase2NativeLib = lib
+
+    override fun abiVersion(): Int = ensureLoaded().phase2_abi_version()
 
     override fun createSession(): Long {
         val ptr = lib.phase2_create_session() ?: return 0L
@@ -144,6 +147,7 @@ class JnaRustNativeBridge(
     }
 
     private fun ptr(session: Long): Pointer? = sessions[session]
+    private fun l(): Phase2NativeLib = ensureLoaded()
 
     override fun runStreamOperation(
         session: Long,
@@ -152,7 +156,7 @@ class JnaRustNativeBridge(
         staging: String?,
         chunkSize: Int,
         progressEvery: Int,
-    ): Int = lib.phase2_run_stream_operation(
+    ): Int = l().phase2_run_stream_operation(
         ptr(session), input, fd, staging, chunkSize, progressEvery,
     )
 
@@ -162,7 +166,7 @@ class JnaRustNativeBridge(
         fd: Int,
         staging: String?,
         bitrateKbps: Int,
-    ): Int = lib.phase3_run_mp3_extract(ptr(session), input, fd, staging, bitrateKbps)
+    ): Int = l().phase3_run_mp3_extract(ptr(session), input, fd, staging, bitrateKbps)
 
     override fun runTrim(
         session: Long,
@@ -172,7 +176,7 @@ class JnaRustNativeBridge(
         startMs: Long,
         endMs: Long,
         startIsVerifiedKeyframe: Boolean,
-    ): Int = lib.phase4_run_trim(ptr(session), input, fd, staging, startMs, endMs, if (startIsVerifiedKeyframe) 1 else 0)
+    ): Int = l().phase4_run_trim(ptr(session), input, fd, staging, startMs, endMs, if (startIsVerifiedKeyframe) 1 else 0)
 
     override fun runCompress(
         session: Long,
@@ -186,7 +190,7 @@ class JnaRustNativeBridge(
         sourceDurationMs: Long,
         sourceSizeBytes: Long,
         rotationDegrees: Int,
-    ): Int = lib.phase5_run_compress(
+    ): Int = l().phase5_run_compress(
         ptr(session), input, fd, staging, mode, videoBitrateBps, audioBitrateBps,
         targetSizeMb, sourceDurationMs, sourceSizeBytes, rotationDegrees,
     )
@@ -194,7 +198,7 @@ class JnaRustNativeBridge(
     override fun lastResult(session: Long): BridgeOutcome.OperationDone? {
         val p = ptr(session) ?: return null
         val r = Phase2ResultStruct.ByReference()
-        if (lib.phase2_copy_last_result(p, r) != 0) return null
+        if (l().phase2_copy_last_result(p, r) != 0) return null
         r.read()
         return BridgeOutcome.OperationDone(
             inputBytes = r.input_bytes,
@@ -208,7 +212,7 @@ class JnaRustNativeBridge(
     override fun lastMp3Result(session: Long): BridgeOutcome.Mp3Done? {
         val p = ptr(session) ?: return null
         val r = Phase3Mp3ResultStruct.ByReference()
-        if (lib.phase3_copy_last_mp3_result(p, r) != 0) return null
+        if (l().phase3_copy_last_mp3_result(p, r) != 0) return null
         r.read()
         return BridgeOutcome.Mp3Done(
             inputBytes = r.input_bytes,
@@ -221,7 +225,7 @@ class JnaRustNativeBridge(
     override fun lastTrimResult(session: Long): BridgeOutcome.TrimDone? {
         val p = ptr(session) ?: return null
         val r = Phase4TrimResultStruct.ByReference()
-        if (lib.phase4_copy_last_trim_result(p, r) != 0) return null
+        if (l().phase4_copy_last_trim_result(p, r) != 0) return null
         r.read()
         return BridgeOutcome.TrimDone(
             inputBytes = r.input_bytes,
@@ -237,7 +241,7 @@ class JnaRustNativeBridge(
     override fun lastCompressResult(session: Long): BridgeOutcome.CompressDone? {
         val p = ptr(session) ?: return null
         val r = Phase5CompressResultStruct.ByReference()
-        if (lib.phase5_copy_last_compress_result(p, r) != 0) return null
+        if (l().phase5_copy_last_compress_result(p, r) != 0) return null
         r.read()
         fun name(bytes: ByteArray): String? {
             val end = bytes.indexOf(0)
@@ -262,7 +266,7 @@ class JnaRustNativeBridge(
     override fun lastError(session: Long): String {
         val p = ptr(session) ?: return ""
         val buffer = ByteArray(512)
-        val count = lib.phase2_copy_last_error(p, buffer, buffer.size)
+        val count = l().phase2_copy_last_error(p, buffer, buffer.size)
         if (count <= 0) return ""
         return buffer.copyOf(count).toString(Charsets.UTF_8)
     }
@@ -275,6 +279,6 @@ class JnaRustNativeBridge(
 
     override fun closeSession(session: Long): Int {
         val p = sessions.remove(session) ?: return -1
-        return lib.phase2_close_session(p)
+        return l().phase2_close_session(p)
     }
 }

@@ -119,6 +119,20 @@ internal fun MediaJobRow(job: MediaJob, onCancel: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val engineLine = buildList {
+            job.requestedEnginePreference?.let { add("Requested: ${it.storageId}") }
+            (job.effectiveEngineId ?: job.initialEngineId)?.let { add("Engine: ${it.storageId}") }
+            job.processingPath?.let { add("Path: ${it.storageId}") }
+            if (job.attemptCount > 1) add("Attempts: ${job.attemptCount}") else if (job.attemptCount == 1) add("Attempt: 1")
+            job.fallbackReason?.let { add("Fallback: $it") }
+        }.joinToString(" · ")
+        if (engineLine.isNotBlank()) {
+            Text(
+                text = engineLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
