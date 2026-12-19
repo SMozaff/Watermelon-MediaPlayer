@@ -1216,8 +1216,12 @@ pub extern "C" fn phase7_playback_prepare_path(session: *mut c_void, path: *cons
     .unwrap_or(-1)
 }
 
+/// Attaches a caller-owned Android native window to the playback session.
+///
+/// # Safety
+/// `window` must identify a live ANativeWindow for the duration of this call.
 #[no_mangle]
-pub extern "C" fn phase7_playback_attach_window(
+pub unsafe extern "C" fn phase7_playback_attach_window(
     session: *mut c_void,
     window: *mut c_void,
 ) -> c_int {
