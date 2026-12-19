@@ -27,11 +27,11 @@ class RustPlaybackController(
 ) : PlaybackController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
+    private val _state = MutableStateFlow<PlaybackState>(PlaybackState.IDLE)
     override val playbackState: StateFlow<PlaybackState> = _state.asStateFlow()
     private val _position = MutableStateFlow(0L)
     override val currentPositionMs: StateFlow<Long> = _position.asStateFlow()
-    private val _repeat = MutableStateFlow(RepeatMode.OFF)
+    private val _repeat = MutableStateFlow(RepeatMode.NONE)
     override val repeatMode: StateFlow<RepeatMode> = _repeat.asStateFlow()
     private val _shuffle = MutableStateFlow(false)
     override val shuffleEnabled: StateFlow<Boolean> = _shuffle.asStateFlow()

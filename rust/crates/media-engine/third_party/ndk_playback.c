@@ -114,6 +114,7 @@ typedef struct WmPlaybackSession {
     int height;
     int rotation;
     int audio_track_count;
+    int subtitle_track_count;
     int selected_audio_track;
     int sample_rate;
     int channel_count;

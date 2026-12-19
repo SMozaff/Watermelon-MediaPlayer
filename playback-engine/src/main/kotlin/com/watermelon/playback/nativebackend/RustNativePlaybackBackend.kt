@@ -19,6 +19,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.watermelon.common.model.PlaybackState
 import com.watermelon.common.playback.PlaybackBackendAvailability
 import com.watermelon.common.playback.PlaybackBackendId
 import com.watermelon.common.playback.PlaybackBackendStatus
@@ -64,8 +65,8 @@ class RustNativePlaybackBackend(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "wm-rust-playback") }
 
-    private val _state = MutableStateFlow(com.watermelon.common.model.PlaybackState.Idle)
-    val playbackState: StateFlow<com.watermelon.common.model.PlaybackState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(PlaybackState.IDLE)
+    val playbackState: StateFlow<PlaybackState> = _state.asStateFlow()
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
     private val _durationMs = MutableStateFlow(0L)
@@ -108,7 +109,7 @@ class RustNativePlaybackBackend(
         if (released) return
         runCatching { releaseSessionOnly() }
         currentUri = uri
-        _state.value = com.watermelon.common.model.PlaybackState.Buffering
+        _state.value = PlaybackState.BUFFERING
         _positionMs.value = startPositionMs.coerceAtLeast(0L)
         _durationMs.value = 0L
         executor.execute {
@@ -131,7 +132,7 @@ class RustNativePlaybackBackend(
                     bridge.seekPlayback(handle, startPositionMs)
                 }
                 startPolling()
-                _state.value = com.watermelon.common.model.PlaybackState.Ready
+                _state.value = PlaybackState.PAUSED
                 invalidatePlayer()
                 FileLogger.i("RustPlayback", "prepared uri=$uri duration=${_durationMs.value}ms")
             } catch (t: Throwable) {
@@ -180,7 +181,7 @@ class RustNativePlaybackBackend(
         val h = sessionHandle
         if (h != 0L) bridge.playPlayback(h)
         ensureAudioPump()
-        _state.value = com.watermelon.common.model.PlaybackState.Playing
+        _state.value = PlaybackState.PLAYING
         invalidatePlayer()
     }
 
@@ -188,7 +189,7 @@ class RustNativePlaybackBackend(
         playRequested = false
         val h = sessionHandle
         if (h != 0L) bridge.pausePlayback(h)
-        _state.value = com.watermelon.common.model.PlaybackState.Paused
+        _state.value = PlaybackState.PAUSED
         runCatching { audioTrack?.pause() }
         invalidatePlayer()
     }
@@ -251,7 +252,7 @@ class RustNativePlaybackBackend(
         runCatching { releaseSessionOnly() }
         scope.cancel()
         executor.shutdown()
-        _state.value = com.watermelon.common.model.PlaybackState.Idle
+        _state.value = PlaybackState.IDLE
         invalidatePlayer()
     }
 
@@ -356,7 +357,7 @@ class RustNativePlaybackBackend(
         )
         if (snap.ended && playRequested) {
             playRequested = false
-            _state.value = com.watermelon.common.model.PlaybackState.Ended
+            _state.value = PlaybackState.ENDED
             invalidatePlayer()
         }
         if (snap.errorCode != 0 && snap.state == 7) {
@@ -371,34 +372,31 @@ class RustNativePlaybackBackend(
             reason = category,
             lastFailure = PlaybackFailure(category, message, recoverable = false),
         )
-        _state.value = com.watermelon.common.model.PlaybackState.Error(message)
+        _state.value = PlaybackState.ERROR
         playRequested = false
         invalidatePlayer()
     }
 
     private fun invalidatePlayer() {
         val p = player ?: return
-        mainHandler.post { p.invalidateState() }
+        mainHandler.post { p.refreshState() }
     }
 
     @OptIn(UnstableApi::class)
     private inner class RustNativeSimplePlayer : SimpleBasePlayer(Looper.getMainLooper()) {
-        init { invalidateState() }
+        fun refreshState() { invalidateState() }
 
-        fun invalidateState() { invalidateState { buildState() } }
-
-        private fun buildState(): State {
+        override fun getState(): State {
             val s = _state.value
-            val ended = s is com.watermelon.common.model.PlaybackState.Ended
-            val ready = prepared || s is com.watermelon.common.model.PlaybackState.Ready || s is com.watermelon.common.model.PlaybackState.Playing || s is com.watermelon.common.model.PlaybackState.Paused
+            val ready = prepared || s == PlaybackState.PLAYING || s == PlaybackState.PAUSED
             val playbackState = when (s) {
-                is com.watermelon.common.model.PlaybackState.Idle -> Player.STATE_IDLE
-                is com.watermelon.common.model.PlaybackState.Buffering -> Player.STATE_BUFFERING
-                is com.watermelon.common.model.PlaybackState.Ended -> Player.STATE_ENDED
-                is com.watermelon.common.model.PlaybackState.Error -> Player.STATE_IDLE
+                PlaybackState.IDLE -> Player.STATE_IDLE
+                PlaybackState.BUFFERING -> Player.STATE_BUFFERING
+                PlaybackState.ENDED -> Player.STATE_ENDED
+                PlaybackState.ERROR -> Player.STATE_IDLE
                 else -> if (ready) Player.STATE_READY else Player.STATE_IDLE
             }
-            val constraints = Commands.Builder()
+            val constraints = Player.Commands.Builder()
                 .addAll(
                     COMMAND_PLAY_PAUSE,
                     COMMAND_PREPARE,
@@ -418,12 +416,12 @@ class RustNativePlaybackBackend(
                 .setAvailableCommands(constraints)
                 .setPlaybackState(playbackState)
                 .setPlayWhenReady(playRequested, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-                .setIsLoading(s is com.watermelon.common.model.PlaybackState.Buffering)
-                .setContentPositionMs(_positionMs.value)
-                .setTotalBufferedDurationMs(_bufferedMs.value)
-                .setPlayerError((s as? com.watermelon.common.model.PlaybackState.Error)?.let {
-                    PlaybackException(it.message, null, PlaybackException.ERROR_CODE_UNSPECIFIED)
-                })
+                .setIsLoading(s == PlaybackState.BUFFERING)
+                .setContentPositionMs(SimpleBasePlayer.PositionSupplier { _positionMs.value })
+                .setTotalBufferedDurationMs(SimpleBasePlayer.PositionSupplier { (_bufferedMs.value - _positionMs.value).coerceAtLeast(0L) })
+                .setPlayerError(if (s == PlaybackState.ERROR) {
+                    PlaybackException(_status.value.lastFailure?.message ?: "Native playback error", null, PlaybackException.ERROR_CODE_UNSPECIFIED)
+                } else null)
             if (item != null) {
                 builder.setPlaylist(listOf(MediaItemData.Builder("native").setMediaItem(item).setDurationUs(if (_durationMs.value > 0) _durationMs.value * 1000 else C.TIME_UNSET).setIsSeekable(true).build()))
                 builder.setCurrentMediaItemIndex(0)
@@ -440,6 +438,6 @@ class RustNativePlaybackBackend(
         override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = submit { this@RustNativePlaybackBackend.seekTo(positionMs) }
         override fun handleSetPlaybackParameters(playbackParameters: androidx.media3.common.PlaybackParameters): ListenableFuture<*> = submit { this@RustNativePlaybackBackend.setSpeed(playbackParameters.speed) }
 
-        private fun submit(block: () -> Unit): ListenableFuture<*> = Futures.submit({ block(); invalidateState() }, executor)
+        private fun submit(block: () -> Unit): ListenableFuture<*> = Futures.submit({ block(); invalidatePlayer() }, executor)
     }
 }
