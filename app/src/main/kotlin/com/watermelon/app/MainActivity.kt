@@ -259,15 +259,27 @@ class MainActivity : ComponentActivity() {
         // Re-check on every start: the user may have granted access from system settings
         // after a permanent denial, a path that fires no launcher callback.
         permissionGate.recheckAfterStart()
+        // Phase 7: configure playback backend runtime from settings (independent from offline engine routing).
+        com.watermelon.playback.nativebackend.PlaybackBackendRuntime.preference =
+            com.watermelon.common.playback.PlaybackBackendPreference.fromStorageId(settingsState.playbackBackendPreference)
+        com.watermelon.playback.nativebackend.PlaybackBackendRuntime.experimentalRustEnabled =
+            settingsState.experimentalRustPlaybackEnabled
+
         if (playbackController == null) {
             playbackConnection.connect { controller ->
                 mediaController = controller
-                playbackController = PlaybackControllerImpl(
-                    context = applicationContext,
-                    player = controller,
-                    positionRepository = deps.playbackPositionRepository
-                )
-                FileLogger.i("App", "playbackController ready from MediaController")
+                val runtimeBackend = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.resolve()
+                playbackController = if (runtimeBackend == com.watermelon.common.playback.PlaybackBackendId.RUST_NATIVE) {
+                    val native = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.getOrCreateNativeBackend(applicationContext)
+                    com.watermelon.playback.nativebackend.RustPlaybackController(native, deps.playbackPositionRepository)
+                } else {
+                    PlaybackControllerImpl(
+                        context = applicationContext,
+                        player = controller,
+                        positionRepository = deps.playbackPositionRepository
+                    )
+                }
+                FileLogger.i("App", "playbackController ready (backend=$runtimeBackend)")
             }
         } else {
             FileLogger.i("App", "onStart — controller already live, reusing")
@@ -285,6 +297,7 @@ class MainActivity : ComponentActivity() {
             .apply()
         if (playbackMode == PlaybackMode.NORMAL) {
             (playbackController as? PlaybackControllerImpl)?.release()
+            (playbackController as? com.watermelon.playback.nativebackend.RustPlaybackController)?.release()
             playbackConnection.release()
             mediaController = null
             playbackController = null

@@ -21,10 +21,12 @@ android {
 
 dependencies {
     implementation(project(":common-interfaces"))
+    implementation(project(":rust-native-bridge"))
     implementation(libs.androidx.core)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.media3.common)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

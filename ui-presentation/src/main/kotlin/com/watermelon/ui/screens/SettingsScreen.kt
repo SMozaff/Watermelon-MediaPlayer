@@ -65,6 +65,12 @@ data class SettingsState(
     val engineTrimOverride: String = "inherit",
     val engineCompressOverride: String = "inherit",
     val engineAutoFallbackEnabled: Boolean = false,
+
+    // Phase 7: experimental native playback backend (independent from offline engine routing).
+    // "auto" | "media3" | "rust_native". Default auto resolves to Media3.
+    val playbackBackendPreference: String = "auto",
+    // Explicit experimental gate; default off. Rust native playback is never selected unless enabled.
+    val experimentalRustPlaybackEnabled: Boolean = false,
 )
 
 enum class VhsIntensity { OFF, LOW, MED, HIGH }

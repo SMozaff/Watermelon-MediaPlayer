@@ -76,6 +76,8 @@ fun loadSettingsState(prefs: SharedPreferences): SettingsState = SettingsState(
     engineTrimOverride = prefs.getString("mt_engine_trim_override", "inherit") ?: "inherit",
     engineCompressOverride = prefs.getString("mt_engine_compress_override", "inherit") ?: "inherit",
     engineAutoFallbackEnabled = prefs.getBoolean("mt_engine_auto_fallback", false),
+    playbackBackendPreference = prefs.getString("playback_backend_preference", "auto") ?: "auto",
+    experimentalRustPlaybackEnabled = prefs.getBoolean("playback_rust_native_experimental", false),
     subtitleStyle = SubtitleStyle(
         enabled = prefs.getBoolean("subtitle_enabled", true),
         sizeSp = prefs.getInt("subtitle_size_sp", 18),
@@ -103,6 +105,13 @@ fun loadSettingsState(prefs: SharedPreferences): SettingsState = SettingsState(
  * (vhsEnabled/vhsIntensity/tunerSeekBarEnabled) — survives an app restart.
  */
 fun saveSettingsState(prefs: SharedPreferences, state: SettingsState) {
+    // Phase 7: keep playback backend runtime in sync with settings.
+    runCatching {
+        com.watermelon.playback.nativebackend.PlaybackBackendRuntime.preference =
+            com.watermelon.common.playback.PlaybackBackendPreference.fromStorageId(state.playbackBackendPreference)
+        com.watermelon.playback.nativebackend.PlaybackBackendRuntime.experimentalRustEnabled =
+            state.experimentalRustPlaybackEnabled
+    }
     prefs.edit()
         .putString(KEY_THEME_MODE, state.themeMode.name)
         .putBoolean("forced_rtl", state.forcedRtl)
@@ -128,6 +137,8 @@ fun saveSettingsState(prefs: SharedPreferences, state: SettingsState) {
         .putString("mt_engine_trim_override", state.engineTrimOverride)
         .putString("mt_engine_compress_override", state.engineCompressOverride)
         .putBoolean("mt_engine_auto_fallback", state.engineAutoFallbackEnabled)
+        .putString("playback_backend_preference", state.playbackBackendPreference)
+        .putBoolean("playback_rust_native_experimental", state.experimentalRustPlaybackEnabled)
         .putBoolean("subtitle_enabled", state.subtitleStyle.enabled)
         .putInt("subtitle_size_sp", state.subtitleStyle.sizeSp)
         .putLong("subtitle_color_argb", state.subtitleStyle.textColorArgb)

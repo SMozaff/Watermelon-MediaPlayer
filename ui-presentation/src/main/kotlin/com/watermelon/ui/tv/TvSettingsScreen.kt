@@ -260,6 +260,26 @@ fun TvSettingsScreen(
                 onClick = onRestoreEngineDefaults,
             )
         }
+        item { TvSettingsSection(stringResource(R.string.settings_playback_backend_title)) }
+        item { TvStaticNote(stringResource(R.string.settings_playback_backend_summary)) }
+        item {
+            TvChoiceSetting(
+                label = stringResource(R.string.settings_playback_backend_title),
+                value = tvPlaybackBackendLabel(state.playbackBackendPreference),
+                options = listOf("auto", "media3", "rust_native"),
+                current = state.playbackBackendPreference,
+                labelFor = { tvPlaybackBackendLabel(it) },
+                onSelect = { onStateChange(state.copy(playbackBackendPreference = it)) },
+            )
+        }
+        item {
+            TvToggleSetting(
+                label = stringResource(R.string.settings_playback_rust_experimental),
+                enabled = state.experimentalRustPlaybackEnabled,
+                supportingText = stringResource(R.string.settings_playback_rust_experimental_summary),
+                onClick = { onStateChange(state.copy(experimentalRustPlaybackEnabled = !state.experimentalRustPlaybackEnabled)) },
+            )
+        }
         item { TvStaticNote(stringResource(R.string.settings_engine_rust_disabled)) }
 
         item { TvSettingsSection(stringResource(R.string.settings_player_title)) }
@@ -644,6 +664,13 @@ private fun tvEngineOverrideLabel(id: String): String = when (id) {
     "rust" -> stringResource(R.string.settings_engine_option_rust)
     "auto" -> stringResource(R.string.settings_engine_option_auto)
     else -> stringResource(R.string.settings_engine_option_inherit)
+}
+
+@Composable
+private fun tvPlaybackBackendLabel(id: String): String = when (id) {
+    "media3" -> stringResource(R.string.settings_playback_backend_media3)
+    "rust_native" -> stringResource(R.string.settings_playback_backend_rust)
+    else -> stringResource(R.string.settings_playback_backend_auto)
 }
 
 @Composable
