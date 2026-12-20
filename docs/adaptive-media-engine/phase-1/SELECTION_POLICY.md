@@ -58,6 +58,8 @@ sealed interface MediaEngineSelection {
 
 `DEFAULT_ANDROID` is checked before single-candidate because the Android engine is the historical default; with a single registered Android engine the recorded reason is `default_android`.
 
+> **Superseded by Phase 6 (2026-12-18, merged in PR #125):** the current selector records `AUTO_PREFERRED_STABLE_ANDROID` for AUTO + Android-wins instead of `DEFAULT_ANDROID`, rejects Rust with `NO_COMPATIBLE_ENGINE` / `experimental_gate_disabled` when `EngineRoutingPolicy.rustExperimentalEnabled` is false (the production default), records `AUTO_SELECTED_RUST` when Rust is authorized and chosen, and no longer produces `ONLY_AVAILABLE_ENGINE`. The Phase 1 values remain valid for tolerant decoding of historical records. See [phase-6/ENGINE_SELECTION_POLICY.md](../phase-6/ENGINE_SELECTION_POLICY.md).
+
 ## Consequences the tests pin
 
 | Scenario | Result |

@@ -1,6 +1,6 @@
 # Phase 6 — Adaptive Media Engine Routing, Settings & Controlled Fallback (implementation snapshot)
 
-Status: **implemented in code on branch `phase-6/adaptive-engine-routing` (not validated/accepted)**.
+Status: **merged to main (PR #125); implemented code only — not validated/accepted**.
 
 This phase adds settings-driven engine preference resolution, capability/availability-aware routing, bounded controlled fallback inside `MediaJobManager`, local engine-health tracking, and phone/TV settings/diagnostics surfaces. It does not make Rust Native the default, does not remove the experimental gate, and does not claim device/performance validation.
 

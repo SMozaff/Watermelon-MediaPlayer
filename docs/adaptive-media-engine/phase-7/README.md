@@ -1,6 +1,6 @@
 # Phase 7 — Experimental Rust Native Playback Engine
 
-**Status:** Implemented in code on `phase-7/native-playback-engine` (not validated, not accepted, not released). Media3 remains the production/default playback path.
+**Status:** Merged to main (PRs #127, #128); implemented code only — not validated, not accepted, not released. Media3 remains the production/default playback path. CI note (2026-12-20): the Rust workflow is green at `d3bcdaf`, while Android build-judge/CodeQL are red on an unresolved `settingsState` reference in `MainActivity.onStart` introduced by the Phase 7 settings wiring; a compile fix and Phase 6 selection-reason test updates are prepared in the working tree, pending CI re-verification.
 
 ## Scope
 

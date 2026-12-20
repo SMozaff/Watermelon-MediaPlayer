@@ -22,5 +22,5 @@ Module: media-tools (no new Gradle module). Branch: `phase-1/shared-media-engine
 ## Status / limits
 - PR #106 exact-head checks are green: build-judge (debug assemble, JVM tests, lint, gates), API 34 connectedAndroidTest, player regressions, Rust-only ART parity, CodeQL, analyze, fixture/migration/benchmark gates. The Phase 0 current-engine benchmark job is intentionally skipped for non-Phase-0 branches.
 - Phase 0 gate remains `PHASE 1 BLOCKED`; Phase 1 runs under a recorded owner exception. Never cite Phase 1 tests as device performance or Phase 0 hardware/benchmark evidence.
-- Out of scope until later phases: Rust engine, FFmpeg, adaptive routing/health scoring, cross-engine retry, user-facing engine settings, native playback.
+- Out of scope for Phase 1 itself: Rust engine, FFmpeg, adaptive routing/health scoring, cross-engine retry, user-facing engine settings, native playback. Later phases (2-7) delivered the Rust runtime/bridge, native MP3/trim/compress, routing/settings/health/controlled fallback and experimental native playback — all merged to main and all still unvalidated/unaccepted (see docs/adaptive-media-engine/).
 - Docs: `docs/adaptive-media-engine/phase-1/` (contract, selection policy, job-manager integration, persistence, test matrix, acceptance register).

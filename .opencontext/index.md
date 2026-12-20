@@ -3,7 +3,9 @@
 
 Available context topics in this project:
 
-- **migration-architecture** (`migration-architecture.md`) - Updated: 2026-12-16 (536 B)
+- **adaptive-media-engine-phase-1** (`adaptive-media-engine-phase-1.md`) - Updated: 2026-12-20 (3.4 KB) (supersedes: `adaptive-media-engine-phase-1`)
+  > Adaptive media engine — Phase 1 seam (CI verified 2026-12-16)
+- **migration-architecture** (`migration-architecture.md`) - Updated: 2026-12-20 (1.4 KB)
   > Watermelon current architecture context
 
 ---

@@ -1,17 +1,18 @@
 # Documentation index
 
-Current source snapshot: 7451ba2a88018953ba9924ef53ca9dab0f50c999, 2026-12-10. Source and exact-commit CI evidence supersede historical status reports.
+Current source snapshot: d3bcdaf58b8d230a10874149220487b9371c810c, 2026-12-19. Source and exact-commit CI evidence supersede historical status reports. CI at this SHA: Rust workflow green; build-judge and CodeQL red (Phase 7 `settingsState` compile error in `MainActivity.onStart`, plus one Phase 6 instrumentation assertion).
 
 
-- [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md): Phase 0 baseline/correctness evidence remains open; Phase 1 (shared engine contract, Android adapter, registry, selector, job-manager integration) is implemented and exact-head CI verified in PR #106, with no Phase 0 hardware evidence claimed.
+- [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md): Phase 0 baseline/correctness evidence remains open; Phase 1 (shared engine contract, Android adapter, registry, selector, job-manager integration) is implemented and exact-head CI verified in PR #106, with no Phase 0 hardware evidence claimed. Phases 2–7 (Rust runtime/bridge, MP3, trim, compress, routing/settings, native playback) are implemented and merged to main but remain unvalidated/unaccepted.
 - [Adaptive Media Engine Phase 0 evidence](adaptive-media-engine/phase-0/PHASE_0_REPORT.md): current Android pipeline inventory, deterministic fixtures, correctness tests, device profiler, benchmark methodology, acceptance gate and Phase 1 handoff.
 - [Adaptive Media Engine Phase 1](adaptive-media-engine/phase-1/README.md): engine contract, selection policy, job-manager/persistence integration, test matrix and the recorded Phase 0 gate exception.
 
 - [Adaptive Media Engine Phase 2](adaptive-media-engine/phase-2/README.md): Rust runtime/bridge for a bounded test operation (ABI v2). Safety remediation landed but acceptance remains incomplete pending exact-candidate CI/emulator/device evidence.
-- [Adaptive Media Engine Phase 3](adaptive-media-engine/phase-3/README.md): real Rust-native MP3 extraction path (code implemented on `phase-3/native-mp3-extraction`). Not validated, not accepted, not released; Android/Java-LAME MP3 remains the production default.
-- [Adaptive Media Engine Phase 4](adaptive-media-engine/phase-4/README.md): native MP4 trim stream-copy path (code implemented on `phase-4/native-video-trim`, stacked on Phase 3). Not validated, not accepted, not released; Android/Media3 trim remains the production default.
+- [Adaptive Media Engine Phase 3](adaptive-media-engine/phase-3/README.md): real Rust-native MP3 extraction path (merged to main, PRs #111 and #113). Not validated, not accepted, not released; Android/Java-LAME MP3 remains the production default.
+- [Adaptive Media Engine Phase 4](adaptive-media-engine/phase-4/README.md): native MP4 trim stream-copy path (merged to main, PR #115, stacked on Phase 3). Not validated, not accepted, not released; Android/Media3 trim remains the production default.
 - [Adaptive Media Engine Phase 5](adaptive-media-engine/phase-5/README.md): experimental native compression path implemented behind the internal gate. Not validated/accepted; Android/Media3 compression remains the production default.
-- [Adaptive Media Engine Phase 6](adaptive-media-engine/phase-6/README.md): engine preference routing, settings, capability/health diagnostics and controlled fallback implemented in code (not validated/accepted). Rust remains experimental and gate-controlled.
+- [Adaptive Media Engine Phase 6](adaptive-media-engine/phase-6/README.md): engine preference routing, settings, capability/health diagnostics and controlled fallback merged to main (PR #125); not validated/accepted. Rust remains experimental and gate-controlled.
+- [Adaptive Media Engine Phase 7](adaptive-media-engine/phase-7/README.md): experimental Rust native playback merged to main (PRs #127 and #128); not validated/accepted/released. Media3 remains the production/default playback path.
 
 - [Architecture](ARCHITECTURE.md): module boundaries, native integration and persistence.
 - [Product and UI](PRODUCT.md): implemented features and acceptance gaps.
