@@ -66,16 +66,31 @@ class MediaEngineSelectorTest {
         assertTrue(selection is Selected)
         selection as Selected
         assertEquals(MediaEngineId.ANDROID_SYSTEM, selection.engine.id)
-        assertEquals(EngineSelectionReason.DEFAULT_ANDROID, selection.reason)
+        assertEquals(EngineSelectionReason.AUTO_PREFERRED_STABLE_ANDROID, selection.reason)
         assertTrue(rust.evaluated.isEmpty())
     }
 
     @Test
-    fun autoWithOnlyRustEngine_recordsOnlyAvailableEngine() = runBlocking {
-        val selection = selector(engine(MediaEngineId.RUST_NATIVE)).select(request())
+    fun autoWithOnlyRustEngine_isGatedByDefaultAndSelectedWhenAuthorized() = runBlocking {
+        // Production default: the experimental Rust gate is off, so a lone Rust engine is
+        // rejected with evidence instead of being silently selected.
+        val gated = selector(engine(MediaEngineId.RUST_NATIVE)).select(request())
 
-        selection as Selected
-        assertEquals(EngineSelectionReason.ONLY_AVAILABLE_ENGINE, selection.reason)
+        assertTrue(gated is Unavailable)
+        gated as Unavailable
+        assertEquals(EngineSelectionReason.NO_COMPATIBLE_ENGINE, gated.reason)
+        assertEquals("experimental_gate_disabled", gated.rejected.single().reason)
+
+        // Owner-authorized policy: Rust becomes eligible and is selected as the only candidate.
+        val authorized = selector(engine(MediaEngineId.RUST_NATIVE)).select(
+            request(),
+            MediaEnginePreference.AUTO,
+            EngineRoutingPolicy(rustExperimentalEnabled = true),
+        )
+
+        authorized as Selected
+        assertEquals(MediaEngineId.RUST_NATIVE, authorized.engine.id)
+        assertEquals(EngineSelectionReason.AUTO_SELECTED_RUST, authorized.reason)
     }
 
     @Test
@@ -105,7 +120,7 @@ class MediaEngineSelectorTest {
 
         selection as Selected
         assertEquals(MediaEngineId.ANDROID_SYSTEM, selection.engine.id)
-        assertEquals(EngineSelectionReason.DEFAULT_ANDROID, selection.reason)
+        assertEquals(EngineSelectionReason.AUTO_PREFERRED_STABLE_ANDROID, selection.reason)
         assertEquals(1, selection.rejected.size)
         assertEquals(MediaEngineId.RUST_NATIVE, selection.rejected.single().engineId)
     }
@@ -116,7 +131,14 @@ class MediaEngineSelectorTest {
             MediaEngineId.RUST_NATIVE,
             capability = EngineCapability.unsupported(EngineCapabilityReasonCode.SOURCE_CODEC_UNSUPPORTED),
         )
-        val selection = selector(rust).select(request())
+        // Authorized policy so the capability probe runs: the point of this test is that an
+        // UNSUPPORTED verdict is recorded as evidence, not silently skipped (the default-off
+        // gate itself is covered by autoWithOnlyRustEngine_isGatedByDefaultAndSelectedWhenAuthorized).
+        val selection = selector(rust).select(
+            request(),
+            MediaEnginePreference.AUTO,
+            EngineRoutingPolicy(rustExperimentalEnabled = true),
+        )
 
         assertTrue(selection is Unavailable)
         selection as Unavailable

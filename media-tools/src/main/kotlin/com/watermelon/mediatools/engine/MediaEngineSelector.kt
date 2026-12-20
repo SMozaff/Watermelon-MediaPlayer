@@ -5,13 +5,13 @@ import kotlinx.coroutines.CancellationException
 
 /** Why the selector did or did not pick an engine. Persisted as a stable string id. */
 enum class EngineSelectionReason(val storageId: String) {
-    /** AUTO selected the Android system engine (historical production default). */
+    /** AUTO selected the Android system engine (Phase 1 reason; no longer produced since Phase 6, retained for tolerant decoding of historical records). */
     DEFAULT_ANDROID("default_android"),
 
     /** The caller explicitly requested this engine and it is registered/compatible. */
     EXPLICIT_PREFERENCE("explicit_preference"),
 
-    /** AUTO had exactly one registered candidate that could run the request. */
+    /** AUTO had exactly one registered candidate that could run the request (Phase 1 reason; no longer produced since Phase 6, retained for tolerant decoding). */
     ONLY_AVAILABLE_ENGINE("only_available_engine"),
 
     /** Another registered candidate matched the operation/source. */

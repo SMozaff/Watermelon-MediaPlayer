@@ -171,7 +171,7 @@ class MediaJobManagerEngineTest {
         assertEquals(MediaFailureCategory.ENCODER_FAILED, failed?.category)
         assertEquals("mp3 encoder rejected source", failed?.reason)
         assertEquals(MediaEngineId.ANDROID_SYSTEM, job.effectiveEngineId)
-        assertEquals(EngineSelectionReason.DEFAULT_ANDROID, job.selectionReason)
+        assertEquals(EngineSelectionReason.AUTO_PREFERRED_STABLE_ANDROID, job.selectionReason)
     }
 
     @Test
@@ -283,7 +283,7 @@ class MediaJobManagerEngineTest {
 
         assertEquals("auto", entry.requestedEnginePreference)
         assertEquals("android_system", entry.effectiveEngineId)
-        assertEquals("default_android", entry.selectionReason)
+        assertEquals("auto_preferred_stable_android", entry.selectionReason)
         assertNull("a failed job must not claim a processing path", entry.processingPath)
         assertEquals(MediaFailureCategory.TRANSFORM_FAILED, entry.failureCategory)
     }

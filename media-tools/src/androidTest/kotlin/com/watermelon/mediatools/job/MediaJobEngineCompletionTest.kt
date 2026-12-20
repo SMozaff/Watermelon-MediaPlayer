@@ -148,7 +148,7 @@ class MediaJobEngineCompletionTest {
         assertTrue(completed!!.outputUri.startsWith("content://watermelon/engine-test/EXTRACT_AUDIO/"))
         assertFalse("audio extraction never replaces the source", completed.awaitingOriginalFileDecision)
         assertEquals(MediaEngineId.ANDROID_SYSTEM, job.effectiveEngineId)
-        assertEquals(EngineSelectionReason.DEFAULT_ANDROID, job.selectionReason)
+        assertEquals(EngineSelectionReason.AUTO_PREFERRED_STABLE_ANDROID, job.selectionReason)
         assertEquals(MediaProcessingPath.MIXED, job.processingPath)
         assertEquals("fake.avc.encoder", job.codecInfo?.videoEncoderName)
         assertEquals(37, job.progressPercent)
@@ -160,7 +160,7 @@ class MediaJobEngineCompletionTest {
         assertEquals("auto", entry.requestedEnginePreference)
         assertEquals("android_system", entry.effectiveEngineId)
         assertEquals("mixed", entry.processingPath)
-        assertEquals("default_android", entry.selectionReason)
+        assertEquals("auto_preferred_stable_android", entry.selectionReason)
         assertEquals("video/avc", entry.codecInfo?.videoMimeType)
     }
 
