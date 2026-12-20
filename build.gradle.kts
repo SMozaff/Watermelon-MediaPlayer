@@ -1,12 +1,14 @@
 // Root build script — version catalog + plugin declarations (applied per-module).
 buildscript {
     // Dependabot alerts #11/#12/#6 (BouncyCastle), #5 (jose4j), #4 (jdom2),
-    // #3 (commons-lang3), #1 (httpclient), #10/#8/#7/#2 (Wire): all are
-    // transitive build/plugin-classpath deps (not packaged in the APK).
+    // #3 (commons-lang3), #1 (httpclient), #10/#8/#7/#2 (Wire), #13 (Guava):
+    // all are transitive build/plugin-classpath deps (not packaged in the APK).
     // Force patched versions on the buildscript classpath; verification
     // metadata updated in gradle/verification-metadata.xml. Verified by CI.
-    // Intentionally NOT forced here: guava (#13, android/jre flavor ambiguity)
-    // and kotlin-gradle-plugin (#9, patched only in a beta).
+    // Guava: alert named 33.7.2-android but vulnerable range covers jre up to
+    // 33.7.1-jre; 33.7.2-jre exists and is used here (Gradle/AGP jre flavor).
+    // Intentionally NOT forced: kotlin-gradle-plugin (#9, patched only in a
+    // beta) — operational mitigation: trust only scoped CI caches.
     configurations.configureEach {
         resolutionStrategy {
             force("org.bouncycastle:bcprov-jdk18on:1.85")
@@ -17,6 +19,7 @@ buildscript {
             force("org.apache.httpcomponents:httpclient:4.5.14")
             force("com.squareup.wire:wire-runtime:6.4.5")
             force("com.squareup.wire:wire-runtime-jvm:6.4.5")
+            force("com.google.guava:guava:33.7.2-jre")
         }
     }
 }
