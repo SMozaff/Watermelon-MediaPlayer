@@ -74,6 +74,33 @@
     <string name="settings_compressed_folder">مجلد الفيديو المضغوط</string>
     <string name="settings_trimmed_folder">مجلد الفيديو المقصوص</string>
     <string name="settings_custom_folders_note">تحتاج المجلدات المخصصة إلى Android 10 أو أحدث. ستُحفظ الفيديوهات المضغوطة والمقصوصة في موقع Movies الافتراضي على هذا الجهاز.</string>
+    <string name="settings_engine_title">محرك المعالجة</string>
+    <string name="settings_engine_summary">اختر أي محرك يدير أدوات الوسائط. Rust Native تجريبي.</string>
+    <string name="settings_engine_default">المحرك الافتراضي</string>
+    <string name="settings_engine_mp3">محرك استخراج MP3</string>
+    <string name="settings_engine_trim">محرك تقطيع الفيديو</string>
+    <string name="settings_engine_compress">محرك ضغط الفيديو</string>
+    <string name="settings_engine_auto_fallback">البدائل التلقائية</string>
+    <string name="settings_engine_auto_fallback_summary">السماح بمحرك بديل متوافق واحد عندما يحدث فشل مؤقت في محرك قابل للاستعادة.</string>
+    <string name="settings_engine_option_auto">تلقائي</string>
+    <string name="settings_engine_option_android">نظام أندرويد</string>
+    <string name="settings_engine_option_rust">Rust Native (تجريبي)</string>
+    <string name="settings_engine_option_inherit">توارث التفضيل العام</string>
+    <string name="settings_engine_option_inherit_auto">توارث التفضيل العام (تلقائي)</string>
+    <string name="settings_engine_option_inherit_android">توارث التفضيل العام (نظام أندرويد)</string>
+    <string name="settings_engine_option_inherit_rust">توارث التفضيل العام (Rust Native)</string>
+    <string name="settings_engine_report">تقرير قدرات المحركات</string>
+    <string name="settings_engine_report_summary">عرض توفر المحركات المحلية ووسائط الجهاز.</string>
+    <string name="settings_engine_reset_health">إعادة تعيين صحة المحركات</string>
+    <string name="settings_engine_reset_health_summary">مسح سجلات المحركات المعطلة المحلية.</string>
+    <string name="settings_engine_restore_defaults">استعادة الإعدادات الافتراضية</string>
+    <string name="settings_engine_restore_defaults_summary">استخدام التحديد التلقائي مع تعطيل البدائل.</string>
+    <string name="settings_engine_rust_unavailable">Rust Native غير متاح على هذا الجهاز/البنية.</string>
+    <string name="settings_engine_rust_disabled">Rust Native مغطى بواسطة بوابة التجريب.</string>
+    <string name="settings_engine_status_available">قابل دسترس</string>
+    <string name="settings_engine_status_disabled">غيرفعال</string>
+    <string name="settings_engine_status_unsupported">غير مدعوم</string>
+    <string name="settings_engine_status_unavailable">خارج من دسترس</string>
 
     <!-- استخراج سلاسل الأسطح الأساسية (المرحلة 1 من إصلاحات واجهة المستخدم): التنقل،
          الإجراءات، تسميات شريط الأدوات/الحوارات، حالات المكتبة، قوائم التشغيل،

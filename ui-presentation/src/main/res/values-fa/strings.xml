@@ -74,6 +74,33 @@
     <string name="settings_compressed_folder">پوشهٔ ویدئوی فشرده‌شده</string>
     <string name="settings_trimmed_folder">پوشهٔ ویدئوی بریده‌شده</string>
     <string name="settings_custom_folders_note">پوشه‌های سفارشی به اندروید ۱۰ یا جدیدتر نیاز دارند. ویدئوهای فشرده‌شده و بریده‌شده در این دستگاه در محل پیش‌فرض Movies ذخیره می‌شوند.</string>
+    <string name="settings_engine_title">مبدل پردازش رسانه</string>
+    <string name="settings_engine_summary">انتخابی که کدام بک‌اندر رسانه‌ها را پردازش کند. Rust Native تجریبی است.</string>
+    <string name="settings_engine_default">پردازشگر پیش‌فرض</string>
+    <string name="settings_engine_mp3">پردازشگر استخراج MP3</string>
+    <string name="settings_engine_trim">پردازشگر برش ویدئو</string>
+    <string name="settings_engine_compress">پردازشگر فشرده‌سازی ویدئو</string>
+    <string name="settings_engine_auto_fallback">تابع جایگزین خودکار</string>
+    <string name="settings_engine_auto_fallback_summary">اجازهٔ یک بک‌اندر جایگزین سازگار واحد هنگام خطای قابل بازیابی.</string>
+    <string name="settings_engine_option_auto">خودکار</string>
+    <string name="settings_engine_option_android">سامانه اندروید</string>
+    <string name="settings_engine_option_rust">Rust Native (تجریبی)</string>
+    <string name="settings_engine_option_inherit">ارثی کردن ترجیح عمومی</string>
+    <string name="settings_engine_option_inherit_auto">ارثی کردن ترجیح عمومی (خودکار)</string>
+    <string name="settings_engine_option_inherit_android">ارثی کردن ترجیح عمومی (سامانه اندروید)</string>
+    <string name="settings_engine_option_inherit_rust">ارثی کردن ترجیح عمومی (Rust Native)</string>
+    <string name="settings_engine_report">گزارش قابلیت بک‌اندرها</string>
+    <string name="settings_engine_report_summary">نمایش دسترس‌پذیری بک‌اندرهای محلی و قابلیت‌های دستگاه.</string>
+    <string name="settings_engine_reset_health">بازنشانی سلامت بک‌اندرها</string>
+    <string name="settings_engine_reset_health_summary">پاک کردن رکوردهای بک‌اندرهای معطّل محلی.</string>
+    <string name="settings_engine_restore_defaults">بازیابی پیش‌فرض‌ها</string>
+    <string name="settings_engine_restore_defaults_summary">استفاده از انتخاب خودکار با غیرفعال‌سازی تبعیض.</string>
+    <string name="settings_engine_rust_unavailable">Rust Native در این دستگاه/بایتون در دسترس نیست.</string>
+    <string name="settings_engine_rust_disabled">Rust Native توسط گمراه‌کننده تجربی غیرفعال است.</string>
+    <string name="settings_engine_status_available">قابل دسترس</string>
+    <string name="settings_engine_status_disabled">غیرفعال</string>
+    <string name="settings_engine_status_unsupported">پشتیبانی‌نشده</string>
+    <string name="settings_engine_status_unavailable">خارج از دسترس</string>
 
     <!-- استخراج رشته‌های سطوح اصلی (مرحلهٔ ۱ اصلاحات رابط کاربری): ناوبری،
          عملکردها، برچسب‌های نوار ابزار/دیالوگ، وضعیت‌های کتابخانه، فهرست‌های پخش
