@@ -1,6 +1,6 @@
 # Architecture
 
-Baseline d3bcdaf58b8d230a10874149220487b9371c810c (2026-12-19; prior audited baseline 7451ba2a88018953ba9924ef53ca9dab0f50c999). Android-only product; no Slint UI or desktop target is present. Android shell, Media3 and Compose remain Kotlin. Rust-only refers to ten migrated computational implementations, not the entire application.
+Baseline 697583968d59c057ae4274e5cd56c282e8a6a4fc (2026-12-20; prior audited baseline 7451ba2a88018953ba9924ef53ca9dab0f50c999). Android-only product; no Slint UI or desktop target is present. Android shell, Media3 and Compose remain Kotlin. Rust-only refers to ten migrated computational implementations, not the entire application.
 
 ## Module graph
 app depends on common-interfaces, playback-engine, library-storage, subtitle-engine, media-tools, ui-presentation and diagnostics; playback-engine additionally depends on rust-native-bridge. Each feature module depends on common-interfaces; ui-presentation additionally depends directly on media-tools. benchmarks depends on library-storage and common-interfaces. AppDependencies is the Activity-scoped composition root; WatermelonApplication owns process-scoped database, job services and the media-engine registry/health/capability wiring.

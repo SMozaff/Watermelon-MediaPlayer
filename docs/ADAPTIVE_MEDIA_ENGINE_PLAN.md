@@ -3,7 +3,7 @@
 **Status:** Phase 1 is merged (PR #106). The Phase 2 Rust runtime and bridge, Phase 3 experimental MP3 extraction (PRs #111 and #113), and Phase 4 experimental MP4 trimming (PR #115) are merged. Phase 5 native compression is implemented behind the internal Rust experimental gate (code/docs present), but **not validated, not accepted, and not released**: native downscaling, runtime compression validation, and formal acceptance remain outstanding. Phase 6 adaptive routing/settings/capability intelligence/controlled fallback is merged to main (PR #125) and not validated/accepted. Phase 7 experimental Rust native playback is merged to main (PRs #127, #128) and not validated/accepted/released; Media3 remains the production/default playback path and Rust native playback is gated default-off. The Rust engine remains gated off by default; Android remains the default. Merging does not constitute acceptance: Phase 0 measured and physical-device evidence and Phase 2–7 validation remain open. See phase records under [adaptive-media-engine/](adaptive-media-engine/).
 
 **Prepared:** 2026-12-16.  
-**Updated:** 2026-12-20 (Phase 6/7 recorded as merged to main; exact-head CI state at `d3bcdaf` noted in the phase records).  
+**Updated:** 2026-12-20 (Phase 6/7 recorded as merged to main; exact-head CI state at `6975839`, green after the remediation commits, noted in the phase records).  
 **Repository:** [SMozaff/Watermelon-MediaPlayer](https://github.com/SMozaff/Watermelon-MediaPlayer).  
 **Verified planning baseline:** `main` at `05429b6f09eeb476836db6b790f17914527500d8` (build-judge, CodeQL and dependency-submission checks passed on that SHA).  
 **Primary audience:** Android phone and Android TV developers, reviewers, QA and release owners.

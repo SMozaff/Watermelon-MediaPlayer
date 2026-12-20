@@ -1,6 +1,6 @@
 # Documentation index
 
-Current source snapshot: d3bcdaf58b8d230a10874149220487b9371c810c, 2026-12-19. Source and exact-commit CI evidence supersede historical status reports. CI at this SHA: Rust workflow green; build-judge and CodeQL red (Phase 7 `settingsState` compile error in `MainActivity.onStart`, plus one Phase 6 instrumentation assertion).
+Current source snapshot: 697583968d59c057ae4274e5cd56c282e8a6a4fc, 2026-12-20. Source and exact-commit CI evidence supersede historical status reports. CI at this SHA: Rust workflow green; build-judge and CodeQL green (red at d3bcdaf on the Phase 7 `settingsState` compile error and one Phase 6 selection-reason assertion; remediated in 7027884, f139c9d, 6975839).
 
 
 - [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md): Phase 0 baseline/correctness evidence remains open; Phase 1 (shared engine contract, Android adapter, registry, selector, job-manager integration) is implemented and exact-head CI verified in PR #106, with no Phase 0 hardware evidence claimed. Phases 2–7 (Rust runtime/bridge, MP3, trim, compress, routing/settings, native playback) are implemented and merged to main but remain unvalidated/unaccepted.
