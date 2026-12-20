@@ -85,6 +85,10 @@
     <string name="settings_engine_auto_fallback">Automatic fallback</string>
     <string name="settings_engine_auto_fallback_summary">Allow one compatible alternate engine when a recoverable backend failure occurs.</string>
     <string name="settings_engine_option_auto">Automatic</string>
+    <string name="settings_engine_option_auto_recommended">Automatic (recommended)</string>
+    <string name="settings_engine_advanced">Advanced engine options</string>
+    <string name="settings_engine_show">Show</string>
+    <string name="settings_engine_hide">Hide</string>
     <string name="settings_engine_option_android">Android System</string>
     <string name="settings_engine_option_rust">Rust Native (experimental)</string>
     <string name="settings_engine_option_inherit">Inherit global preference</string>
@@ -103,6 +107,7 @@
     <string name="settings_engine_rust_disabled">Rust Native is disabled by the experimental gate.</string>
     <string name="settings_playback_backend_title">Playback backend</string>
     <string name="settings_playback_backend_auto">Auto (Media3)</string>
+    <string name="settings_playback_backend_auto_recommended">Auto (recommended)</string>
     <string name="settings_playback_backend_media3">Media3 (default)</string>
     <string name="settings_playback_backend_rust">Rust Native (experimental)</string>
     <string name="settings_playback_backend_summary">Selects the local playback backend. Auto and Media3 use the stable Media3/ExoPlayer path. Rust Native is experimental, local-only, and never used unless the experimental gate is enabled.</string>
@@ -405,6 +410,15 @@
     <string name="player_background">Background play</string>
     <string name="player_background_on">Background play: on</string>
     <string name="player_background_detail">Continue audio when leaving the player</string>
+    <string name="player_gestures_help">Player gestures</string>
+    <string name="player_gestures_help_detail">See touch controls for seek, volume, brightness, and speed.</string>
+    <string name="player_gestures_help_body">Tap: show/hide controls.
+Double-tap sides: seek backward/forward.
+Horizontal drag: preview seek, release to jump.
+Vertical drag (left): brightness.
+Vertical drag (right): volume.
+Press and hold: temporary fast speed (drag sideways to change speed).
+Pinch: zoom video.</string>
     <string name="player_share_detail">Send this video to another app</string>
     <string name="player_add_to_favourites">Add to favourites</string>
     <string name="player_remove_from_favourites">Remove from favourites</string>

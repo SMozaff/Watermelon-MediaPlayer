@@ -83,6 +83,10 @@
     <string name="settings_engine_auto_fallback">البدائل التلقائية</string>
     <string name="settings_engine_auto_fallback_summary">السماح بمحرك بديل متوافق واحد عندما يحدث فشل مؤقت في محرك قابل للاستعادة.</string>
     <string name="settings_engine_option_auto">تلقائي</string>
+    <string name="settings_engine_option_auto_recommended">تلقائي (موصى به)</string>
+    <string name="settings_engine_advanced">خيارات المحرك المتقدمة</string>
+    <string name="settings_engine_show">إظهار</string>
+    <string name="settings_engine_hide">إخفاء</string>
     <string name="settings_engine_option_android">نظام أندرويد</string>
     <string name="settings_engine_option_rust">Rust Native (تجريبي)</string>
     <string name="settings_engine_option_inherit">توارث التفضيل العام</string>
@@ -392,6 +396,15 @@
     <string name="player_background">تشغيل في الخلفية</string>
     <string name="player_background_on">التشغيل في الخلفية: مُشغَّل</string>
     <string name="player_background_detail">متابعة الصوت عند مغادرة المشغّل</string>
+    <string name="player_gestures_help">إيماءات المشغّل</string>
+    <string name="player_gestures_help_detail">عرض عناصر التحكم باللمس للتقديم ومستوى الصوت والسطوع والسرعة.</string>
+    <string name="player_gestures_help_body">نقرة: إظهار/إخفاء عناصر التحكم.
+نقرة مزدوجة على الجانبين: تقديم/ترجيع.
+سحب أفقي: معاينة التقديم ثم حرّر للقفز.
+سحب عمودي (يسار): السطوع.
+سحب عمودي (يمين): الصوت.
+اضغط مطولاً: سرعة مؤقتة (اسحب جانبياً لتغيير السرعة).
+قرص بإصبعين: تكبير الفيديو.</string>
     <string name="player_share_detail">إرسال هذا الفيديو إلى تطبيق آخر</string>
     <string name="player_add_to_favourites">إضافة إلى المفضلة</string>
     <string name="player_remove_from_favourites">إزالة من المفضلة</string>
@@ -556,6 +569,7 @@
     <string name="jobs_running_queued_counts">%1$d قيد التشغيل · %2$d في الانتظار</string>
     <string name="settings_playback_backend_title">Playback backend</string>
     <string name="settings_playback_backend_auto">Auto (Media3)</string>
+    <string name="settings_playback_backend_auto_recommended">تلقائي (موصى به)</string>
     <string name="settings_playback_backend_media3">Media3 (default)</string>
     <string name="settings_playback_backend_rust">Rust Native (experimental)</string>
     <string name="settings_playback_backend_summary">Selects the local playback backend. Auto and Media3 use the stable Media3/ExoPlayer path. Rust Native is experimental, local-only, and never used unless the experimental gate is enabled.</string>

@@ -169,6 +169,15 @@ fun MiniPlayerBar(
                                 contentDescription = if (isMuted) stringResource(R.string.player_unmute) else stringResource(R.string.player_mute),
                             )
                         }
+                    } else if (hasNext) {
+                        // Compact: keep next-track control as a queue cue without crowding the row.
+                        IconButton(onClick = onNext) {
+                            WatermelonGlyph(
+                                WatermelonIcons.SkipNext,
+                                contentDescription = stringResource(R.string.cd_next),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                     IconButton(onClick = onClose) {
                         WatermelonGlyph(WatermelonIcons.Close, contentDescription = stringResource(R.string.cd_close_player))
