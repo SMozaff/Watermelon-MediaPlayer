@@ -93,8 +93,10 @@
     <string name="settings_engine_report_summary">نمایش دسترس‌پذیری بک‌اندرهای محلی و قابلیت‌های دستگاه.</string>
     <string name="settings_engine_reset_health">بازنشانی سلامت بک‌اندرها</string>
     <string name="settings_engine_reset_health_summary">پاک کردن رکوردهای بک‌اندرهای معطّل محلی.</string>
+    <string name="settings_engine_reset_health_confirm">این کار رکوردهای محلی بک‌اندرهای معیوب را پاک می‌کند تا بتوان دوباره به‌طور عادی تلاش کرد.</string>
     <string name="settings_engine_restore_defaults">بازیابی پیش‌فرض‌ها</string>
     <string name="settings_engine_restore_defaults_summary">استفاده از انتخاب خودکار با غیرفعال‌سازی تبعیض.</string>
+    <string name="settings_engine_restore_defaults_confirm">این کار مسیریابی موتور را به حالت خودکار با غیرفعال بودن جایگزین بازمی‌گرداند. تنظیمات پخش‌کننده تغییر نمی‌کند.</string>
     <string name="settings_engine_rust_unavailable">Rust Native در این دستگاه/بایتون در دسترس نیست.</string>
     <string name="settings_engine_rust_disabled">Rust Native توسط گمراه‌کننده تجربی غیرفعال است.</string>
     <string name="settings_engine_status_available">قابل دسترس</string>
@@ -302,6 +304,8 @@
     <string name="jobs_media_tool_settings">تنظیمات ابزارهای رسانه</string>
     <string name="jobs_change_settings">تغییر تنظیمات</string>
     <string name="jobs_clear_history">پاک کردن تاریخچه</string>
+    <string name="jobs_clear_history_confirm_title">پاک کردن تاریخچهٔ کارها؟</string>
+    <string name="jobs_clear_history_confirm_body">این کار رکوردهای اخیر کارها را از این دستگاه حذف می‌کند. کارهای در حال اجرا تحت تأثیر قرار نمی‌گیرند.</string>
     <string name="jobs_continue_background">ادامه در پس‌زمینه</string>
     <string name="jobs_mp3_ready">ام‌پی‌تری آماده است</string>
     <string name="jobs_done">انجام شد</string>

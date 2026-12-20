@@ -104,7 +104,8 @@ fun GestureLayer(
                                     state.seekFrac = (state.seekFrac + drag.x / size.width.toFloat() * 0.3f).coerceIn(0f, 1f)
                                     state.gesturePreviewPosition = (state.seekFrac * durationMs).toLong()
                                         .coerceIn(0L, durationMs.coerceAtLeast(0L))
-                                    viewModel.onIntent(UserIntent.Seek(state.gesturePreviewPosition))
+                                    // Preview only during drag; commit on release to avoid flooding
+                                    // the player with a seek per pointer event (jank/stutter).
                                     change.consume()
                                 }
                                 false -> {
@@ -132,6 +133,10 @@ fun GestureLayer(
                         }
                     } while (event.changes.any { it.pressed })
 
+                    val didSeekGesture = isHorizontal == true && state.isGestureMoving && !isMultiTouch && durationMs > 0
+                    if (didSeekGesture) {
+                        viewModel.onIntent(UserIntent.Seek(state.gesturePreviewPosition))
+                    }
                     state.isPointerDown = false
                     state.isGestureSeeking = false
                     val isTap = !state.isGestureMoving && !isMultiTouch && !state.isHolding

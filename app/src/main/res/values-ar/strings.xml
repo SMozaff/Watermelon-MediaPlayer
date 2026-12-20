@@ -11,6 +11,7 @@
 
     <!-- Player and connection states -->
     <string name="connecting">جارٍ الاتصال…</string>
+    <string name="player_connecting_hint">يستغرق التشغيل وقتًا أطول من المعتاد. يمكنك الرجوع أو المحاولة مرة أخرى.</string>
     <string name="player_delete_title">هل تريد الحذف من الجهاز؟</string>
     <string name="player_delete_body">سيتم حذف %1$s نهائيًا من جهازك ومكتبتك.</string>
     <string name="toast_deleted">تم حذف %1$s</string>

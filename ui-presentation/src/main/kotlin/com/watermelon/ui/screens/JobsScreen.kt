@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,6 +76,7 @@ fun JobsScreen(
     val activeJobs = liveJobs.activeMediaJobs()
     val isEmpty = activeJobs.isEmpty() && recentEntries.isEmpty()
     val listState = rememberLazyListState()
+    var showClearHistoryConfirm by remember { mutableStateOf(false) }
     val focusIndex = jobsFocusIndex(
         activeIds = activeJobs.map { it.id },
         recentIds = recentEntries.map { it.id },
@@ -134,7 +136,7 @@ fun JobsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = onClearHistory) {
+                        TextButton(onClick = { showClearHistoryConfirm = true }) {
                             Text(stringResource(R.string.jobs_clear_history))
                         }
                     }
@@ -155,6 +157,27 @@ fun JobsScreen(
 
             item(key = "bottom-spacer") { Spacer(modifier = Modifier.padding(bottom = WatermelonSpacing.lg)) }
         }
+    }
+
+    if (showClearHistoryConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryConfirm = false },
+            title = { Text(stringResource(R.string.jobs_clear_history_confirm_title)) },
+            text = { Text(stringResource(R.string.jobs_clear_history_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearHistoryConfirm = false
+                    onClearHistory()
+                }) {
+                    Text(stringResource(R.string.jobs_clear_history))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryConfirm = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 }
 

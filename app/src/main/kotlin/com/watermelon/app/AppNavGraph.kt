@@ -335,8 +335,37 @@ internal fun AppNavGraph(
             val controller = activity.mediaController
             val pbController = activity.playbackController
             if (controller == null || pbController == null) {
+                var showRetry by remember { mutableStateOf(false) }
+                LaunchedEffect(controller, pbController) {
+                    if (controller == null || pbController == null) {
+                        kotlinx.coroutines.delay(4000)
+                        showRetry = true
+                    }
+                }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.connecting), style = MaterialTheme.typography.bodyLarge)
+                    androidx.compose.foundation.layout.Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(stringResource(R.string.connecting), style = MaterialTheme.typography.bodyLarge)
+                        if (showRetry) {
+                            Text(
+                                text = stringResource(R.string.player_connecting_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            androidx.compose.foundation.layout.Row(
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                            ) {
+                                TextButton(onClick = { navController.popBackStack() }) {
+                                    Text(stringResource(com.watermelon.ui.R.string.action_back))
+                                }
+                                TextButton(onClick = { activity.ensurePlaybackConnected() }) {
+                                    Text(stringResource(com.watermelon.ui.R.string.library_try_again))
+                                }
+                            }
+                        }
+                    }
                 }
             } else {
                 // PlayerViewModel stays keyed to the live MediaController instance rather

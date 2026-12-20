@@ -2,8 +2,10 @@ package com.watermelon.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +25,8 @@ internal fun EngineSection(
     onRestoreEngineDefaults: () -> Unit,
 ) {
     val showReport = remember { mutableStateOf(false) }
+    val showResetHealthConfirm = remember { mutableStateOf(false) }
+    val showRestoreDefaultsConfirm = remember { mutableStateOf(false) }
     val globalMap = linkedMapOf(
         stringResource(R.string.settings_engine_option_auto) to "auto",
         stringResource(R.string.settings_engine_option_android) to "android",
@@ -110,12 +114,12 @@ internal fun EngineSection(
         NavRow(
             label = stringResource(R.string.settings_engine_reset_health),
             value = stringResource(R.string.tv_settings_manage),
-            onClick = onResetEngineHealth,
+            onClick = { showResetHealthConfirm.value = true },
         )
         NavRow(
             label = stringResource(R.string.settings_engine_restore_defaults),
             value = stringResource(R.string.tv_settings_manage),
-            onClick = onRestoreEngineDefaults,
+            onClick = { showRestoreDefaultsConfirm.value = true },
         )
 
         Text(
@@ -161,6 +165,44 @@ internal fun EngineSection(
             style = WatermelonTypography.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = WatermelonSpacing.sm),
+        )
+    }
+
+    if (showResetHealthConfirm.value) {
+        AlertDialog(
+            onDismissRequest = { showResetHealthConfirm.value = false },
+            title = { Text(stringResource(R.string.settings_engine_reset_health)) },
+            text = { Text(stringResource(R.string.settings_engine_reset_health_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetHealthConfirm.value = false
+                    onResetEngineHealth()
+                }) { Text(stringResource(R.string.settings_engine_reset_health)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetHealthConfirm.value = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showRestoreDefaultsConfirm.value) {
+        AlertDialog(
+            onDismissRequest = { showRestoreDefaultsConfirm.value = false },
+            title = { Text(stringResource(R.string.settings_engine_restore_defaults)) },
+            text = { Text(stringResource(R.string.settings_engine_restore_defaults_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRestoreDefaultsConfirm.value = false
+                    onRestoreEngineDefaults()
+                }) { Text(stringResource(R.string.settings_engine_restore_defaults)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreDefaultsConfirm.value = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
         )
     }
 }

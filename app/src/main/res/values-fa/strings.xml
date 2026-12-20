@@ -11,6 +11,7 @@
 
     <!-- Player and connection states -->
     <string name="connecting">در حال اتصال…</string>
+    <string name="player_connecting_hint">اتصال پخش بیشتر از معمول طول کشیده است. می‌توانید برگردید یا دوباره تلاش کنید.</string>
     <string name="player_delete_title">از دستگاه حذف شود؟</string>
     <string name="player_delete_body">%1$s برای همیشه از دستگاه و کتابخانهٔ شما حذف می‌شود.</string>
     <string name="toast_deleted">%1$s حذف شد</string>

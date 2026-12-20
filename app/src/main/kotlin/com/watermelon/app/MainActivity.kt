@@ -269,27 +269,31 @@ class MainActivity : ComponentActivity() {
         com.watermelon.playback.nativebackend.PlaybackBackendRuntime.experimentalRustEnabled =
             startupSettings.experimentalRustPlaybackEnabled
 
-        if (playbackController == null) {
-            playbackConnection.connect { controller ->
-                mediaController = controller
-                val runtimeBackend = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.resolve()
-                playbackController = if (runtimeBackend == com.watermelon.common.playback.PlaybackBackendId.RUST_NATIVE) {
-                    val native = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.getOrCreateNativeBackend(applicationContext)
-                    com.watermelon.playback.nativebackend.RustPlaybackController(native, deps.playbackPositionRepository)
-                } else {
-                    PlaybackControllerImpl(
-                        context = applicationContext,
-                        player = controller,
-                        positionRepository = deps.playbackPositionRepository
-                    )
-                }
-                FileLogger.i("App", "playbackController ready (backend=$runtimeBackend)")
-            }
-        } else {
-            FileLogger.i("App", "onStart — controller already live, reusing")
-        }
+        ensurePlaybackConnected()
         registerPipReceiver(pipReceiver)
         FileLogger.diagnostic("App", "on_start_complete")
+    }
+
+    internal fun ensurePlaybackConnected() {
+        if (playbackController != null) {
+            FileLogger.i("App", "ensurePlaybackConnected — controller already live, reusing")
+            return
+        }
+        playbackConnection.connect { controller ->
+            mediaController = controller
+            val runtimeBackend = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.resolve()
+            playbackController = if (runtimeBackend == com.watermelon.common.playback.PlaybackBackendId.RUST_NATIVE) {
+                val native = com.watermelon.playback.nativebackend.PlaybackBackendRuntime.getOrCreateNativeBackend(applicationContext)
+                com.watermelon.playback.nativebackend.RustPlaybackController(native, deps.playbackPositionRepository)
+            } else {
+                PlaybackControllerImpl(
+                    context = applicationContext,
+                    player = controller,
+                    positionRepository = deps.playbackPositionRepository
+                )
+            }
+            FileLogger.i("App", "playbackController ready (backend=$runtimeBackend)")
+        }
     }
 
     override fun onStop() {

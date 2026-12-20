@@ -277,6 +277,12 @@ fun ControlsLayer(
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
+            val tunerDisplayPosition = if (actualState.isScrubbingSeekBar) actualState.tunerPreviewPosition else position
+            Row(Modifier.fillMaxWidth()) {
+                Text(formatTime(tunerDisplayPosition), style = WatermelonTypography.timecode, color = PlayerColors.current.textPrimary)
+                Spacer(Modifier.weight(1f))
+                Text(formatTime(durationMs), style = WatermelonTypography.timecode, color = PlayerColors.current.textPrimary)
+            }
             WatermelonTunerSeekBar(
                 positionMs = position,
                 durationMs = durationMs,
@@ -291,14 +297,8 @@ fun ControlsLayer(
                 onDetent = {
                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 },
-                modifier = Modifier
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
             )
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)) {
-                val tunerDisplayPosition = if (actualState.isScrubbingSeekBar) actualState.tunerPreviewPosition else position
-                Text(formatTime(tunerDisplayPosition), style = WatermelonTypography.timecode, color = PlayerColors.current.textPrimary)
-                Spacer(Modifier.weight(1f))
-                Text("-${formatTime((durationMs - tunerDisplayPosition).coerceAtLeast(0L))}", style = WatermelonTypography.timecode, color = PlayerColors.current.textPrimary)
-            }
         } else {
             if (actualState.isScrubbingSeekBar && uri.isNotBlank()) {
                 TunerFramePreview(

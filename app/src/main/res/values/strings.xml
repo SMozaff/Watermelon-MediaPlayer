@@ -11,6 +11,7 @@
 
     <!-- Player and connection states -->
     <string name="connecting">Connecting…</string>
+    <string name="player_connecting_hint">Playback is taking longer than usual. You can go back or try again.</string>
     <string name="player_delete_title">Delete from device?</string>
     <string name="player_delete_body">%1$s will be permanently removed from your device and library.</string>
     <string name="toast_deleted">Deleted %1$s</string>

@@ -93,8 +93,10 @@
     <string name="settings_engine_report_summary">عرض توفر المحركات المحلية ووسائط الجهاز.</string>
     <string name="settings_engine_reset_health">إعادة تعيين صحة المحركات</string>
     <string name="settings_engine_reset_health_summary">مسح سجلات المحركات المعطلة المحلية.</string>
+    <string name="settings_engine_reset_health_confirm">يؤدي هذا إلى مسح سجلات المحركات المعطلة المحلية حتى يمكن إعادة المحاولة بشكل طبيعي.</string>
     <string name="settings_engine_restore_defaults">استعادة الإعدادات الافتراضية</string>
     <string name="settings_engine_restore_defaults_summary">استخدام التحديد التلقائي مع تعطيل البدائل.</string>
+    <string name="settings_engine_restore_defaults_confirm">يؤدي هذا إلى إعادة توجيه المحرك إلى الوضع التلقائي مع تعطيل البدائل. لا يتم تغيير إعدادات مشغّل التشغيل.</string>
     <string name="settings_engine_rust_unavailable">Rust Native غير متاح على هذا الجهاز/البنية.</string>
     <string name="settings_engine_rust_disabled">Rust Native مغطى بواسطة بوابة التجريب.</string>
     <string name="settings_engine_status_available">قابل دسترس</string>
@@ -302,6 +304,8 @@
     <string name="jobs_media_tool_settings">إعدادات أدوات الوسائط</string>
     <string name="jobs_change_settings">تغيير الإعدادات</string>
     <string name="jobs_clear_history">مسح السجل</string>
+    <string name="jobs_clear_history_confirm_title">مسح سجل المهام؟</string>
+    <string name="jobs_clear_history_confirm_body">سيؤدي هذا إلى إزالة سجلات المهام الأخيرة من هذا الجهاز. لن تتأثر المهام النشطة.</string>
     <string name="jobs_continue_background">متابعة في الخلفية</string>
     <string name="jobs_mp3_ready">ملف MP3 جاهز</string>
     <string name="jobs_done">تم</string>

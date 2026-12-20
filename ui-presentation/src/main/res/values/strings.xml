@@ -95,8 +95,10 @@
     <string name="settings_engine_report_summary">View local engine availability and device capabilities.</string>
     <string name="settings_engine_reset_health">Reset engine health</string>
     <string name="settings_engine_reset_health_summary">Clear local degraded-backend records.</string>
+    <string name="settings_engine_reset_health_confirm">This clears local degraded-backend records so engines can be retried normally.</string>
     <string name="settings_engine_restore_defaults">Restore engine defaults</string>
     <string name="settings_engine_restore_defaults_summary">Use Automatic selection with fallback off.</string>
+    <string name="settings_engine_restore_defaults_confirm">This restores engine routing to Automatic with fallback off. Playback backend settings are not changed.</string>
     <string name="settings_engine_rust_unavailable">Rust Native is unavailable on this device/build.</string>
     <string name="settings_engine_rust_disabled">Rust Native is disabled by the experimental gate.</string>
     <string name="settings_playback_backend_title">Playback backend</string>
@@ -315,6 +317,8 @@
     <string name="jobs_media_tool_settings">Media tool settings</string>
     <string name="jobs_change_settings">Change settings</string>
     <string name="jobs_clear_history">Clear history</string>
+    <string name="jobs_clear_history_confirm_title">Clear job history?</string>
+    <string name="jobs_clear_history_confirm_body">This removes the recent job records from this device. Active jobs are not affected.</string>
     <string name="jobs_continue_background">Continue in background</string>
     <string name="jobs_mp3_ready">MP3 ready</string>
     <string name="jobs_done">Done</string>
