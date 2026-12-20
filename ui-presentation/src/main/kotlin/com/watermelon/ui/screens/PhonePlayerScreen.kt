@@ -374,6 +374,15 @@ fun PhonePlayerScreen(
         }
     }
 
+    LaunchedEffect(uiState.isTransitioningTrack, uri) {
+        if (uiState.isTransitioningTrack) {
+            // Safety net: track navigation usually replaces this screen; if it doesn't,
+            // clear the transition flag so lifecycle pause is not blocked forever.
+            kotlinx.coroutines.delay(2000)
+            uiState.isTransitioningTrack = false
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             // Don't pause if the user chose background play or PiP — that's the whole point.

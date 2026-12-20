@@ -247,11 +247,16 @@ fun ControlsLayer(
             onPrevious = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 if (position > 3_000L) viewModel.onIntent(UserIntent.Seek(0L))
-                else PlaybackQueue.previousOf(uri)?.let {
-                    actualState.isTransitioningTrack = true
-                    actualState.onSkipToTrack?.invoke(it)
+                else {
+                    val previous = PlaybackQueue.previousOf(uri)
+                    val skipToTrack = actualState.onSkipToTrack
+                    if (previous != null && skipToTrack != null) {
+                        actualState.isTransitioningTrack = true
+                        skipToTrack(previous)
+                    } else {
+                        viewModel.onIntent(UserIntent.Seek(0L))
+                    }
                 }
-                    ?: viewModel.onIntent(UserIntent.Seek(0L))
                 actualState.lastInteraction = System.nanoTime(); ui.showControls()
             },
             onPlayPause = {
@@ -261,9 +266,11 @@ fun ControlsLayer(
             },
             onNext = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                PlaybackQueue.nextOf(uri)?.let {
+                val next = PlaybackQueue.nextOf(uri)
+                val skipToTrack = actualState.onSkipToTrack
+                if (next != null && skipToTrack != null) {
                     actualState.isTransitioningTrack = true
-                    actualState.onSkipToTrack?.invoke(it)
+                    skipToTrack(next)
                 }
                 actualState.lastInteraction = System.nanoTime(); ui.showControls()
             },

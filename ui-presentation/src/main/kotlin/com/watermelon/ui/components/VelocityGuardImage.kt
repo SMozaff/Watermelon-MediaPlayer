@@ -62,19 +62,31 @@ fun VelocityGuardImage(
     // re-decoded at the measured size — two full MediaMetadataRetriever passes per card.
     var requestedEdgePx by remember(uri) { mutableIntStateOf(0) }
 
+    val cached = remember(uri, requestedEdgePx) {
+        if (requestedEdgePx > 0 && !uri.isNullOrEmpty()) ThumbnailCache.get("$uri@$requestedEdgePx") else null
+    }
+
     @Suppress("ProduceStateDoesNotAssignValue")
     val result by produceState<ThumbnailResult>(
-        initialValue = ThumbnailResult.Loading,
+        initialValue = cached?.let { ThumbnailResult.Loaded(it) } ?: ThumbnailResult.Loading,
         uri,
         durationMs,
         requestedEdgePx
     ) {
-        value = ThumbnailResult.Loading
-        if (requestedEdgePx > 0) {
-            value = loadThumbnail(context, uri, durationMs, requestedEdgePx)
-                ?.let { ThumbnailResult.Loaded(it) }
-                ?: ThumbnailResult.Failed
+        if (requestedEdgePx <= 0) {
+            value = ThumbnailResult.Loading
+            return@produceState
         }
+        val cacheKey = "$uri@$requestedEdgePx"
+        ThumbnailCache.get(cacheKey)?.let {
+            value = ThumbnailResult.Loaded(it)
+            return@produceState
+        }
+        // Only show loading placeholder when a real decode is needed.
+        value = ThumbnailResult.Loading
+        value = loadThumbnail(context, uri, durationMs, requestedEdgePx)
+            ?.let { ThumbnailResult.Loaded(it) }
+            ?: ThumbnailResult.Failed
     }
 
     Box(
