@@ -161,14 +161,26 @@ class MediaEngineSelectorTest {
         val android = engine(MediaEngineId.ANDROID_SYSTEM)
         val rust = engine(MediaEngineId.RUST_NATIVE)
 
-        val selection = selector(android, rust).select(
+        // Phase 6 gate: explicit Rust must NOT bypass the experimental gate (defense in depth;
+        // production also blocks via EngineAvailabilityProvider returning DISABLED).
+        val gated = selector(android, rust).select(
             request(),
             preference = MediaEnginePreference.RUST,
         )
+        assertTrue(gated is Unavailable)
+        gated as Unavailable
+        assertEquals(EngineSelectionReason.EXPERIMENTAL_ENGINE_DISABLED, gated.reason)
+        assertTrue("gate must block before probing the engine", rust.evaluated.isEmpty())
+        assertTrue("explicit selection must not probe other engines", android.evaluated.isEmpty())
 
-        selection as Selected
-        assertEquals(MediaEngineId.RUST_NATIVE, selection.engine.id)
-        assertEquals(EngineSelectionReason.EXPLICIT_PREFERENCE, selection.reason)
+        val authorized = selector(android, rust).select(
+            request(),
+            preference = MediaEnginePreference.RUST,
+            policy = EngineRoutingPolicy(rustExperimentalEnabled = true),
+        )
+        authorized as Selected
+        assertEquals(MediaEngineId.RUST_NATIVE, authorized.engine.id)
+        assertEquals(EngineSelectionReason.EXPLICIT_PREFERENCE, authorized.reason)
         assertTrue(android.evaluated.isEmpty())
     }
 
@@ -198,13 +210,68 @@ class MediaEngineSelectorTest {
             capability = EngineCapability.unsupported(EngineCapabilityReasonCode.INVALID_PARAMETERS),
         )
 
+        // Gate must be authorized for the capability probe to be the deciding factor.
         val selection = selector(rust).select(
             request(),
             preference = MediaEnginePreference.RUST,
+            policy = EngineRoutingPolicy(rustExperimentalEnabled = true),
         )
 
         assertTrue(selection is Unavailable)
         assertEquals(EngineSelectionReason.NO_COMPATIBLE_ENGINE, (selection as Unavailable).reason)
+    }
+
+    @Test
+    fun explicitRustPreference_blockedByExperimentalGate_whenPolicyDisabled() = runBlocking {
+        val rust = engine(MediaEngineId.RUST_NATIVE)
+
+        val selection = selector(rust).select(
+            request(),
+            preference = MediaEnginePreference.RUST,
+            policy = EngineRoutingPolicy.ProductionDefault,
+        )
+
+        assertTrue(selection is Unavailable)
+        selection as Unavailable
+        assertEquals(EngineSelectionReason.EXPERIMENTAL_ENGINE_DISABLED, selection.reason)
+        assertTrue("gate must block before probing the engine", rust.evaluated.isEmpty())
+    }
+
+    @Test
+    fun explicitRustPreference_blockedByAvailabilityProvider_evenWhenPolicyGateOn() = runBlocking {
+        val rust = engine(MediaEngineId.RUST_NATIVE)
+        val provider = object : EngineAvailabilityProvider {
+            override fun availability(engineId: MediaEngineId): EngineAvailabilityInfo = when (engineId) {
+                MediaEngineId.RUST_NATIVE -> EngineAvailabilityInfo(
+                    engineId = engineId,
+                    availability = MediaEngineAvailability.DISABLED,
+                    reason = "Rust Native is disabled by the experimental gate.",
+                    experimental = true,
+                )
+                MediaEngineId.ANDROID_SYSTEM -> EngineAvailabilityInfo(
+                    engineId = engineId,
+                    availability = MediaEngineAvailability.AVAILABLE,
+                    reason = "ok",
+                )
+            }
+            override fun all(): List<EngineAvailabilityInfo> = listOf(
+                availability(MediaEngineId.ANDROID_SYSTEM),
+                availability(MediaEngineId.RUST_NATIVE),
+            )
+        }
+        val selection = MediaEngineSelector(
+            registry = MediaEngineRegistry(listOf(rust)),
+            availabilityProvider = provider,
+        ).select(
+            request(),
+            preference = MediaEnginePreference.RUST,
+            policy = EngineRoutingPolicy(rustExperimentalEnabled = true),
+        )
+
+        assertTrue(selection is Unavailable)
+        selection as Unavailable
+        assertEquals(EngineSelectionReason.EXPERIMENTAL_ENGINE_DISABLED, selection.reason)
+        assertTrue(rust.evaluated.isEmpty())
     }
 
     @Test

@@ -179,6 +179,19 @@ class MediaEngineSelector(
                 ),
             )
         }
+        // Defense in depth: explicit Rust must not bypass the experimental gate (Phase 6
+        // policy). Production also enforces this via EngineAvailabilityProvider reporting
+        // DISABLED, but the selector must not rely on a provider being present.
+        if (engine.id == MediaEngineId.RUST_NATIVE && !policy.rustExperimentalEnabled) {
+            return MediaEngineSelection.Unavailable(
+                reason = EngineSelectionReason.EXPERIMENTAL_ENGINE_DISABLED,
+                message = "The rust_native engine is disabled by the experimental gate",
+                capability = EngineCapability.unsupported(
+                    EngineCapabilityReasonCode.ENGINE_NOT_REGISTERED,
+                    "experimental_gate_disabled",
+                ),
+            )
+        }
         if (healthStore?.isDegraded(engine.id, request.operation) == true) {
             return MediaEngineSelection.Unavailable(
                 reason = EngineSelectionReason.ENGINE_TEMPORARILY_DEGRADED,
