@@ -260,10 +260,14 @@ class MainActivity : ComponentActivity() {
         // after a permanent denial, a path that fires no launcher callback.
         permissionGate.recheckAfterStart()
         // Phase 7: configure playback backend runtime from settings (independent from offline engine routing).
+        // Settings are loaded fresh from prefs here (settingsState in AppNavGraph is a local
+        // remember var, not available on the Activity); saveSettingsState keeps the runtime in
+        // sync on every settings save, so this covers startup before the first composition.
+        val startupSettings = loadSettingsState(prefs)
         com.watermelon.playback.nativebackend.PlaybackBackendRuntime.preference =
-            com.watermelon.common.playback.PlaybackBackendPreference.fromStorageId(settingsState.playbackBackendPreference)
+            com.watermelon.common.playback.PlaybackBackendPreference.fromStorageId(startupSettings.playbackBackendPreference)
         com.watermelon.playback.nativebackend.PlaybackBackendRuntime.experimentalRustEnabled =
-            settingsState.experimentalRustPlaybackEnabled
+            startupSettings.experimentalRustPlaybackEnabled
 
         if (playbackController == null) {
             playbackConnection.connect { controller ->
