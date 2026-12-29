@@ -66,9 +66,9 @@ For Android 7–9, hardware/software/vendor fields are `null` and the classifica
 | Android 9 | **BLOCKED — PHYSICAL HARDWARE REQUIRED** |
 | Android 10 | **BLOCKED — PHYSICAL HARDWARE REQUIRED** |
 | current supported Android | **BLOCKED — PHYSICAL HARDWARE REQUIRED** |
-| x86_64 API 34 emulator | NOT RUN on the current final Phase 0 head |
+| x86_64 API 34 emulator | Earlier CI instrumentation exists; valid exact-candidate benchmark evidence not accepted |
 
-The emulator row is updated only after same-head instrumentation/evidence artifacts exist.
+Update this matrix only after exact-candidate valid operation evidence is reviewed; no physical row is closed by hosted emulators.
 
 ## Device result schema
 

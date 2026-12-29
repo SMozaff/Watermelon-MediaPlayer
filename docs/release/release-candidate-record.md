@@ -1,6 +1,6 @@
 # Release candidate record
 
-Status: HOLD. Current audited code 7451ba2a88018953ba9924ef53ca9dab0f50c999; version 1.0.0, versionCode 2. Latest observed unsigned candidate: 9844bf22d9bbd7dcf53a9976ac6a505878e5f2ea, [run 48049501347](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/48049501347). Signed job skipped. Do not substitute prior-commit evidence for final candidate evidence.
+Status: HOLD. Audited source reference and exact-head CI: [Release](README.md). No immutable signed candidate has been accepted. Earlier unsigned candidate evidence is historical and cannot substitute for the final candidate.
 
 | Gate | State |
 |---|---|
@@ -8,9 +8,9 @@ Status: HOLD. Current audited code 7451ba2a88018953ba9924ef53ca9dab0f50c999; ver
 | Release owner and channel | Pending |
 | Current candidate Android / CodeQL / native / dependency gates | Pending |
 | Current candidate unsigned optimized APK / SHA-256 | Pending |
-| Signed APK / certificate / SHA-256 / installation | Pending |
+| Signed player and diagnostics companion / matching cert / SHA-256 / installation and upgrade | Pending |
 | MP3, TV, accessibility, jobs, ARM physical tests | Pending |
-| Privacy and LGPL compliance approval | Pending |
+| Privacy, Java-LAME/Shine LGPL and other third-party compliance approval | Pending |
 | Residual risk disposition | Pending |
 | Explicit owner Go | Pending |
 

@@ -1,26 +1,24 @@
 # Documentation index
 
-Current source snapshot: 697583968d59c057ae4274e5cd56c282e8a6a4fc, 2026-12-20. Source and exact-commit CI evidence supersede historical status reports. CI at this SHA: Rust workflow green; build-judge and CodeQL green (red at d3bcdaf on the Phase 7 `settingsState` compile error and one Phase 6 selection-reason assertion; remediated in 7027884, f139c9d, 6975839).
+Read the [release and validation record](release/README.md) for current status and exact-revision CI evidence. The following documents have distinct responsibilities; update the responsible document when behavior, evidence or a decision changes.
 
+| Document | Authority |
+|---|---|
+| [Architecture](ARCHITECTURE.md) | Module boundaries, platform integration, Rust-only computational core |
+| [Adaptive media engine](ADAPTIVE_MEDIA_ENGINE_PLAN.md) | Implemented processing and playback design, constraints, routing and settings |
+| [Product and UI](PRODUCT.md) | Feature scope, interface behavior and design contracts |
+| [Icon system](ICON_SYSTEM.md) | Asset geometry, rendering, palette and canonical roles |
+| [Validation](VALIDATION.md) | Phase dispositions, acceptance gates, test scope and evidence rules |
+| [Dependencies](DEPENDENCIES.md) | Build and runtime dependencies, supply chain and native provenance controls |
+| [Audit](AUDIT.md) | Open or unverified technical, product and release risks |
+| [Diagnostics](DIAGNOSTICS.md) | Local collection, privacy and recovery companion |
+| [Release](release/README.md) | Distribution status, current CI and candidate sign-off |
+| [Security and release runbook](security-release-runbook.md) | Operational security and signing procedures |
+| [Third-party notices](../THIRD_PARTY_NOTICES.md), [licensing review](licensing/REVIEW_RECORD.md), [asset notices](licensing/ASSET_NOTICES.md) | Compliance and attribution records |
 
-- [Adaptive Media Engine development plan](ADAPTIVE_MEDIA_ENGINE_PLAN.md): Phase 0 baseline/correctness evidence remains open; Phase 1 (shared engine contract, Android adapter, registry, selector, job-manager integration) is implemented and exact-head CI verified in PR #106, with no Phase 0 hardware evidence claimed. Phases 2–7 (Rust runtime/bridge, MP3, trim, compress, routing/settings, native playback) are implemented and merged to main but remain unvalidated/unaccepted.
-- [Adaptive Media Engine Phase 0 evidence](adaptive-media-engine/phase-0/PHASE_0_REPORT.md): current Android pipeline inventory, deterministic fixtures, correctness tests, device profiler, benchmark methodology, acceptance gate and Phase 1 handoff.
-- [Adaptive Media Engine Phase 1](adaptive-media-engine/phase-1/README.md): engine contract, selection policy, job-manager/persistence integration, test matrix and the recorded Phase 0 gate exception.
+## Evidence records
+- [Measured baseline](adaptive-media-engine/phase-0/BASELINE_RESULTS.md), [benchmark protocol](adaptive-media-engine/phase-0/BENCHMARK_METHODOLOGY.md), [device execution and coverage](adaptive-media-engine/phase-0/DEVICE_COMPATIBILITY.md).
+- [Migration owner decisions](migration/decision-log.md), [historical cutover verification](migration/final-verification.md), [native artifact provenance](migration/native-artifacts.md), [historical JVM benchmark evidence](migration/baseline-benchmarks.md) and raw samples.
+- [Candidate record](release/release-candidate-record.md), [MP3 device results template](release/mp3-device-validation.md), [Java-LAME provenance](release/java-lame-provenance.md), [subtitle network inventory](release/subtitle-network-inventory.md).
 
-- [Adaptive Media Engine Phase 2](adaptive-media-engine/phase-2/README.md): Rust runtime/bridge for a bounded test operation (ABI v2). Safety remediation landed but acceptance remains incomplete pending exact-candidate CI/emulator/device evidence.
-- [Adaptive Media Engine Phase 3](adaptive-media-engine/phase-3/README.md): real Rust-native MP3 extraction path (merged to main, PRs #111 and #113). Not validated, not accepted, not released; Android/Java-LAME MP3 remains the production default.
-- [Adaptive Media Engine Phase 4](adaptive-media-engine/phase-4/README.md): native MP4 trim stream-copy path (merged to main, PR #115, stacked on Phase 3). Not validated, not accepted, not released; Android/Media3 trim remains the production default.
-- [Adaptive Media Engine Phase 5](adaptive-media-engine/phase-5/README.md): experimental native compression path implemented behind the internal gate. Not validated/accepted; Android/Media3 compression remains the production default.
-- [Adaptive Media Engine Phase 6](adaptive-media-engine/phase-6/README.md): engine preference routing, settings, capability/health diagnostics and controlled fallback merged to main (PR #125); not validated/accepted. Rust remains experimental and gate-controlled.
-- [Adaptive Media Engine Phase 7](adaptive-media-engine/phase-7/README.md): experimental Rust native playback merged to main (PRs #127 and #128); not validated/accepted/released. Media3 remains the production/default playback path.
-
-- [Architecture](ARCHITECTURE.md): module boundaries, native integration and persistence.
-- [Product and UI](PRODUCT.md): implemented features and acceptance gaps.
-- [Audit](AUDIT.md): prioritized defects and remediation.
-- [Diagnostics](DIAGNOSTICS.md): local monitoring, report export, privacy and validation.
-- [Release](release/README.md): gates and current evidence.
-- [Migration decisions](migration/decision-log.md), [cutover evidence](migration/final-verification.md), [native provenance](migration/native-artifacts.md): historical authoritative records, not active plans.
-- [Licensing](licensing/REVIEW_RECORD.md), [asset notices](licensing/ASSET_NOTICES.md), [security runbook](security-release-runbook.md): retain for compliance review.
-- [Historical documents](archive/): superseded sprint, design and blueprint materials. Do not execute old instructions as current work. Historical migration evidence remains in its original paths to retain cross-links.
-
-Update current documents when behavior changes; do not rewrite historical test evidence or owner decisions. No claim of release approval without exact candidate evidence.
+Superseded plans, phase handoffs, sprint reports and design snapshots are no longer maintained in the current tree. The [pre-consolidation documentation tree](https://github.com/SMozaff/Watermelon-MediaPlayer/tree/c368d0e4f7db2e0ae4b862bca484affe5990e029/docs) is immutable historical evidence; use specific commit links for previous decisions, test matrices and results. Historical evidence is not current acceptance. Never regenerate Kotlin oracle data from Rust, invent device measurements, or infer release approval from a merge.

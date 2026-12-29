@@ -2,7 +2,7 @@
 
 This file contains measured values only. Projected Rust improvements, estimated device performance and marketing conclusions are prohibited.
 
-## Host fixture-generation evidence
+## Historical host fixture-generation evidence (Phase 0)
 
 Generator environment:
 - FFmpeg: `7.1.5-0+deb13u1`;
@@ -38,4 +38,6 @@ The next accepted rows must be sourced directly from:
 
 produced by the dedicated Phase 0 evidence workflow or a documented physical-device run on the exact candidate commit.
 
-Until those artifacts exist, this file deliberately contains **no** MP3/trim/compression timing, memory, CPU or hardware-path numbers.
+Until valid exact-candidate artifacts are reviewed, this file deliberately contains **no** MP3/trim/compression timing, memory, CPU or hardware-path numbers.
+
+Separate detailed fixture reproduction record: [historical reproduction evidence](https://github.com/SMozaff/Watermelon-MediaPlayer/blob/c368d0e4f7db2e0ae4b862bca484affe5990e029/docs/adaptive-media-engine/phase-0/evidence/FIXTURE_REPRODUCTION.md). No physical device results have been accepted; see [Validation](../../VALIDATION.md).

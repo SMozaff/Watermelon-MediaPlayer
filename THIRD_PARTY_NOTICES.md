@@ -25,9 +25,10 @@ reviewed from a clean release build before distribution.
 | java-lame 3.98.4 (`com.github.nwaldispuehl:java-lame:v3.98.4`) | Pure-Java MP3 encoder in `media-tools` | LGPL-3.0 | **Release compliance gate.** Include `LICENSES/LGPL-3.0-only.txt`; provide the required prominent notices and source/relinking rights for the exact distributed library and combined application as applicable under LGPL-3.0. Obtain a documented legal/compliance review before distributing an APK. |
 | Symphonia 0.5.4 subset (vendored, `rust/third_party/symphonia-*`) | Native audio demux/decode for Phase 3 MP3 extraction | MPL-2.0 | Include `LICENSES/MPL-2.0.txt`; preserve file-level notices and make modified MPL-covered source available as required. |
 | Shine (vendored C snapshot, `rust/crates/media-engine/third_party/shine/`) | Native MP3 encoding for Phase 3 | LGPL-2.1-or-later (per upstream COPYING) | **Release compliance gate.** Include LGPL license text/notices; provide corresponding source/relink or replacement rights for the distributed combined work as applicable; obtain legal/compliance review before distributing an APK. |
+| mp4 0.14.0 (vendored, rust/third_party/mp4) | Native MP4 demux/remux | MIT | Preserve the [vendored copyright and MIT license](rust/third_party/mp4/LICENSE); confirm upstream snapshot and distributed attribution. |
 | JUnit 4.13.2 | JVM unit tests | EPL-1.0 | Test/build dependency; not expected in the production APK. See [LICENSES/EPL-1.0.txt](LICENSES/EPL-1.0.txt) if test tooling is redistributed. |
 | Rust `regex`, `serde`, `serde_json` crates | Native subtitle/synchronization core | MIT OR Apache-2.0 (upstream dual-license model) | Include the applicable MIT and Apache texts and retain crate notices. Include [LICENSES/MIT.txt](LICENSES/MIT.txt) and preserve crate-specific copyright notices. |
-| Mozilla UniFFI (`uniffi = "0.29"`; native artifact provenance records 0.29.5) | Generates Rust/Kotlin FFI bindings | MPL-2.0 | Include `LICENSES/MPL-2.0.txt`; preserve MPL notices and make covered source available as required when distributing executable forms. Exact resolved version remains to be locked. |
+| Mozilla UniFFI (`uniffi = "0.29"`; native artifact provenance records 0.29.5) | Generates Rust/Kotlin FFI bindings | MPL-2.0 | Include `LICENSES/MPL-2.0.txt`; preserve MPL notices and make covered source available as required when distributing executable forms. Cargo.lock now records UniFFI 0.29.5; verify the exact distributed binary against the lock and build provenance. |
 | Gradle wrapper scripts (`gradlew`, `gradlew.bat`) / Android Gradle Plugin / Kotlin Gradle plugins | Build tooling | Apache-2.0 | The wrapper scripts carry Apache-2.0 SPDX headers. Preserve those headers and include `LICENSES/Apache-2.0.txt`. Build-time components; include license in the source/release compliance bundle where applicable. |
 
 The table groups AndroidX and Kotlin families rather than enumerating every
@@ -50,7 +51,7 @@ source for the vendored subset is included in this repository under `rust/third_
 Phase 3 vendors Shine C sources under `rust/crates/media-engine/third_party/shine/`
 for native MP3 encoding. Shine is licensed under LGPL-2.0/LGPL-2.1-or-later as
 stated by its upstream COPYING; see `rust/crates/media-engine/third_party/shine/COPYING`
-and `docs/adaptive-media-engine/phase-3/DEPENDENCIES.md`. This is a release/compliance
+and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). This is a release/compliance
 gate: before distribution, complete an LGPL review covering the combined Android
 work, provide required notices, and preserve the relinking/replacement rights and
 corresponding-source obligations applicable to the distributed form.

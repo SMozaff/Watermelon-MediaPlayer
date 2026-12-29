@@ -1,10 +1,10 @@
-# Native artifacts provenance
+# Historical UniFFI native artifacts provenance
 
 The Android library and generated Kotlin bindings committed in this repository are **build
 outputs**, not hand-written source. They were produced in GitHub Actions and copied from the
 published artifacts; no local Rust or Android toolchain was used.
 
-The current set was regenerated from commit `6723f19` in run
+The historical UniFFI set was regenerated from commit `6723f19` in run
 [`45097554094`](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/45097554094),
 together with the Kotlin binding. Artifact metadata records `rustc 1.100.0 (0ef1bc386 2026-11-09)`
 and NDK `27.3.13750724` for the NDK job. The binding and the three `.so` files **must** come from
@@ -36,3 +36,5 @@ The JNA dependency is pinned to `5.19.1` in `gradle/libs.versions.toml` and is s
 SHA-256 values are pinned in `gradle/verification-metadata.xml`, so strict dependency verification
 still passes. JNA is only used by the generated bindings, adds no network surface and performs no
 upload.
+
+At the documentation audit baseline the tracked `app/src/main/jniLibs/SHA256SUMS` still declares the above three hashes. This is a manifest comparison, not a fresh binary checksum or rebuild verification. The separate experimental media-engine builds require candidate-specific artifact/ABI provenance; see [Dependencies](../DEPENDENCIES.md).

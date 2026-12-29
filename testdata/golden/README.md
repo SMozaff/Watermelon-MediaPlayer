@@ -11,7 +11,7 @@ from generator commit `bf9af08`.
 - Every floating-point result is stored twice: a decimal string and the raw IEEE-754 bit
   pattern, so D-3 (float tolerance) can be decided without regenerating the corpus.
 - Production behavior changes that affect these vectors are recorded in
-  [`docs/migration/defect-fixes.md`](../../docs/migration/defect-fixes.md). The corpus is frozen:
+  [`docs/migration/defect-fixes.md`](https://github.com/SMozaff/Watermelon-MediaPlayer/blob/c368d0e4f7db2e0ae4b862bca484affe5990e029/docs/migration/defect-fixes.md). The corpus is frozen:
   do not edit these files by hand and do not regenerate them from Rust.
 - Per DD-12 the Kotlin generator tests were removed with the Kotlin ports. The workflow
   `migration-golden-vectors.yml` is now **verification-only**: it checks the ten-file inventory,
@@ -22,4 +22,4 @@ from generator commit `bf9af08`.
 
 The schema is reconstructed from the migration stage reports (the original Stage 2 brief was
 not committed); owner confirmation is recorded as an open input in
-[`docs/migration/proposed-decisions.md`](../../docs/migration/proposed-decisions.md).
+[`docs/migration/proposed-decisions.md`](https://github.com/SMozaff/Watermelon-MediaPlayer/blob/c368d0e4f7db2e0ae4b862bca484affe5990e029/docs/migration/proposed-decisions.md).

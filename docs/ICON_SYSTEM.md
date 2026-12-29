@@ -45,3 +45,26 @@ The **watermelon play symbol** is the master product mark for launcher and prima
 ## Review checklist
 
 Every new or changed vector must use the 24×24 viewport unless it is a documented large-surface asset, use only the approved red/green family, remain legible without its filename, have one canonical registry role, and be included in a three-icon contact-sheet review at 128 px rendering. The component using it must also provide a visible or accessible text label whenever the silhouette is ambiguous.
+
+## Semantic tokens and contextual assets
+
+Authored red is active/detail/destructive-cut accent; green is structural/supporting. Default, selected, disabled and focus colors come from component semantic tint. Carbon preview surfaces (#101614 / #1C2526) are not icon path colors. Theme-owned warning/destructive colors belong to component states, not routine vector decoration.
+
+
+
+| Asset | Approved contextual role |
+|---|---|
+| `ic_confirm.xml` | User-initiated confirmation/submit action |
+| `ic_check_circle.xml` | Completed/success result state |
+| `ic_more_horizontal.xml` | Horizontal overflow in a documented horizontal layout |
+| `ic_volume_medium.xml` | Medium-level volume indicator |
+| `ic_volume_low.xml` | Low-level volume indicator |
+| `ic_volume_mute.xml` | Muted state |
+| `ic_volume_mute_off.xml` | Explicit unmuted state if needed |
+| `ic_search.xml` | Library search affordance |
+| `ic_edit.xml` | File/playlist edit action |
+| `ic_refresh.xml` | Explicit re-index/refresh action |
+| `ic_lock_open.xml` | Explicit unlock state |
+
+
+These are permitted contextual roles, not an assertion that every variant currently has a live call site. Verify call sites before activating or removing variants. Remove retired registry entries and unreferenced duplicate drawables; do not introduce a second canonical back/overflow/play/settings role. The PR must include canonical action, renderer, viewport, color role, accessible label and 128 px three-icon contact-sheet preview. Historical asset decisions: [original manifest](https://github.com/SMozaff/Watermelon-MediaPlayer/blob/c368d0e4f7db2e0ae4b862bca484affe5990e029/docs/ASSET_MANIFEST.md).

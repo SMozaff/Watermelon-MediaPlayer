@@ -1,18 +1,22 @@
 # Release and validation
 
-**HOLD — 2026-12-10**, baseline 7451ba2a88018953ba9924ef53ca9dab0f50c999. App version 1.0.0 (versionCode 2), minSdk 24, targetSdk 35, compileSdk 37. No publication authorized.
+**Distribution HOLD — audited 2026-12-29.** No publication or production cutover authorized.
 
-## Evidence
-- [Current build-judge](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/48236186452): all five jobs passed (interfaces/strings, debug build/unit/lint, V1–V12 migrations, player instrumentation, benchmark compilation).
-- [Current CodeQL](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/48236186655): success, not proof of no vulnerabilities.
-- [Earlier release candidate](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/48049501347): commit 9844bf22d9bbd7dcf53a9976ac6a505878e5f2ea; unsigned APK artifact present; signed job skipped.
-- [Historical native cutover evidence](../migration/final-verification.md): Rust parity, frozen vectors, x86_64 ART and three ABI builds. Re-run on final candidate; not current physical-device evidence.
+Source baseline: [c368d0e](https://github.com/SMozaff/Watermelon-MediaPlayer/commit/c368d0e4f7db2e0ae4b862bca484affe5990e029) (main, 2026-12-20). Version 1.0.4 / versionCode 6, minSdk 24, targetSdk 35, compileSdk 37, JDK 17 (app build configuration). This is an audited source revision, not an accepted signed candidate.
 
-## Required gates
-1. Resolve audit P0/P1 or record explicit accepted exceptions; verify strict dependencies, native lock/provenance, security alerts and applicable target SDK/distribution rules.
-2. Complete [MP3 physical device](mp3-device-validation.md), TV/D-pad, accessibility/RTL, PiP, permission, jobs cancellation/timeout/low storage/restart, native ARM and package compatibility tests.
-3. Review [subtitle network inventory](subtitle-network-inventory.md) and [java-lame provenance](java-lame-provenance.md); clear proprietary distribution obligations.
-4. Choose immutable candidate tag; run all relevant Android, native, dependency and release gates on that exact revision. Record checksums and signing certificate.
-5. Configure protected release environment and supply signing properties; dispatch signed release from tag. Verify installation of signed optimized artifact. Record owner Go/Hold in [candidate record](release-candidate-record.md). Publishing is separate.
+## Verified CI at that exact revision
 
-Debug APK is for testing; unsigned release is not installable as a production distribution artifact. Release workflow does not publish. No device or signing evidence fabricated.
+| Gate | Result |
+|---|---|
+| [build-judge 50618617959](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/50618617959) | Completed / success |
+| [CodeQL 50618618080](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/50618618080) | Completed / success |
+
+The later source revision supersedes the older 6975839 snapshot and prior red d3bcdaf build. No claim is made that every path-filtered native, dependency or benchmark workflow ran on this head. CodeQL success is not proof of no vulnerabilities; CI success is not physical-device acceptance. See [Validation](../VALIDATION.md) for phase gates. Earlier unsigned candidate [48049501347](https://github.com/SMozaff/Watermelon-MediaPlayer/actions/runs/48049501347) at 9844bf2 had signed job skipped; not the current release candidate.
+
+## Release authorization
+
+1. Close or explicitly disposition [audit risks](../AUDIT.md) and [validation gates](../VALIDATION.md); complete native/ABI/16KB, physical phone/TV, RTL/accessibility, privacy, lifecycle/cancellation/storage and source/output correctness.
+2. Review [dependency controls](../DEPENDENCIES.md), [Java-LAME provenance](java-lame-provenance.md), [third-party notices](../../THIRD_PARTY_NOTICES.md) and asset/licensing records. Obtain explicit LGPL compliance review for Java-LAME and Shine; gated code still packages dependencies.
+3. Select immutable candidate SHA/tag; run all applicable exact-candidate Android/native/security/dependency tests and capture artifacts, checksums and signing certificate.
+4. Use the protected signing process in the [security and release runbook](../security-release-runbook.md); sign both player and diagnostics companion with the same certificate; verify installation/upgrade and companion recovery on real hardware. Debug or unsigned artifacts are not production release evidence.
+5. Record reviewer, exact artifact, approval or Hold in [candidate record](release-candidate-record.md). Publishing is separate and requires explicit owner authorization.

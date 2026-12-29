@@ -2,7 +2,7 @@
 //! interleaved PCM16, encode to MP3 (Shine, vendored C), and write to staging.
 //!
 //! Phase 3 real processing path. Demux/decode uses Symphonia (pure Rust, MPL-2.0;
-//! vendored snapshot under rust/third_party, see docs/adaptive-media-engine/phase-3/DEPENDENCIES.md).
+//! vendored snapshot under rust/third_party, see docs/DEPENDENCIES.md).
 //! MP3 encoding uses Shine (C, LGPL-2.0-or-later; vendored under third_party/shine).
 
 use std::fs::File;

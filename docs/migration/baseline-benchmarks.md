@@ -1,8 +1,8 @@
-# Stage 1 JVM baseline benchmarks
+# Historical Stage 1 JVM baseline benchmarks
 
 **Status at the time of writing:** UNVERIFIED: the harness had been added, but it could not be compiled or run in the available execution environment.
 
-**Current status (2026-11-23):** EXECUTED on a named GitHub-hosted runner; see
+**Recorded status (2026-11-23):** EXECUTED on a named GitHub-hosted runner; see
 [Executed JVM baseline](#executed-jvm-baseline-2026-11-22). Raw samples are committed under
 [benchmark-results/](benchmark-results/).
 

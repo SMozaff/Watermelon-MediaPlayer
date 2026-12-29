@@ -1,6 +1,6 @@
-# Final verification: Rust-only cutover
+# Historical verification: Rust-only subtitle/sync cutover
 
-**Final code head:** `e2d8adf3ac17db44000be28cbfe1988d1f19e806` (`main`). The only commit after
+**Historical cutover code head:** `e2d8adf3ac17db44000be28cbfe1988d1f19e806` (`main`). The only commit after
 `fbdf094` was this evidence document; no source, artifact or workflow changed.
 **Decision:** D-7 (delete only the ten oracle-covered Kotlin ports) and D-8 (Rust-only runtime,
 no fallback) recorded in [decision-log.md](decision-log.md).
@@ -61,7 +61,7 @@ longer be mistaken for an emulator problem.
 
 ## Scope and evidence limits
 
-- Runtime is Rust-only: `AppDependencies` injects UniFFI adapters unconditionally; no Kotlin
+- Migrated computational runtime is Rust-only: `AppDependencies` injects UniFFI adapters unconditionally; no Kotlin
   fallback, shadow mode, migration flag or in-app rollback switch remains. Rollback is a
   Git/release operation only.
 - ART evidence is emulator-only (x86_64, API 35). No physical-device soak test was performed and
@@ -69,3 +69,5 @@ longer be mistaken for an emulator problem.
   non-reproducible from this checkout.
 - JNA `5.19.1@aar` remains pinned and packaged; no telemetry, upload or non-debug logging was
   added (D-4).
+
+This record concerns the earlier ten-port migration, not the experimental adaptive media engine. [Current validation](../VALIDATION.md) governs newer candidate evidence.

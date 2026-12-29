@@ -1,6 +1,6 @@
 # Phase 0 — Benchmark Methodology
 
-The Phase 0 benchmark harness measures the **current Android/Kotlin implementation only**. It makes no prediction about Rust performance.
+The Phase 0 benchmark is the **Android System baseline**; run it with the Android backend selected, with native gates off. It makes no prediction about Rust performance.
 
 ## Identity and reproducibility
 
@@ -126,6 +126,10 @@ Three execution classes remain separate:
 - opt-in measured evidence runs for repeat timing/memory/device artifacts.
 
 The long measured suite is **not** a merge-blocking hosted-runner gate.
+
+## Evidence acceptance
+
+Require the exact candidate SHA, fixture checksum, correct parameters and at least three successful non-warm-up repetitions with validated nonzero outputs for each required operation. A raw record count, all-failure run or green compilation is not a baseline pass. Preserve failed attempts; do not turn unsuccessful attempts into performance metrics.
 
 ## Artifacts
 

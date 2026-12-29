@@ -1,6 +1,6 @@
 fn main() {
     // Compile vendored Shine MP3 encoder (LGPL-2.0-or-later; see third_party/shine/COPYING).
-    // Source provenance: https://github.com/toots/shine (vendored snapshot, see docs/adaptive-media-engine/phase-3/DEPENDENCIES.md).
+    // Source provenance: https://github.com/toots/shine (vendored snapshot, see docs/DEPENDENCIES.md).
     // Use portable C kernels only for cross-ABI Android compatibility.
     let mut build = cc::Build::new();
     build
